@@ -64,7 +64,19 @@ class Challenge(Record):
         return self
 
 
+class Material(Record):
+    title: Short
+    kind: Literal["html", "txt"]
+    content: str = Field(min_length=1, max_length=30000)
+
+
+class Upload(Record):
+    name: Short
+    data: str = Field(max_length=11184812)
+
+
 class Decision(Record):
+    artifact: Material | None = None
     action: Literal["ask", "create", "teach", "revise", "assess", "review"]
     reply: str = Field(min_length=1, max_length=6000)
     name: Short | None = None
@@ -78,6 +90,7 @@ class Decision(Record):
 
 
 class Turn(Record):
+    file: Upload | None = None
     search: bool = False
     request_id: Key
     revision: int = Field(ge=0)
@@ -245,7 +258,7 @@ def apply(s, t, d, profile, media=None):
                 s["pending"] = d.plan.model_dump()
             else:
                 install(s, d.plan)
-        if d.action == "assess":
+        if d.action == "assess" or (d.exercise and d.action == "create"):
             check(d.exercise and s["current"], "需要当前任务与练习")
             s["exercise"] = dict(
                 **d.exercise.model_dump(), id=uuid4().hex, node=s["current"]

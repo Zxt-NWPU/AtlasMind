@@ -12,7 +12,9 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI, HTTPException, Header, Depends
 from pydantic import Field, SecretStr
-from . import model
+from . import model, media as files
+from fastapi.responses import Response, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from .domain import Turn, Record, answer, apply, blank
 
 app = FastAPI(title="AtlasMind", version="0.1.0")
@@ -33,6 +35,7 @@ def db():
     try:
         with con:
             con.executescript("""
+            CREATE TABLE IF NOT EXISTS assets(coach TEXT,turn TEXT,content BLOB,PRIMARY KEY(coach,turn));
             CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,salt BLOB,secret BLOB,profile TEXT,epoch INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires REAL);
             CREATE TABLE IF NOT EXISTS coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL);
@@ -209,10 +212,32 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     return s
             if s["revision"] != t.revision:
                 raise HTTPException(409, "会话已更新，请刷新")
-            media = None
+        if t.file and (t.command not in ("talk", "submit") or s["pending"]):
+            raise HTTPException(422, "此操作不能附加材料")
+        if t.command == "submit":
+            try:
+                answer(s, t, bool(t.file))
+            except ValueError as exc:
+                raise HTTPException(422, str(exc))
+        media, raw = files.inspect(t)
         decision, refs = inference(s, t, profile, media)
         try:
-            apply(s, t, decision, profile, media)
+            apply(
+                s,
+                t,
+                decision,
+                profile,
+                {
+                    k: v
+                    for k, v in (media or {}).items()
+                    if k not in ("image", "excerpt")
+                },
+            )
+            if decision and decision.artifact:
+                doc = decision.artifact.model_dump()
+                if doc["kind"] == "html":
+                    doc["content"] = files.document(doc["content"])
+                s["history"][-1]["artifact"] = doc
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         s["history"][-1]["sources"] = refs
@@ -235,6 +260,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 (packed(profile), user, row["epoch"]),
             ).rowcount:
                 raise HTTPException(409, "学习档案有更新，请刷新")
+            if raw:
+                con.execute(
+                    "INSERT INTO assets VALUES(?,?,?)", (cid, t.request_id, raw)
+                )
             con.execute(
                 "UPDATE coaches SET state=?,updated=? WHERE id=? AND owner=?",
                 (packed(s), time.time(), cid, user),
@@ -242,3 +271,48 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         return s
     finally:
         lock.release()
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse(
+        status_code=422, content={"detail": "请检查输入内容、文件大小或账号格式"}
+    )
+
+
+@app.get("/api/coaches/{cid}/assets/{rid}")
+def asset(cid: str, rid: str, user=Depends(owner)):
+    with db() as con:
+        s = read(con, user, cid)
+        item = next(
+            (r for r in s["history"] if r["id"] == rid and r.get("media")), None
+        )
+        if not item:
+            raise HTTPException(404, "没有附件")
+        raw = con.execute(
+            "SELECT content FROM assets WHERE coach=? AND turn=?", (cid, rid)
+        ).fetchone()[0]
+        return Response(
+            raw,
+            media_type=item["media"]["mime"],
+            headers={
+                "Content-Disposition": "attachment",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
+
+
+@app.post("/api/coaches/{cid}/speech/{rid}")
+def speak(cid: str, rid: str, user=Depends(owner)):
+    with db() as con:
+        s = read(con, user, cid)
+    item = next((r for r in s["history"] if r["id"] == rid), None)
+    if not item:
+        raise HTTPException(404, "没有这条消息")
+    try:
+        return Response(
+            files.speech(item["reply"], s["avatar"]), media_type="audio/wav"
+        )
+    except (ValueError, httpx.HTTPError, OSError):
+        raise HTTPException(502, "暂时无法朗读")
