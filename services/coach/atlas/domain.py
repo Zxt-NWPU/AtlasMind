@@ -78,6 +78,7 @@ class Decision(Record):
 
 
 class Turn(Record):
+    search: bool = False
     request_id: Key
     revision: int = Field(ge=0)
     text: str = Field(default="", max_length=8000)
