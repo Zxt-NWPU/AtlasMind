@@ -422,3 +422,19 @@ async function boot() {
   else login();
 }
 boot();
+
+function backInAtlas() {
+  const control =
+    $(".sheet .ic") ||
+    $('header [aria-label="返回"]') ||
+    $('header [aria-label="返回私教"]');
+  if (control) {
+    if (!control.disabled) control.click();
+    return true;
+  }
+  if ($("nav") && !$("nav button:first-child").classList.contains("on")) {
+    home();
+    return true;
+  }
+  return false;
+}

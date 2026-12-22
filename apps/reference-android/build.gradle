@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.13.0' }
+android {
+    namespace 'dev.atlasmind.reference'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.atlasmind.reference'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1-dev'
+    }
+}
