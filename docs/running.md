@@ -15,6 +15,8 @@ python -m pip install -r services/coach/requirements.txt
 
 使用 [DeepSeek JSON 输出](https://api-docs.deepseek.com/zh-cn/guides/json_mode/) 和 [搜索](https://api-docs.deepseek.com/zh-cn/guides/search/)。每轮最多一次搜索和两次对话请求，模型主动选择，也可点加号指定搜索。仅列出返回的资料，用户可展开核对原文。语音转写、点击朗读会调用额外的官方服务。使用真实 API 会产生费用。未配置本地推理或自动切换服务。
 
+带标准答案的单选、多选、排序和找错题由服务端本地判分，直接提交选项及可选理由可省去一次模型请求。标准答案保存在服务端，补充理由随原作保存。开放题、旧版无标准答案的题、附有材料或明确要求联网的提交继续使用私教点评。已有标准答案时，关卡结果仍按本地比对确定。历史记忆检索、搜索结果去重与排序也在本地执行。
+
 ## 材料
 
 | 入口 | 实际处理 |

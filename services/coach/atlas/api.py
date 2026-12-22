@@ -9,13 +9,16 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
+
 import httpx
-from fastapi import FastAPI, HTTPException, Header, Depends
-from pydantic import Field, SecretStr
-from . import model, media as files
-from fastapi.responses import Response, JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
-from .domain import Turn, Record, answer, apply, blank
+from fastapi.responses import JSONResponse, Response
+from pydantic import Field, SecretStr
+
+from . import media as files
+from . import model
+from .domain import Record, Turn, answer, apply, blank, local_review, public_exercise
 
 app = FastAPI(title="AtlasMind", version="0.1.0")
 # One local process. Keep long model calls outside SQL write transactions.
@@ -124,6 +127,10 @@ def read(con, user, cid):
     return json.loads(r[0])
 
 
+def coach_view(state):
+    return {**state, "exercise": public_exercise(state["exercise"])}
+
+
 @app.get("/api/coaches")
 def coaches(user=Depends(owner)):
     with db() as con:
@@ -172,7 +179,7 @@ def create(user=Depends(owner)):
 @app.get("/api/coaches/{cid}")
 def get(cid: str, user=Depends(owner)):
     with db() as con:
-        return read(con, user, cid)
+        return coach_view(read(con, user, cid))
 
 
 def inference(s, t, profile, media):
@@ -185,6 +192,10 @@ def inference(s, t, profile, media):
             answer(s, t, bool(media))
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+        if not media and not t.search:
+            review = local_review(s["exercise"], t.picks, t.helped)
+            if review:
+                return review, []
     elif not t.text and not media:
         raise HTTPException(422, "说一句话或选择材料")
     try:
@@ -209,7 +220,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 if past["id"] == t.request_id:
                     if past.get("fingerprint") != digest(t.model_dump_json()):
                         raise HTTPException(409, "请求编号冲突")
-                    return s
+                    return coach_view(s)
             if s["revision"] != t.revision:
                 raise HTTPException(409, "会话已更新，请刷新")
         if t.file and (t.command not in ("talk", "submit") or s["pending"]):
@@ -268,7 +279,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 "UPDATE coaches SET state=?,updated=? WHERE id=? AND owner=?",
                 (packed(s), time.time(), cid, user),
             )
-        return s
+        return coach_view(s)
     finally:
         lock.release()
 

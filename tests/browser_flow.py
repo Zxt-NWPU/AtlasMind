@@ -30,11 +30,7 @@ def decide(state, t, profile, attachment):
             ),
         ), []
     if t.command == "submit":
-        return Decision(
-            action="review",
-            outcome="pass" if t.picks == [1, 0] else "retry",
-            reply="导入后才能读取行数。",
-        ), []
+        raise AssertionError("客观题提交不应调用模型")
     return Decision(
         action="assess",
         reply="把步骤排好。",
@@ -44,6 +40,7 @@ def decide(state, t, profile, attachment):
             prompt="先做哪一步？",
             items=["查看行数", "打开表格"],
             criteria=["先打开"],
+            answer_key=[1, 0],
         ),
         artifact=dict(
             kind="html",

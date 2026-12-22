@@ -1,9 +1,19 @@
 """Pure lesson decisions. The model owns pedagogy, the service owns progress."""
 
+from copy import deepcopy
 from typing import Annotated, Literal
 from uuid import uuid4
-from copy import deepcopy
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+    model_validator,
+)
+
+from .assessment import OBJECTIVE_KINDS, objective_outcome, validate_picks
 
 Short = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
@@ -54,13 +64,18 @@ class Challenge(Record):
     prompt: str = Field(min_length=1, max_length=1800)
     items: list[Short] = Field(default_factory=list, max_length=10)
     criteria: list[Short] = Field(min_length=1, max_length=5)
+    answer_key: list[StrictInt] | None = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
     def valid(self):
-        if self.kind in ("choice", "multiple", "order", "diagnose") and (
+        if self.kind in OBJECTIVE_KINDS and (
             len(set(self.items)) != len(self.items) or len(self.items) < 2
         ):
             raise ValueError("选项需要至少两个，且不能重复")
+        if self.answer_key is not None:
+            if self.kind not in OBJECTIVE_KINDS:
+                raise ValueError("开放题不能设置固定选项答案")
+            validate_picks(self.kind, len(self.items), self.answer_key)
         return self
 
 
@@ -162,20 +177,35 @@ def answer(s, t, has_media=False):
     ex = s["exercise"]
     check(ex and t.exercise_id == ex["id"], "练习已变化，请返回当前练习")
     items = ex["items"]
-    if ex["kind"] in ("choice", "diagnose", "order", "multiple"):
-        check(
-            t.picks
-            and len(t.picks) == len(set(t.picks))
-            and all(0 <= i < len(items) for i in t.picks),
-            "请检查选项",
-        )
-        if ex["kind"] == "order":
-            check(len(t.picks) == len(items), "请排完全部步骤")
-        if ex["kind"] in ("choice", "diagnose"):
-            check(len(t.picks) == 1, "请选择一项")
+    if ex["kind"] in OBJECTIVE_KINDS:
+        validate_picks(ex["kind"], len(items), t.picks)
         return " → ".join(items[i] for i in t.picks) + (" " + t.text if t.text else "")
     check(t.text or has_media, "请提供作品或回答")
     return t.text
+
+
+def public_exercise(exercise):
+    if exercise is None:
+        return None
+    return {k: v for k, v in exercise.items() if k != "answer_key"}
+
+
+def local_review(exercise, picks, helped):
+    outcome = objective_outcome(exercise, picks, helped=helped)
+    if outcome is None:
+        return None
+    if outcome == "pass":
+        reply = "答对了。这次练习已记录。"
+    elif outcome == "assisted":
+        reply = "答对了。这次借助了提示，可以再尝试一次独立挑战。"
+    else:
+        reply = {
+            "choice": "这次选项不符合题意。再看看题目给出的条件。",
+            "multiple": "本次选择还不完整或包含多余选项。请逐项核对题目条件。",
+            "order": "这次顺序不对。先找出哪些步骤需要等前一步完成。",
+            "diagnose": "选中的环节不是本题的错误所在。可以逐步核对条件和结果。",
+        }[exercise["kind"]]
+    return Decision(action="review", reply=reply, outcome=outcome)
 
 
 def control(s, t):
@@ -229,12 +259,18 @@ def apply(s, t, d, profile, media=None):
         elif t.command == "submit":
             check(d.action == "review" and d.outcome, "需要评价原作")
             row["user"] = answer(s, t, bool(media))
-            row["exercise"] = s["exercise"]
+            row["exercise"] = public_exercise(s["exercise"])
             row["node"] = s["current"]
             row["helped"] = t.helped
-            row["outcome"] = (
-                "assisted" if t.helped and d.outcome == "pass" else d.outcome
+            outcome = "assisted" if t.helped and d.outcome == "pass" else d.outcome
+            local = local_review(
+                s["exercise"], t.picks, t.helped or d.outcome == "assisted"
             )
+            if local:
+                outcome = local.outcome
+                if outcome != d.outcome:
+                    row.update(reply=local.reply, suggestions=[])
+            row["outcome"] = outcome
             if row["outcome"] == "pass":
                 s["done"].append(s["current"])
                 s["skipped"] = [i for i in s["skipped"] if i != s["current"]]
@@ -264,9 +300,11 @@ def apply(s, t, d, profile, media=None):
         if d.action == "assess" or (d.exercise and d.action == "create"):
             check(d.exercise and s["current"], "需要当前任务与练习")
             s["exercise"] = dict(
-                **d.exercise.model_dump(), id=uuid4().hex, node=s["current"]
+                **d.exercise.model_dump(exclude_none=True),
+                id=uuid4().hex,
+                node=s["current"],
             )
-            row["issued"] = s["exercise"]
+            row["issued"] = public_exercise(s["exercise"])
         if d.preference:
             profile["preference"] = d.preference
         if d.personal:
