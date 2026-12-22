@@ -240,7 +240,10 @@ def apply(s, t, d, profile, media=None):
                 s["skipped"] = [i for i in s["skipped"] if i != s["current"]]
                 s["previous"] = None
                 locate(s)
-            s["exercise"] = None
+            if row["outcome"] == "retry":
+                s["exercise"] = dict(s["exercise"], id=uuid4().hex)
+            else:
+                s["exercise"] = None
         else:
             check(d.action in ("teach", "revise", "assess"), "当前不是提交练习")
         if d.action == "ask":
