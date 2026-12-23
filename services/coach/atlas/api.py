@@ -12,7 +12,7 @@ from typing import Literal
 from uuid import uuid4
 
 import httpx
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr, ValidationError
@@ -25,6 +25,7 @@ from . import (
     appointments,
     continuity,
     launch,
+    evidence,
 )
 from . import media as files
 from . import model
@@ -189,7 +190,7 @@ def coach_view(state):
         public["adjustments"] = current
     public["exercise"] = public_exercise(state["exercise"])
     public["learning"] = continuity.observations(state)
-    public["reviews"] = continuity.reviews(state, time.time())
+    public["reviews"] = continuity.reviews(state, now, public["learning"])
     return public
 
 
@@ -1046,6 +1047,68 @@ def start_launch(cid: str, data: launch.Request, user=Depends(owner)):
         return result
 
 
+@app.get("/api/coaches/{cid}/evidence")
+def evidence_list(
+    cid: str,
+    before: int | None = Query(default=None, ge=0),
+    limit: int = Query(default=20, ge=1, le=50),
+    user=Depends(owner),
+):
+    with db() as con:
+        state = read(con, user, cid)
+    return evidence.listing(state, before, limit)
+
+
+@app.get("/api/coaches/{cid}/evidence/{source}")
+def evidence_detail(cid: str, source: Key, user=Depends(owner)):
+    with db() as con:
+        state = read(con, user, cid)
+    if not (row := evidence.assessment(state, source)):
+        raise HTTPException(404, "作答不存在")
+    return evidence.detail(state, row)
+
+
+@app.post("/api/coaches/{cid}/evidence/{source}")
+def change_evidence(cid: str, source: Key, data: evidence.Change, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        state = read(con, user, cid)
+        if state["revision"] != data.revision:
+            raise HTTPException(409, "作答记录已更新")
+        if not (row := evidence.assessment(state, source)):
+            raise HTTPException(404, "作答不存在")
+        if data.criterion is not None and not 0 <= data.criterion < len(
+            row.get("marks", [])
+        ):
+            raise HTTPException(422, "原作答没有这项标准")
+        if data.action == "correct" and not data.note:
+            raise HTTPException(422, "请写下需要更正的内容")
+        flags = state.setdefault("_evidence_visibility", {}).setdefault(source, {})
+        key = "all" if data.criterion is None else str(data.criterion)
+        flags[key] = dict(
+            action=data.action, note=data.note, criterion=data.criterion, at=time.time()
+        )
+        state["revision"] += 1
+        appointments.invalidate_node(con, cid, row["node"])
+        profile = json.loads(
+            con.execute("SELECT profile FROM users WHERE name=?", (user,)).fetchone()[0]
+        )
+        profile["evidence"] = [
+            item
+            for item in profile.get("evidence", [])
+            if not (item.get("coach") == cid and item.get("source") == source)
+        ]
+        con.execute(
+            "UPDATE users SET profile=?,epoch=epoch+1 WHERE name=?",
+            (packed(profile), user),
+        )
+        con.execute(
+            "UPDATE coaches SET state=? WHERE id=? AND owner=?",
+            (packed(state), cid, user),
+        )
+    return {"revision": state["revision"], "evidence": evidence.detail(state, row)}
+
+
 def reconcile_evidence(profile, cid, state):
     """Only count independent submissions still valid for this coach's current map."""
     nodes = {n["id"]: n for n in state["plan"]["nodes"]}
@@ -1055,6 +1118,7 @@ def reconcile_evidence(profile, cid, state):
         if (
             key in state["done"]
             and row.get("outcome") == "pass"
+            and not evidence.is_affected(state, row["id"])
             and not row.get("review")
             and row.get("scope")
             and row.get("scope") == state.get("scopes", {}).get(key)
@@ -1254,7 +1318,9 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             except ValueError as exc:
                 raise HTTPException(422, str(exc))
         if t.quote_id and (
-            t.command != "talk" or not any(r["id"] == t.quote_id for r in s["history"])
+            t.command != "talk"
+            or evidence.is_affected(s, t.quote_id)
+            or not any(r["id"] == t.quote_id for r in s["history"])
         ):
             raise HTTPException(422, "引用的消息不存在")
         key = (user, cid, t.request_id)

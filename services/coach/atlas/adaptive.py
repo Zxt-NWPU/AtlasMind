@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import uuid4
 from pydantic import Field, ValidationError
 
-from . import coaching
+from . import coaching, evidence
 from .domain import (
     Record,
     Short,
@@ -79,6 +79,7 @@ def source(state, t):
     row = state["history"][-1] if state["history"] else {}
     check(
         row.get("id") == t.anchor_id
+        and not evidence.is_affected(state, t.anchor_id)
         and row.get("outcome")
         and row.get("scope")
         and state.get("scopes", {}).get(row["node"]) == row["scope"]
@@ -172,6 +173,7 @@ def context(state, t, profile):
                 r
                 for r in reversed(state["history"])
                 if r["id"] == ex["based_on"]
+                and not evidence.is_affected(state, r["id"])
                 and r.get("scope") == state["scopes"][target]
                 and r.get("node") == target
             ),
@@ -189,6 +191,8 @@ def context(state, t, profile):
             marks=prior.get("marks", []),
         )
     data["has_target_attempt"] = bool(prior or data["training"]["recent_first"])
+    if sample := coaching.observation(state, target):
+        data["latest_observation"] = sample
     return data
 
 
@@ -332,6 +336,16 @@ def decide(state, t, profile, media, client, model, report):
             can_supplement=can_add(state, ex["node"]) and not ex.get("review"),
             helped=bool(t.helped or ex.get("assisted")),
         )
+        data["evidence_kinds"] = {
+            "answer": "self_report" if text else "absent",
+            "materials": [
+                "observed" if m.get("observations") or m.get("image") else "text"
+                for m in materials
+            ],
+            "hint_used": data["helped"],
+        }
+        if state.get("guide") == "uke" and ("停" in text or "第四拍" in ex["prompt"]):
+            system += " 学员描述停顿时先区分空弦和换弦：两种都停则先验证计拍，仅换弦停才隔离左右手配合。学员说不知道时给30秒同速对照。用自述表示观察，速度和原因仍待验证。"
         schema = Follow
         system += """你正在现场对练。每次读完最新 answer 后再决策。feedback 用一两句话回应其独有细节，指出具体进展或缺口。预置目标、示例、常见失误和待验证原因不是已观察事实。学员自述某动作会停顿时，先问一个能区分原因的对照问题。缺材料时问可观察的证据，反复失误时换示范或对照，独立满足原标准后再迁移。adjustment.why 是能让学员理解的理由，next_step 给一个小动作。转写不能证明音准、语气或动作。无证据不能判达标。helped 为真时区分本次做到的部分与独立完成，不宣称通过，给一个适合脱离提示的新尝试。
 continue 时 anchor 必须从本次 answer 逐字连续摘录 1 到 40 字，只有纯附件可为空。next_question 只写一句紧扣这段话的新追问，带问号，不能替学员回答。不得给 marks 和补练。
@@ -380,6 +394,15 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
                 if hint:
                     return Decision(action="teach", reply=value.clue), []
                 if opening:
+                    if not data["has_target_attempt"] and re.search(
+                        r"你.{0,8}(?:上次|之前|上回)|(?:上次|之前|上回).{0,8}你|上次练习中",
+                        value.reason + value.question,
+                    ):
+                        value = Opening(
+                            title=data["teaching_target"]["title"],
+                            question="试做这项练习的第一步，你在哪一步最容易卡住？",
+                            reason="先观察一次实际尝试。",
+                        )
                     check(
                         len(re.findall("[?？]", value.question)) == 1,
                         "只提一个问题，保留一个问号",

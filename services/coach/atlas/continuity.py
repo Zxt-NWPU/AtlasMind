@@ -13,6 +13,7 @@ def marked_criteria(row, node):
     ids = original.get("criterion_ids") or []
     marks = row.get("marks", [])
     for index, mark in enumerate(marks):
+        index = mark.get("_criterion_index", index)
         title = mark["title"]
         key = (
             ids[index]
@@ -160,8 +161,9 @@ def basis(reason, source=None, gap=None):
     return value
 
 
-def reviews(state, now):
-    records = observations(state)
+def reviews(state, now, records=None):
+    if records is None:
+        records = observations(state)
     result = queue(state, now)
     for item in result:
         rec = records[item["node"]]
