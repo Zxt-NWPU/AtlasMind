@@ -11,7 +11,12 @@ def options(state, now):
     exercise = state.get("exercise")
     nodes = {n["id"]: n for n in state["plan"]["nodes"]}
     current = state["current"]
-    studied = any(day(r["at"]) == day(now) for r in attempts(state) if r.get("at"))
+    localday = day(now)
+    studied = any(
+        day(r["at"]) == localday
+        for r in attempts(state, newest_first=True)
+        if r.get("at")
+    )
     due = reviews(state, now)
     due_by_node = {item["node"]: item for item in due}
     items = []

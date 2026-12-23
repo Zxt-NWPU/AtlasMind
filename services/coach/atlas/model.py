@@ -14,6 +14,7 @@ from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
 from .graph import Edit, Inspect, Workspace, difference
 from .retrieval import history_context, rank_documents
+from .evidence import teaching_history
 
 SYSTEM = """你是 AtlasMind 私教，帮助学习者掌握自己选择的技能。学习领域只由用户的目标决定。沿用用户的交流语言。先前私教若理解有误，直接按用户原意纠正。返回一个 JSON 对象，只给本轮动作和必要字段。
 action 决定教学方式。reply 是给学习者的自然回应（一般 80 到 140 字，最多三小段，详细教程可用学习文件），给具体可做的动作，别讲系统字段。suggestions 可给至多三个简短的用户可选回复。
@@ -140,7 +141,7 @@ class Agent:
         self.workspace = Workspace(s) if s["plan"] else None
         self.extending = t.extend_route
         self.state = s
-        self.history = s["history"]
+        self.history = teaching_history(s)
         self.writable = (
             t.command == "talk"
             and not t.reply_letter_id
@@ -374,7 +375,7 @@ def decide(s, t, profile, attachment=None):
     data.update(
         profile=profile_context,
         exercise=public_exercise(s["exercise"]),
-        history=history_context(s["history"], t.text),
+        history=history_context(teaching_history(s), t.text),
         message=t.text,
         command=t.command,
         inputs=cfg["inputs"],

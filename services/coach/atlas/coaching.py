@@ -6,7 +6,7 @@ from .review import attempts as scoped_attempts, outcome
 
 def attempts(state, node):
     rows = []
-    for r in reversed(list(scoped_attempts(state, node))):
+    for r in scoped_attempts(state, node, newest_first=True):
         rows.append(
             dict(
                 result=outcome(r),
@@ -43,7 +43,7 @@ def guidance(state, node):
     parent = next(
         (
             r
-            for r in reversed(list(scoped_attempts(state)))
+            for r in scoped_attempts(state, newest_first=True)
             if (r.get("bridge") or {}).get("id") == node
         ),
         None,
@@ -70,3 +70,16 @@ def snapshot(s, target):
             for n in plan["nodes"]
         ],
     }
+
+
+def observation(state, node):
+    return next(
+        (
+            {"kind": "self_report", "response": row["user"][:400]}
+            for row in reversed(state["history"])
+            if row.get("command") == "warmup"
+            and row.get("focus") == node
+            and row.get("scope") == state["scopes"].get(node)
+        ),
+        None,
+    )

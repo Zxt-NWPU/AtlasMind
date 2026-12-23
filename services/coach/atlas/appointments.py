@@ -298,6 +298,14 @@ def expire(con, cid, state, *, consumed=None):
         con.execute("UPDATE letters SET opened=? WHERE id=?", (status, row[0]))
 
 
+def invalidate_node(con, cid, node):
+    row = last_visible(con, cid)
+    if row and row[2] in (0, 1) and json.loads(row[3]).get("node") == node:
+        con.execute(
+            "UPDATE letters SET opened=? WHERE id=?", (3 if row[2] else 4, row[0])
+        )
+
+
 def tick(db):
     with db() as con:
         deliver(con, time.time())

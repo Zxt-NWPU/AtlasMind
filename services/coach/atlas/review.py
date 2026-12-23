@@ -1,6 +1,7 @@
 """Node-scoped practice intervals. A repeat on the same Beijing day is not a new day."""
 
 from datetime import datetime, timedelta, timezone
+from .evidence import filtered_attempt
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -9,15 +10,17 @@ def day(at):
     return datetime.fromtimestamp(at, BEIJING).date()
 
 
-def attempts(state, node=None):
+def attempts(state, node=None, *, newest_first=False):
     scopes = state.get("scopes", {})
+    rows = reversed(state["history"]) if newest_first else state["history"]
     return (
-        row
-        for row in state["history"]
+        kept
+        for row in rows
         if row.get("outcome") in ("pass", "retry", "assisted")
         and row.get("scope")
         and row["scope"] == scopes.get(row.get("node"))
         and (node is None or node == row["node"])
+        and (kept := filtered_attempt(state, row)) is not None
     )
 
 
@@ -41,6 +44,10 @@ def queue(state, now):
         last, streak, _ = progress.get(key, (None, 0, None))
         date = day(event["at"])
         result = outcome(event)
+        if event.get("_partial_visibility"):
+            if all(mark["result"] == "met" for mark in event["marks"]):
+                continue
+            result = "retry"
         if result != "pass":
             streak = 0
         elif date != last or not streak:

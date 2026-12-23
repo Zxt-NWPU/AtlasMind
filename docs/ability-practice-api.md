@@ -38,3 +38,9 @@
 只对 `confirmable` 显示确认，只对生效的 `confirmed` 显示撤销。范围、时窗变化或同类候选被替代时显示 `expired`，已撤销显示 `revoked`。确认和撤销使用既有 `/adjustment` 及最新私教版本，其中 `offer` 或 `undo` 取候选 ID。
 
 日期均为北京时间。限时作用于账号的今日安排，多位私教均有限时时取最短。周内重点及单次来信只作用于提出它的私教。同一私教同类调整替换旧项。一次来信可使用明确的明日时刻，原每周约定继续保留。
+
+## 作答来源与更正
+
+- `GET /api/coaches/{cid}/evidence?limit=20&before=...` 返回短列表和继续读取用的 `before`。每项包含原 turn 的 `source`、节点、scope、时间、判定和分项。用 `GET /api/coaches/{cid}/evidence/{source}` 打开原题、原答和反馈。
+- `POST /api/coaches/{cid}/evidence/{source}` 接收 `{"revision":7,"action":"correct","criterion":0,"note":"我说的是另一件事"}` 或 `{"revision":7,"action":"withdraw"}`。不传分项时作用于整次作答。
+- 更正文字作为用户说明随原件保留。受影响判断退出教学上下文和任务依据，对应来信失效。原答仍可回看；再次验证由新作答提供。
