@@ -102,7 +102,13 @@ def validate(state, t):
         check(
             not state["pending"]
             and state["plan"]
-            and (state["current"] or prior or t._invitation or t.practice_node),
+            and (
+                state["current"]
+                or prior
+                or t._invitation
+                or t.practice_node
+                or t._planned_node
+            ),
             "请选择待练任务",
         )
         check(
@@ -149,7 +155,7 @@ def context(state, t, profile):
     target = (
         prior["node"]
         if prior
-        else t.practice_node or ex.get("node") or state["current"]
+        else t._planned_node or t.practice_node or ex.get("node") or state["current"]
     )
     n = next(n for n in state["plan"]["nodes"] if n["id"] == target)
     data = dict(
@@ -498,7 +504,11 @@ def commit(state, t, d, profile, media=None):
         target = (
             t._invitation["node"]
             if t._invitation
-            else (prior["node"] if prior else t.practice_node or state["current"])
+            else (
+                prior["node"]
+                if prior
+                else t._planned_node or t.practice_node or state["current"]
+            )
         )
         check(
             d and d.action == "assess" and d.exercise and d.exercise.kind == "dialogue",

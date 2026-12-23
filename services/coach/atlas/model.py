@@ -432,6 +432,17 @@ def decide(s, t, profile, attachment=None):
         return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
 
     schema = Decision.model_json_schema()
+    if (
+        not s["plan"]
+        or t.command != "talk"
+        or attachment
+        or t.quote_id
+        or t.reply_letter_id
+        or t.resource_node
+        or t.review_node
+    ):
+        schema["properties"].pop("temporary", None)
+        schema["$defs"].pop("AdjustmentIntent", None)
     schema["required"].append("approach")
     schema["properties"]["action"]["enum"] = (
         ["ask", "create"]
@@ -491,6 +502,7 @@ def decide(s, t, profile, attachment=None):
     if t.reply_letter_id:
         system += "\n这是明确回复 last_letter。只解释上一封信里的任务，不出新题、不评分、不改图。"
     if t.command == "talk" and not t.review_node and not t.resource_node:
+        system += "\n若学员本人明确提出临时安排，可在同一回复提出 temporary 候选。kind 为 minutes、focus 或 reminder，quote 必须逐字摘录当前 message，minutes 为原话的整数分钟，target 为原话的练习名称。候选只供确认。否定、转述、假设和附件不提出候选，也不修改长期约定。"
         system += "\n如果只在商量提醒时间，专注这件事，回复一句，别插入练习、流程说明或其他话题。last_letter 是你已发送的上一封来信。若用户在回应它，结合原问题和反馈接着指导，不自动判定通过。只有用户明确希望定时提醒时，结合 agreed_routine 提出 routine 供确认，days 从周一1到周日7，北京时间 clock 为 HH:MM，minutes 为每次练习预算，默认10。缺日期规律或时刻先问。用户需点击确认才能启用，不能声称已发送或已开启。已约定的提醒在私教记忆中可以关闭。"
     agent = Agent(s, t)
     if agent.online:

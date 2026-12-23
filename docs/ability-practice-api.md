@@ -1,0 +1,40 @@
+# 能力练习 API
+
+今日安排、到期复习和有效来信保留旧字段。可执行项附带 `launch`，客户端按该对象启动。显示服务器计算的分钟数，例如菜单仍选 30 分钟，而已确认的限时是 1 分钟。
+
+```json
+{
+  "coach": "c1",
+  "node": "uke_1",
+  "revision": 7,
+  "minutes": 1,
+  "warmup": true,
+  "basis": {"reason": "next"},
+  "launch": {"kind": "warmup", "node": "uke_1", "minutes": 1, "budget": 30, "day": "2026-12-21", "origin": "today"}
+}
+```
+
+向 `POST /api/coaches/{cid}/launch` 原样提交 `launch`、`revision`、`request_id`。活动题优先，随后是必要先修、周内重点和到期复习。预算不足时返回可单独做的动作。服务端按账号、版本、在途题、北京时间和先修重算，变动后返回 409。未来日程只展示依据。
+
+| kind | 行为 |
+| --- | --- |
+| `resume` | 读取原题 |
+| `warmup` | 读取单步指令，同路径加 `response` 记录一次试做。保留原题，地图进度保持 |
+| `practice` | 打开当前或已排定的并行练习 |
+| `review` | 给已通过节点开始独立复练 |
+| `lesson` | 返回可查看的节点 |
+| `letter` | 使用当前来信的 `letter_id` 打开冻结问题 |
+
+热身读取、原题读取、日程和站内投递均走本地逻辑。冻结来信仍支持原 `turn` 接口。客户端可通过来信历史的 `replyable`、`answerable` 决定操作，存在 `node` 时可在地图定位。
+
+## 临时提议
+
+`history[].adjustment_offers` 是可分别确认的候选。旧 `adjustment_offer` 保留首项预览。
+
+```json
+{"id":"turn7","kind":"minutes","minutes":1,"status":"confirmable","applies_to":"account_today","starts_on":"2026-12-21","ends_on":"2026-12-21"}
+```
+
+只对 `confirmable` 显示确认，只对生效的 `confirmed` 显示撤销。范围、时窗变化或同类候选被替代时显示 `expired`，已撤销显示 `revoked`。确认和撤销使用既有 `/adjustment` 及最新私教版本，其中 `offer` 或 `undo` 取候选 ID。
+
+日期均为北京时间。限时作用于账号的今日安排，多位私教均有限时时取最短。周内重点及单次来信只作用于提出它的私教。同一私教同类调整替换旧项。一次来信可使用明确的明日时刻，原每周约定继续保留。

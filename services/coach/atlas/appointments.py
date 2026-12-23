@@ -3,7 +3,7 @@
 import asyncio
 import re
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time as clock_time, timedelta
+from datetime import datetime, time as clock_time, timedelta
 import json
 import logging
 import sqlite3
@@ -56,35 +56,36 @@ def change(con, cid, routine, now):
         )
 
 
-def due_on(offer):
-    return datetime.combine(
-        date.fromisoformat(offer["ends_on"]),
-        clock_time.fromisoformat(offer["clock"]),
-        BEIJING,
-    ).timestamp()
-
-
 def set_due(con, cid, state, now):
     offer = adjustments.active(state, now).get("reminder")
-    due = due_on(offer) if offer else following(state["routine"], now)
+    routine = state.get("routine")
+    if offer and adjustments.due_at(offer) > now:
+        due = adjustments.due_at(offer)
+    elif routine:
+        due = following(routine, now)
+    else:
+        con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
+        return
     con.execute(
         "INSERT INTO appointments VALUES(?,?) ON CONFLICT(coach) DO UPDATE SET due=excluded.due",
         (cid, due),
     )
 
 
-def compose(state, now):
+def compose(state, now, minutes=None):
     if any(
         outcome(row) == "pass" and row.get("at") and day(row["at"]) == day(now)
         for row in attempts(state)
     ):
         return None
-    budget = state["routine"]["minutes"]
+    budget = (
+        (state.get("routine") or {}).get("minutes", 10) if minutes is None else minutes
+    )
     time_limit = adjustments.active(state, now).get("minutes")
     if time_limit:
         budget = min(budget, time_limit["minutes"])
     candidates = session_plan.options(state, now)
-    if not candidates:
+    if not candidates or not budget:
         return
     # Keep a short warm-up on an urgent weak point ahead of an unrelated easy task.
     task = session_plan.choose([candidates], budget, single=True)[0]
@@ -163,28 +164,46 @@ def deliver(con, now):
         return
     con.execute("BEGIN IMMEDIATE")
     rows = con.execute(
-        "SELECT a.coach,a.due,c.state FROM appointments a LEFT JOIN coaches c ON c.id=a.coach WHERE due<=? ORDER BY due LIMIT 100",
+        "SELECT a.coach,c.owner,c.state FROM appointments a LEFT JOIN coaches c ON c.id=a.coach WHERE due<=? ORDER BY due LIMIT 100",
         (now,),
     ).fetchall()
-    for cid, due, raw in rows:
+    from .launch import available_budget
+
+    accounts = {}
+    for cid, owner, raw in rows:
         state = json.loads(raw) if raw else {}
         routine = state.get("routine")
-        if not routine:
-            cancel(con, cid)
+        snooze = adjustments.active(state, now).get("reminder")
+        if not routine and not snooze:
+            con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
             continue
         # On restart skip past days but still deliver today's agreed session once.
-        ordinary = following(
-            routine,
-            datetime.combine(day(now), clock_time.min, BEIJING).timestamp() - 1,
+        ordinary = (
+            following(
+                routine,
+                datetime.combine(day(now), clock_time.min, BEIJING).timestamp() - 1,
+            )
+            if routine
+            else None
         )
-        snooze = adjustments.active(state, now).get("reminder")
-        latest = due_on(snooze) if snooze else ordinary
-        if (
-            day(latest) == day(now)
-            and latest <= now
-            and not quiet(con, cid)
-            and (body := compose(state, now))
-        ):
+        latest = adjustments.due_at(snooze) if snooze else ordinary
+        if day(latest) == day(now) and latest <= now and not quiet(con, cid):
+            if owner not in accounts:
+                accounts[owner] = [
+                    (key, json.loads(stored))
+                    for key, stored in con.execute(
+                        "SELECT id,state FROM coaches WHERE owner=?", (owner,)
+                    )
+                ]
+            budget, _ = available_budget(
+                accounts[owner], now, (routine or {}).get("minutes", 10)
+            )
+            body = compose(state, now, budget)
+        else:
+            body = None
+        if body:
+            if not routine:
+                body["one_off"] = snooze["id"]
             con.execute(
                 "INSERT OR IGNORE INTO letters(coach,localday,id,created,body) VALUES(?,?,?,?,?)",
                 (
@@ -195,20 +214,24 @@ def deliver(con, now):
                     json.dumps(body, ensure_ascii=False),
                 ),
             )
-        con.execute(
-            "UPDATE appointments SET due=? WHERE coach=?",
-            (latest if snooze and latest > now else following(routine, now), cid),
-        )
+        set_due(con, cid, state, now)
         con.execute(
             "DELETE FROM letters WHERE coach=? AND localday<?",
             (cid, str(day(now) - timedelta(days=30))),
         )
 
 
-def current(state, body):
+def current(state, body, now=None):
     key = body["node"]
     return bool(
-        state.get("routine")
+        (
+            state.get("routine")
+            or (
+                body.get("one_off")
+                and state.get("_adjustments", {}).get("reminder", {}).get("id")
+                == body["one_off"]
+            )
+        )
         and not state.get("pending")
         and (not body.get("question") or body.get("criteria"))
         and state.get("scopes", {}).get(key) == body["scope"]
@@ -219,24 +242,35 @@ def current(state, body):
             or key in state["done"]
             or (
                 body.get("practice_node") == key
-                and adjustments.focus_target(state, time.time()) == key
+                and adjustments.focus_target(state, time.time() if now is None else now)
+                == key
             )
         )
     )
 
 
-def latest(con, cid, state, *, with_criteria=False):
-    if not state.get("routine"):
-        return
+def latest(con, cid, state, *, with_criteria=False, now=None):
     row = last_visible(con, cid)
     if row and row[2] in (0, 1):
         body = json.loads(row[3])
-        if current(state, body):
+        if current(state, body, now):
+            from .launch import selection
+
+            action = {}
+            if body.get("basis"):
+                action["launch"] = selection(
+                    body,
+                    time.time() if now is None else now,
+                    (state.get("routine") or {}).get("minutes", 10),
+                    "letter",
+                    row[0],
+                )
             return dict(
                 id=row[0],
                 at=row[1],
                 unread=not row[2],
                 quiet=quiet(con, cid),
+                **action,
                 **{
                     k: v
                     for k, v in body.items()

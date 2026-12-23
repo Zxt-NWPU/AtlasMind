@@ -64,6 +64,17 @@
 
 [客户端接口](docs/coach-continuity-api.md) · [合成回放与验收](docs/coach-continuity-verification.md)
 
+## 第九轮
+
+- [x] 隔离复验 #3，合入 `ebd3eaf`，#2 自动关闭。#1 的参考页面与浏览器用例由 Zxt-NWPU 负责。
+- [x] P0 动作契约及一分钟热身。沿用确认、路线 scope 和来信快照。
+- [x] P0 临时请求与作用范围。确认、撤销、原约定和跨日行为经专项验证。
+- [ ] P1 主动追问、记忆来源与撤回。依赖有效作答和版本检查。
+- [ ] P1 跨节点实战、两稿对照、证据及换情境复练。依赖共同标准与先修。
+- [ ] P2 周计划、设备提醒、请求恢复与多领域完整回放。
+
+验收运行 `ruff check services tests`、`python -m pytest -q`，设置 `PYTHONPATH=services/coach` 后运行 `python tests/browser_flow.py`。设备检查与真实模型结果单独记录。
+
 ## 后续设备与质量验收
 
 - [ ] OPPO 真机验证通知、后台恢复、系统分享、录音质量和权限

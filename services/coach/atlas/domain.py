@@ -183,7 +183,15 @@ class Routine(Record):
         return self
 
 
+class AdjustmentIntent(Record):
+    kind: Literal["minutes", "focus", "reminder"]
+    quote: str = Field(min_length=2, max_length=160)
+    minutes: StrictInt | None = Field(default=None, ge=0, le=120)
+    target: Short | None = None
+
+
 class Decision(Record):
+    temporary: list[AdjustmentIntent] = Field(default_factory=list, max_length=3)
     routine: Routine | None = None
     teaching: Short | None = None
     personality: Short | None = None
@@ -207,6 +215,8 @@ class Decision(Record):
 
 
 class Turn(Record):
+    planned: dict | None = None
+    _planned_node: str | None = PrivateAttr(default=None)
     letter_id: Key | None = None
     reply_letter_id: Key | None = None
     practice_node: Key | None = None

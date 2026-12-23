@@ -15,20 +15,19 @@ import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, ValidationError
 
 from . import (
     adjustments,
     catalog,
     portraits,
-    session_plan,
     adaptive,
     appointments,
     continuity,
+    launch,
 )
 from . import media as files
 from . import model
-from .review import day
 from .domain import (
     Key,
     Record,
@@ -176,10 +175,15 @@ def coach_view(state):
                 for node in state["plan"]["nodes"]
             ],
         }
-    public["history"] = [
-        {k: v for k, v in row.items() if k != "_adjustment_binding"}
-        for row in state["history"]
-    ]
+    now = time.time()
+    offers = adjustments.view_offers(state, now)
+    public["history"] = []
+    for row in state["history"]:
+        item = {k: v for k, v in row.items() if not k.startswith("_")}
+        if row.get("adjustment_offer"):
+            keys = [entry["id"] for entry in row.get("_offers", [{"id": row["id"]}])]
+            item["adjustment_offers"] = [offers[key] for key in keys]
+        public["history"].append(item)
     current = adjustments.active(state, time.time())
     if current:
         public["adjustments"] = current
@@ -314,6 +318,7 @@ def manage(cid: str, data: Manage, user=Depends(owner)):
                 con.execute("DELETE FROM portrait_drafts WHERE coach=?", (cid,))
                 appointments.cancel(con, cid, purge=action == "purge")
                 appointments.close_review(s)
+                adjustments.invalidate(s, all_offers=True)
                 s.pop("routine", None)
                 s.pop("_adjustments", None)
             if action in ("pin", "unpin"):
@@ -432,30 +437,18 @@ def bookmark(cid: str, data: Bookmark, user=Depends(owner)):
 def today(minutes: int = 10, user=Depends(owner)):
     if minutes not in (5, 10, 20, 30):
         raise HTTPException(422, "请选择可用时间")
-    groups = []
-    limited = False
-    now = time.time()
     with db() as con:
+        return launch.agenda(account_coaches(con, user), time.time(), minutes)
+
+
+def account_coaches(con, user):
+    return [
+        (cid, json.loads(raw))
         for cid, raw in con.execute(
-            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
-        ):
-            state = json.loads(raw)
-            limit = adjustments.active(state, now).get("minutes")
-            if limit:
-                minutes = min(minutes, limit["minutes"])
-                limited = True
-            groups.append(
-                [
-                    dict(
-                        coach=cid,
-                        revision=state["revision"],
-                        name=state["name"],
-                        **item,
-                    )
-                    for item in session_plan.options(state, now)
-                ]
-            )
-    return session_plan.choose(groups, minutes, single=limited)
+            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC,id",
+            (user,),
+        )
+    ]
 
 
 @app.get("/api/journal")
@@ -760,7 +753,7 @@ def get(cid: str, user=Depends(owner)):
         con.execute("BEGIN")
         state = read(con, user, cid)
         result = coach_view(state)
-        if state.get("routine"):
+        if state.get("routine") or state.get("_adjustments", {}).get("reminder"):
             result["mail"] = [
                 dict(id=lid, at=at, text=json.loads(body)["text"])
                 for lid, at, body in con.execute(
@@ -805,31 +798,30 @@ def set_adjustment(cid: str, data: TemporaryChange, user=Depends(owner)):
             if kind is None:
                 raise HTTPException(409, "这项调整已变化")
             del saved[kind]
+            adjustments.set_flag(state, data.undo, "revoked")
         else:
-            row = next((r for r in state["history"] if r["id"] == data.offer), {})
-            offer = row.get("adjustment_offer")
-            if not offer:
+            entries = list(adjustments.entries(state))
+            entry = next((item for item in entries if item["id"] == data.offer), None)
+            if not entry:
                 raise HTTPException(409, "找不到可确认的调整")
+            offer = entry["offer"]
             kind = offer["kind"]
-            bound = adjustments.binding(state, offer)
             latest = next(
-                r
-                for r in reversed(state["history"])
-                if (r.get("adjustment_offer") or {}).get("kind") == kind
+                v["id"] for v in reversed(entries) if v["offer"]["kind"] == kind
             )
             if (
-                latest is not row
-                or not bound
-                or bound != row["_adjustment_binding"]
-                or not offer["starts_on"] <= day(now).isoformat() <= offer["ends_on"]
-                or (kind in saved and saved[kind]["id"] == data.offer)
-                or row.get("adjustment_confirmed")
-                or (kind == "reminder" and appointments.due_on(offer) <= now)
+                state.get("pending")
+                or adjustments.status(state, entry, latest, now) != "confirmable"
             ):
                 raise HTTPException(409, "这项调整已变化，请重新提出")
-            saved[kind] = dict(id=data.offer, offer=offer, binding=bound)
-            row["adjustment_confirmed"] = True
-        if kind == "reminder" and state.get("routine"):
+            saved[kind] = dict(id=data.offer, offer=offer, binding=entry["binding"])
+            adjustments.set_flag(state, data.offer, "confirmed")
+            # Older clients read the original flag for the first choice.
+            if row := next(
+                (r for r in state["history"] if r["id"] == data.offer), None
+            ):
+                row["adjustment_confirmed"] = True
+        if kind == "reminder":
             if data.offer:
                 # Retire the previous invitation without freeing its daily delivery key.
                 appointments.cancel(con, cid)
@@ -854,6 +846,7 @@ def set_agreement(cid: str, data: Agreement, user=Depends(owner)):
         routine = data.routine.model_dump() if data.routine else None
         state.update(revision=data.revision + 1, routine=routine)
         state["_routine_revision"] = data.revision + 1
+        adjustments.invalidate(state)
         state.get("_adjustments", {}).pop("reminder", None)
         appointments.close_review(state)
         if state["history"] and state["history"][-1].get("routine"):
@@ -879,7 +872,7 @@ def unread(user=Depends(owner)):
         con.execute("BEGIN")
         results = []
         for cid, raw in con.execute(
-            "SELECT c.id,c.state FROM coaches c JOIN appointments a ON c.id=a.coach WHERE c.owner=? AND EXISTS(SELECT 1 FROM letters l WHERE l.coach=c.id AND l.opened=0)",
+            "SELECT c.id,c.state FROM coaches c WHERE c.owner=? AND EXISTS(SELECT 1 FROM letters l WHERE l.coach=c.id AND l.opened=0)",
             (user,),
         ):
             state = json.loads(raw)
@@ -902,6 +895,12 @@ def letter_history(cid: str, user=Depends(owner)):
                 text=body["text"],
                 question=body.get("question"),
                 criteria=body.get("criteria"),
+                replyable=bool(active and active["id"] == lid),
+                **(
+                    {"node": body["node"]}
+                    if body.get("node") in state["scopes"]
+                    else {}
+                ),
                 answerable=bool(
                     active and active["id"] == lid and active.get("question")
                 ),
@@ -931,12 +930,120 @@ def mark_read(cid: str, letter: Key, user=Depends(owner)):
 @app.get("/api/reviews")
 def review_plan(user=Depends(owner)):
     with db() as con:
-        rows = con.execute(
-            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
+        states = account_coaches(con, user)
+    now = time.time()
+    actions = launch.review_actions(states, now, 10)
+    return [
+        item
+        | (
+            {"launch": action}
+            if item["days"] <= 0
+            and (action := actions.get((item["coach"], item["node"])))
+            else {}
         )
-        return continuity.calendar(
-            ((cid, json.loads(raw)) for cid, raw in rows), time.time()
+        for item in continuity.calendar(states, now)
+    ]
+
+
+def resolved_launch(con, user, cid, state, choice, now):
+    states = account_coaches(con, user)
+    raw = choice.model_dump(exclude_none=True)
+    if choice.origin == "letter":
+        letter = appointments.latest(con, cid, state, now=now)
+        budget = (state.get("routine") or {}).get("minutes", 10)
+        if (
+            letter
+            and letter["id"] == choice.letter_id
+            and choice.budget == budget
+            and letter["minutes"] <= launch.available_budget(states, now, budget)[0]
+        ):
+            if (
+                launch.selection(letter, now, choice.budget, "letter", letter["id"])
+                == raw
+            ):
+                return letter
+    else:
+        for item in launch.agenda(states, now, choice.budget):
+            if item["coach"] != cid:
+                continue
+            if choice.origin == "review" and not any(
+                r["node"] == choice.node and r["days"] <= 0
+                for r in continuity.reviews(state, now)
+            ):
+                break
+            if item["launch"] | {"origin": choice.origin} == raw:
+                return item
+    raise HTTPException(409, "练习安排已变化，请刷新")
+
+
+@app.post("/api/coaches/{cid}/launch")
+def start_launch(cid: str, data: launch.Request, user=Depends(owner)):
+    choice = data.launch
+    if choice.kind in ("practice", "review", "letter"):
+        if data.response:
+            raise HTTPException(422, "请打开原题后再作答")
+        return turn(
+            cid,
+            Turn(
+                command="interview",
+                revision=data.revision,
+                request_id=data.request_id,
+                letter_id=choice.letter_id if choice.kind == "letter" else None,
+                planned=choice.model_dump(exclude_none=True),
+            ),
+            user,
         )
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE" if data.response else "BEGIN")
+        state = read(con, user, cid)
+        fingerprint = digest(data.model_dump_json())
+        for row in state["history"]:
+            if row["id"] == data.request_id:
+                if row.get("fingerprint") != fingerprint:
+                    raise HTTPException(409, "请求编号冲突")
+                return {
+                    "revision": state["revision"],
+                    "kind": "warmup",
+                    "record": row["id"],
+                }
+        if data.revision != state["revision"]:
+            raise HTTPException(409, "练习安排已变化，请刷新")
+        now = time.time()
+        item = resolved_launch(con, user, cid, state, choice, now)
+        result = dict(
+            kind=choice.kind,
+            node=item["node"],
+            minutes=item["minutes"],
+            revision=state["revision"],
+        )
+        if data.response and choice.kind != "warmup":
+            raise HTTPException(422, "请在原题作答")
+        if choice.kind == "resume":
+            result["exercise"] = public_exercise(state["exercise"])
+        elif choice.kind == "warmup":
+            result["prompt"] = launch.prompt(state, item)
+            if data.response:
+                state["history"].append(
+                    dict(
+                        id=data.request_id,
+                        command="warmup",
+                        focus=item["node"],
+                        at=now,
+                        scope=state["scopes"][item["node"]],
+                        minutes=item["minutes"],
+                        user=data.response,
+                        reply="已记录这次试做。",
+                        question=result["prompt"],
+                        fingerprint=fingerprint,
+                    )
+                )
+                state["revision"] += 1
+                con.execute(
+                    "UPDATE coaches SET state=?,updated=? WHERE id=? AND owner=?",
+                    (packed(state), now, cid, user),
+                )
+                result.update(revision=state["revision"], record=data.request_id)
+        return result
 
 
 def reconcile_evidence(profile, cid, state):
@@ -986,7 +1093,12 @@ def inference(s, t, profile, media):
                 criterion_ids=prompt.get("criterion_ids"),
             ),
         ), []
-    if t.command == "interview" and not t.anchor_id and not t.practice_node:
+    if (
+        t.command == "interview"
+        and not t.anchor_id
+        and not t.practice_node
+        and (not t._planned_node or t._planned_node == s["current"])
+    ):
         if probe := adaptive.first_probe(s):
             return probe, []
     if t.command == "submit":
@@ -1028,6 +1140,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             "letter_id",
             "reply_letter_id",
             "practice_node",
+            "planned",
             "wrap",
         )
         if not getattr(t, k)
@@ -1036,6 +1149,25 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         exclude.add("quote_id")
     if t.thinking:
         exclude.add("thinking")
+    planned = None
+    if t.planned:
+        try:
+            planned = launch.Selection.model_validate(t.planned)
+        except ValidationError:
+            raise HTTPException(422, "请选择可启动的练习") from None
+        if (
+            t.command != "interview"
+            or planned.kind not in ("practice", "review", "letter")
+            or t.practice_node
+            or t.anchor_id
+            or t.review_node
+            or t.resource_node
+            or t.extend_route
+            or t.reply_letter_id
+            or t.quote_id
+            or t.letter_id != (planned.letter_id if planned.kind == "letter" else None)
+        ):
+            raise HTTPException(422, "请单独启动这项练习")
     fingerprint = digest(t.model_dump_json(exclude=exclude))
     lock = locks[hash(user) % len(locks)]
     if not lock.acquire(blocking=False):
@@ -1054,6 +1186,9 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     return coach_view(s)
             if s["revision"] != t.revision:
                 raise HTTPException(409, "会话已更新，请刷新")
+            if planned:
+                resolved_launch(con, user, cid, s, planned, time.time())
+                t._planned_node = planned.node
             if t.practice_node and (
                 t.command != "interview"
                 or t.anchor_id
@@ -1070,7 +1205,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 or t.extend_route
             ):
                 raise HTTPException(422, "请单独回复来信")
-            if t.command == "talk" and s.get("routine"):
+            if t.command == "talk":
                 t._recent_letter = appointments.latest(con, cid, s)
             if t.reply_letter_id and (
                 not t._recent_letter or t._recent_letter["id"] != t.reply_letter_id
@@ -1137,7 +1272,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             progress[key] = dict(activity=label, steps=steps.copy(), count=count)
 
         token = model.activity.set(report)
-        offer = None
+        offers = []
         clarification = None
         try:
             if t.uploads:
@@ -1153,7 +1288,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 if len(batch) > 1
                 else (materials[0] if batch else None)
             )
-            if (
+            plain = (
                 t.command == "talk"
                 and not media
                 and not s["pending"]
@@ -1166,19 +1301,34 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                         t.extend_route,
                     )
                 )
-            ):
-                offer = adjustments.proposed(s, t.text, time.time())
-                if not offer:
+            )
+            if plain:
+                offers = adjustments.proposals(s, t.text, time.time())
+                if not offers:
                     clarification = adjustments.clarification(s, t.text)
-            if offer:
+            if offers:
                 decision, refs = (
-                    Decision(action="teach", reply=adjustments.description(offer)),
+                    Decision(
+                        action="teach",
+                        reply="\n".join(map(adjustments.description, offers)),
+                    ),
                     [],
                 )
             elif clarification:
                 decision, refs = Decision(action="teach", reply=clarification), []
             else:
                 decision, refs = inference(s, t, profile, media)
+                if decision and plain:
+                    offers = adjustments.from_candidates(
+                        s, t.text, time.time(), decision.temporary
+                    )
+                    if offers:
+                        decision = Decision(
+                            action="teach",
+                            reply="\n".join(map(adjustments.description, offers)),
+                        )
+                    elif not adjustments.allowed(t.text):
+                        decision.routine = None
             if t.reply_letter_id and decision.action != "teach":
                 raise HTTPException(422, "回复只能继续原来信的讨论")
         finally:
@@ -1203,9 +1353,16 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         event = s["history"][-1]
-        if offer:
-            event["adjustment_offer"] = offer
-            event["_adjustment_binding"] = adjustments.binding(s, offer)
+        if offers:
+            event["adjustment_offer"] = offers[0]
+            event["_offers"] = [
+                dict(
+                    id=event["id"] if index == 0 else uuid4().hex,
+                    offer=offer,
+                    binding=adjustments.binding(s, offer),
+                )
+                for index, offer in enumerate(offers)
+            ]
         if t.reply_letter_id:
             event["reply_letter_id"] = t.reply_letter_id
         event["at"] = time.time()
@@ -1216,6 +1373,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         event["sources"] = refs
         s["history"][-1]["fingerprint"] = fingerprint
         if s["plan"] is not previous_plan and previous_plan:
+            adjustments.invalidate(s)
             reconcile_evidence(profile, cid, s)
         if (
             t.command == "submit"
@@ -1241,6 +1399,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             prior = read(con, user, cid)
             if prior["revision"] != t.revision:
                 raise HTTPException(409, "会话已更新，请刷新")
+            if planned:
+                resolved_launch(con, user, cid, prior, planned, time.time())
             if t.practice_node and t.practice_node != adjustments.focus_target(
                 prior, time.time()
             ):
