@@ -192,6 +192,7 @@ class AdjustmentIntent(Record):
 
 class Decision(Record):
     temporary: list[AdjustmentIntent] = Field(default_factory=list, max_length=3)
+    project: dict | None = None
     routine: Routine | None = None
     teaching: Short | None = None
     personality: Short | None = None

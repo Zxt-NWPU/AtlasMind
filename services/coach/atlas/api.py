@@ -26,6 +26,7 @@ from . import (
     continuity,
     launch,
     evidence,
+    projects,
 )
 from . import media as files
 from . import model
@@ -319,6 +320,7 @@ def manage(cid: str, data: Manage, user=Depends(owner)):
                 con.execute("DELETE FROM portrait_drafts WHERE coach=?", (cid,))
                 appointments.cancel(con, cid, purge=action == "purge")
                 appointments.close_review(s)
+                s["_project_epoch"] = s.get("_project_epoch", 0) + 1
                 adjustments.invalidate(s, all_offers=True)
                 s.pop("routine", None)
                 s.pop("_adjustments", None)
@@ -1339,6 +1341,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
 
         token = model.activity.set(report)
         offers = []
+        project_offer = None
         clarification = None
         try:
             if t.uploads:
@@ -1372,6 +1375,12 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 offers = adjustments.proposals(s, t.text, time.time())
                 if not offers:
                     clarification = adjustments.clarification(s, t.text)
+                if (
+                    not offers
+                    and not clarification
+                    and (proposal := projects.explicit(s, t.text))
+                ):
+                    project_offer = projects.make_offer(s, proposal)
             if offers:
                 decision, refs = (
                     Decision(
@@ -1382,6 +1391,13 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 )
             elif clarification:
                 decision, refs = Decision(action="teach", reply=clarification), []
+            elif project_offer:
+                decision, refs = (
+                    Decision(
+                        action="teach", reply="可以试一次完整的小实战。原练习会保留。"
+                    ),
+                    [],
+                )
             else:
                 decision, refs = inference(s, t, profile, media)
                 if decision and plain:
@@ -1395,6 +1411,13 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                         )
                     elif not adjustments.allowed(t.text):
                         decision.routine = None
+                    if decision.action == "teach" and decision.project and not offers:
+                        try:
+                            project_offer = projects.make_offer(
+                                s, projects.Proposal.model_validate(decision.project)
+                            )
+                        except ValidationError:
+                            pass
             if t.reply_letter_id and decision.action != "teach":
                 raise HTTPException(422, "回复只能继续原来信的讨论")
         finally:
@@ -1431,6 +1454,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             ]
         if t.reply_letter_id:
             event["reply_letter_id"] = t.reply_letter_id
+        if project_offer:
+            event["project_offer"] = project_offer
         event["at"] = time.time()
         if steps:
             event["duration_ms"] = int(1000 * (time.monotonic() - started))
@@ -1558,3 +1583,12 @@ def speak(cid: str, rid: str, user=Depends(owner)):
         )
     except (ValueError, httpx.HTTPError, OSError):
         raise HTTPException(502, "暂时无法朗读")
+
+
+def mount_project_routes():
+    from .portfolio import router
+
+    app.include_router(router)
+
+
+mount_project_routes()

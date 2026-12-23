@@ -44,3 +44,17 @@
 - `GET /api/coaches/{cid}/evidence?limit=20&before=...` 返回短列表和继续读取用的 `before`。每项包含原 turn 的 `source`、节点、scope、时间、判定和分项。用 `GET /api/coaches/{cid}/evidence/{source}` 打开原题、原答和反馈。
 - `POST /api/coaches/{cid}/evidence/{source}` 接收 `{"revision":7,"action":"correct","criterion":0,"note":"我说的是另一件事"}` 或 `{"revision":7,"action":"withdraw"}`。不传分项时作用于整次作答。
 - 更正文字作为用户说明随原件保留。受影响判断退出教学上下文和任务依据，对应来信失效。原答仍可回看；再次验证由新作答提供。
+
+## 实战与两稿对照
+
+对话可给出 `history[].project_offer`。小禾、答辩和读图的完整练习均可提议 2–4 个同私教节点。开始时传 `POST /api/coaches/{cid}/projects` 和 `{"revision":7,"offer":"r6","request_id":"start_project"}`。有前置缺口时返回 `detail.prerequisites`，可定位原节点。保留进行中的普通题。
+
+在 `POST /api/coaches/{cid}/projects/{project}` 提交私教 `revision`、实战 `version`、`request_id`、`action`、`text`、可选 `helped` 和当前原稿 `parent`。操作包括保存 `draft`、`submit`、`transfer` 和 `archive`。
+
+```json
+{"revision":10,"version":2,"request_id":"draft2","action":"submit","parent":"draft1","text":"借书新生找不到入口。六人各做一次，未比较熟练程度。","materials":[{"turn":"r5","index":0}]}
+```
+
+材料引用复用同私教已有的上传记录，支持正文摘录、转写和已有音视频观察。列表只返稿号、父版本、帮助和状态。详情可读原文与原反馈。评语引用必须逐字落在本稿或指定材料中。自述与转写只能支撑内容判断。
+
+向 `GET /api/coaches/{cid}/projects/{project}/compare?left=draft1&right=draft2` 读取共同标准的证据与判断。原情境独立满足后，服务端保留模型提出的一项不同情境问题。用户通过 `transfer` 提交独立作答。改图后旧稿仍可读，`valid:false` 的成果需重新提议。实战不写普通节点的通过记录。
