@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="reminders" android:enabled="true"
+        android:shortcutShortLabel="@string/reminder_channel">
+        <intent android:action="dev.atlasmind.reference.SET_REMINDERS"
+            android:targetPackage="dev.atlasmind.reference"
+            android:targetClass="dev.atlasmind.reference.MainActivity"/>
+    </shortcut>
+</shortcuts>

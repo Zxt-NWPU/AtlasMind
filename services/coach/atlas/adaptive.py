@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import Field, ValidationError
 
-from . import coaching
+from . import coaching, evidence
 from .domain import (
     OPEN_PRACTICE_KINDS,
     Adjustment,
@@ -19,6 +19,7 @@ from .domain import (
     Record,
     Short,
     apply,
+    bind_criteria,
     check,
     install,
     practice_id,
@@ -51,12 +52,37 @@ def live(state):
     return (state["exercise"] or {}).get("kind") == "dialogue"
 
 
+def first_probe(state):
+    """Start the curated sweep drill with an observable baseline."""
+    if state.get("guide") != "uke" or state.get("current") != "uke_1":
+        return None
+    node = next(n for n in state["plan"]["nodes"] if n["id"] == "uke_1")
+    lesson = node.get("lesson") or {}
+    if lesson.get(
+        "objective"
+    ) != "在每分钟 60 拍下按四拍一组，保持右手连续下扫。" or coaching.attempts(
+        state, "uke_1"
+    ):
+        return None
+    return Decision(
+        action="assess",
+        reply="先找一个你跟得上的速度。",
+        exercise=Challenge(
+            kind="dialogue",
+            title=node["title"],
+            prompt="用舒服的速度跟拍扫四下，再接下一组，你能接上第一拍吗？",
+            criteria=lesson["criteria"],
+        ),
+    )
+
+
 def source(state, t):
     if not t.anchor_id:
         return None
     row = state["history"][-1] if state["history"] else {}
     check(
         row.get("id") == t.anchor_id
+        and not evidence.is_affected(state, t.anchor_id)
         and row.get("outcome")
         and row.get("scope")
         and state.get("scopes", {}).get(row["node"]) == row["scope"]
@@ -80,7 +106,13 @@ def validate(state, t):
         check(
             not state["pending"]
             and state["plan"]
-            and (state["current"] or prior or t._invitation),
+            and (
+                state["current"]
+                or prior
+                or t._invitation
+                or t.practice_node
+                or t._planned_node
+            ),
             "请选择待练任务",
         )
         check(
@@ -134,11 +166,15 @@ def validate(state, t):
 def context(state, t, profile):
     prior = source(state, t)
     ex = state["exercise"] or {}
-    target = prior["node"] if prior else ex.get("node") or state["current"]
+    target = (
+        prior["node"]
+        if prior
+        else t._planned_node or t.practice_node or ex.get("node") or state["current"]
+    )
     n = next(n for n in state["plan"]["nodes"] if n["id"] == target)
     data = dict(
         goal=state["plan"]["goal"],
-        node=n,
+        teaching_target=n,
         teaching=state.get("teaching"),
         personality=state.get("personality"),
         preference=state.get("personal") or profile.get("preference"),
@@ -150,6 +186,7 @@ def context(state, t, profile):
                 r
                 for r in reversed(state["history"])
                 if r["id"] == ex["based_on"]
+                and not evidence.is_affected(state, r["id"])
                 and r.get("scope") == state["scopes"][target]
                 and r.get("node") == target
             ),
@@ -161,6 +198,7 @@ def context(state, t, profile):
                 r
                 for r in reversed(state["history"])
                 if r.get("outcome")
+                and not evidence.is_affected(state, r.get("id"))
                 and practice_id(r.get("exercise") or {}) == ex["practice_id"]
             ),
             None,
@@ -176,6 +214,9 @@ def context(state, t, profile):
             feedback=prior["reply"][:600],
             marks=prior.get("marks", []),
         )
+    data["has_target_attempt"] = bool(prior or data["training"]["recent_first"])
+    if sample := coaching.observation(state, target):
+        data["latest_observation"] = sample
     return data
 
 
@@ -193,7 +234,23 @@ def can_add(state, key):
     )
 
 
-def conclude(value, ex, t, answer_text, force):
+def has_answer_evidence(text):
+    stripped = re.sub(r"[\W_]+", "", text).casefold()
+    return stripped not in {
+        "",
+        "不知道",
+        "我不知道",
+        "我不会",
+        "不会",
+        "没有材料",
+        "我没有材料",
+        "不清楚",
+        "说不清",
+        "idontknow",
+    }
+
+
+def conclude(value, ex, t, answer_text, force, has_material=False):
     path = ex.get("path", [])
     if value.action == "continue" and value.anchor:
         check(
@@ -216,6 +273,17 @@ def conclude(value, ex, t, answer_text, force):
         def normalized(text):
             return re.sub(r"[\W_]+", "", text.casefold())
 
+        if (
+            len(path) >= 2
+            and answer_text
+            and all(
+                step.get("strategy") == value.adjustment.strategy
+                and normalized(step["answer"]) == normalized(answer_text)
+                for step in path[-2:]
+            )
+        ):
+            check(False, "同一处两次未解决，请改用对照、示范或一个更小的动作")
+
         check(
             all(
                 normalized(q) != normalized(question)
@@ -234,6 +302,19 @@ def conclude(value, ex, t, answer_text, force):
         == list(range(len(ex["criteria"]))),
         "结束时只按原标准从零起逐项填写 marks，不再提问",
     )
+    if not has_material and not any(
+        has_answer_evidence(text)
+        for text in [answer_text, *(step["answer"] for step in path)]
+    ):
+        return Decision(
+            action="review",
+            reply="等你给出一个具体例子，我们再核对这些标准。",
+            outcome="retry",
+            marks=[
+                Mark(criterion=i, result="missing", reason="尚无可核对的作答")
+                for i in range(len(ex["criteria"]))
+            ],
+        )
     outcome = "pass" if all(m.result == "met" for m in value.marks) else "retry"
     if outcome == "pass" and (ex.get("assisted") or t.helped):
         outcome = "assisted"
@@ -270,7 +351,7 @@ def decide(state, t, profile, media, client, model, report):
     elif opening:
         report("正在选择切入点")
         schema = Opening
-        system += "只写第一个真实情境问题 question，仅一个问号，不预设后续问题。有 last_attempt 就针对原作里的具体一句或一个漏洞追问，避免重复原题。若 outcome 是 assisted，换新情境让学员独立尝试同一项技能。reason 写一句具体的切入理由，不泄露答案。"
+        system += "只写第一个真实情境问题 question，仅一个问号，不预设后续问题。teaching_target 是预置教学目标。has_target_attempt 为假时，用可调难度的小动作取得初始证据，不假定既往表现、固定速度或错误原因。有 last_attempt 就针对原作里的具体一句或一个漏洞追问，避免重复原题。若仍有 gaps 先验证缺项。若 outcome 是 assisted，换新情境独立尝试同一项技能。reason 写当前切入理由，不泄露答案。"
     else:
         path = ex.get("path", [])
         force = t.wrap or len(path) >= LIMIT - 1
@@ -297,8 +378,18 @@ def decide(state, t, profile, media, client, model, report):
             can_supplement=can_add(state, ex["node"]) and not ex.get("review"),
             helped=bool(t.helped or ex.get("assisted")),
         )
+        data["evidence_kinds"] = {
+            "answer": "self_report" if text else "absent",
+            "materials": [
+                "observed" if m.get("observations") or m.get("image") else "text"
+                for m in materials
+            ],
+            "hint_used": data["helped"],
+        }
+        if state.get("guide") == "uke" and ("停" in text or "第四拍" in ex["prompt"]):
+            system += " 学员描述停顿时先区分空弦和换弦：两种都停则先验证计拍，仅换弦停才隔离左右手配合。学员说不知道时给30秒同速对照。用自述表示观察，速度和原因仍待验证。"
         schema = Follow
-        system += """你正在现场对练。每次读完最新 answer 后再决策。feedback 用一两句话回应其独有细节，指出具体进展或缺口。根据之前几轮调整，误解就举反例 contrast，含糊就澄清 clarify，卡住就拆小 scaffold，熟练则换情境 transfer，必要时示范 demonstrate 或反思 reflect。adjustment.why 是能让学员理解的理由，next_step 给一个小动作。转写不能证明音准、语气或动作。无证据不能判达标。helped 为真时区分本次做到的部分与独立完成，不宣称通过，给一个适合脱离提示的新尝试。
+        system += """你正在现场对练。每次读完最新 answer 后再决策。feedback 用一两句话回应其独有细节，指出具体进展或缺口。预置目标、示例、常见失误和待验证原因不是已观察事实。学员自述某动作会停顿时，先问一个能区分原因的对照问题。缺材料时问可观察的证据，反复失误时换示范或对照，独立满足原标准后再迁移。adjustment.why 是能让学员理解的理由，next_step 给一个小动作。转写不能证明音准、语气或动作。无证据不能判达标。helped 为真时区分本次做到的部分与独立完成，不宣称通过，给一个适合脱离提示的新尝试。
 continue 时 anchor 必须从本次 answer 逐字连续摘录 1 到 40 字，只有纯附件可为空。next_question 只写一句紧扣这段话的新追问，带问号，不能替学员回答。不得给 marks 和补练。
 finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit。该问题会在约定日单独呈现，围绕当前任务与实际遗漏，独立可答，只写一个问句，不带答案或用户隐私。根据历次作答和最新回答，按 criteria 零起编号 criterion 逐条填写 marks，reason 要有原作依据，result 为 met、partial 或 missing。省略 next_question。仅当 can_supplement 且出现明确先修缺口、普通提醒不足时，才在 adjustment.supplement 写一项 1 至 5 分钟能独立完成的前置补练，给具体练法、示范与检查标准。不能复述当前任务，不声称已修改路线。"""
         system += (
@@ -347,13 +438,22 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
                         check(value.clue != ex["hint"], "请给出具体做法，避免重复线索")
                     return Decision(action="teach", reply=value.clue), []
                 if opening:
+                    if not data["has_target_attempt"] and re.search(
+                        r"你.{0,8}(?:上次|之前|上回)|(?:上次|之前|上回).{0,8}你|上次练习中",
+                        value.reason + value.question,
+                    ):
+                        value = Opening(
+                            title=data["teaching_target"]["title"],
+                            question="试做这项练习的第一步，你在哪一步最容易卡住？",
+                            reason="先观察一次实际尝试。",
+                        )
                     check(
                         len(re.findall("[?？]", value.question)) == 1,
                         "只提一个问题，保留一个问号",
                     )
-                    criteria = (data["node"].get("lesson") or {}).get("criteria") or [
-                        "能独立解释具体做法与理由"
-                    ]
+                    criteria = (data["teaching_target"].get("lesson") or {}).get(
+                        "criteria"
+                    ) or ["能独立解释具体做法与理由"]
                     return Decision(
                         action="assess",
                         reply=value.reason,
@@ -364,7 +464,7 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
                             criteria=criteria,
                         ),
                     ), []
-                return conclude(value, ex, t, text, force), []
+                return conclude(value, ex, t, text, force, bool(materials)), []
             except ValueError as error:
                 if i:
                     raise
@@ -472,7 +572,11 @@ def commit(state, t, d, profile, media=None):
         target = (
             t._invitation["node"]
             if t._invitation
-            else (prior["node"] if prior else state["current"])
+            else (
+                prior["node"]
+                if prior
+                else t._planned_node or t.practice_node or state["current"]
+            )
         )
         check(
             d and d.action == "assess" and d.exercise and d.exercise.kind == "dialogue",
@@ -482,14 +586,15 @@ def commit(state, t, d, profile, media=None):
             **d.exercise.model_dump(exclude_none=True),
             id=uuid4().hex,
             node=target,
-            review=target in state["done"],
+            review=bool(t._invitation or target in state["done"]),
             path=[],
         )
         if t._invitation:
             new["letter"] = t.letter_id
         if ex:
             new["suspended"] = ex
-        state["exercise"] = new
+        node = next(n for n in state["plan"]["nodes"] if n["id"] == target)
+        state["exercise"] = bind_criteria(node, new)
         row = dict(
             reply=d.reply,
             issued=public_exercise(new),

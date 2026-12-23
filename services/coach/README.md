@@ -67,3 +67,5 @@
 | POST /api/coaches/{cid}/letters/{letter}/read | 打开会话后标为已读，不改变教学版本 |
 
 turn 返回的 routine 只是建议。接到有 question 的来信可用 interview 和 letter_id 打开原题，服务端按本账号、私教、最近来信、节点范围和作答重新核对。到时发信和日程刷新均不触发模型请求。后台任务由 FastAPI lifespan 启停。详见[第七轮](../../docs/rhythm.md)。
+
+今日安排和复习日程可附 `basis`。临时练习、来信回看和回复的字段与确认流程见[协作接口](../../docs/coach-continuity-api.md)。

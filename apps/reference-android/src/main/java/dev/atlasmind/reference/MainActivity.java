@@ -2,19 +2,33 @@ package dev.atlasmind.reference;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.webkit.*;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOME = "http://127.0.0.1:18762/";
     private WebView page;
     private ValueCallback<Uri[]> files;
     private PermissionRequest recording;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private String reminderAccount;
+    private String reminderCoach;
+    private final Runnable pollReminders = new Runnable() {
+        @Override public void run() {
+            refreshReminders();
+            main.postDelayed(this, 15000);
+        }
+    };
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -27,7 +41,12 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        page.addJavascriptInterface(new DeviceReminderBridge(), "AtlasDevice");
+        PracticeReminder.createChannel(this);
         page.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                refreshReminders();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri url = req.getUrl();
                 if (!req.isForMainFrame()) return !"about".equals(url.getScheme());
@@ -86,8 +105,88 @@ public class MainActivity extends Activity {
             }
         });
         page.loadUrl(HOME);
+        processReminderIntent(getIntent());
+    }
+
+    private void refreshReminders() {
+        if (page == null || !HOME.equals(page.getUrl()) ||
+            (!PracticeReminder.enabled(this) && reminderCoach == null)) return;
+        page.evaluateJavascript(
+            "if (typeof api === 'function' && typeof token !== 'undefined') {" +
+            "if (!token) AtlasDevice.sync('{}');" +
+            "else api('device-reminders').then(plan => AtlasDevice.sync(JSON.stringify(plan))).catch(() => {});" +
+            "}", null);
+    }
+
+    private final class DeviceReminderBridge {
+        @JavascriptInterface public void sync(String data) {
+            runOnUiThread(() -> {
+                if (page == null || !HOME.equals(page.getUrl()) || data == null || data.length() > 30000) return;
+                PracticeReminder.replace(MainActivity.this, data);
+                if (reminderCoach == null) return;
+                try {
+                    String account = new JSONObject(data).optString("account");
+                    if (account.isEmpty()) return;
+                    if (account.equals(reminderAccount)) {
+                        page.evaluateJavascript(
+                            "if (typeof account !== 'undefined' && account && typeof enter === 'function' " +
+                            "&& account.coaches.some(c => c.id === " + JSONObject.quote(reminderCoach) +
+                            ")) enter(" + JSONObject.quote(reminderCoach) + ");", null);
+                    }
+                    reminderCoach = null;
+                } catch (org.json.JSONException ignored) { }
+            });
+        }
+    }
+
+    private void processReminderIntent(Intent intent) {
+        if (PracticeReminder.SETTINGS.equals(intent.getAction())) {
+            boolean enabled = PracticeReminder.enabled(this);
+            new AlertDialog.Builder(this).setTitle("练习提醒")
+                .setMessage(enabled ? "关闭此设备的练习提醒？" : "在此设备接收已约定练习的提醒？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton(enabled ? "关闭" : "开启", (dialog, which) -> {
+                    if (enabled) PracticeReminder.enable(this, false);
+                    else if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
+                    } else {
+                        PracticeReminder.enable(this, true);
+                        refreshReminders();
+                    }
+                }).show();
+        } else if (PracticeReminder.OPEN.equals(intent.getAction())) {
+            String owner = intent.getStringExtra("account");
+            String coach = intent.getStringExtra("coach");
+            if (owner != null && owner.matches("[a-f0-9]{64}") && coach != null && coach.matches("[a-f0-9]{32}")) {
+                reminderAccount = owner;
+                reminderCoach = coach;
+                refreshReminders();
+            }
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        processReminderIntent(intent);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        main.removeCallbacks(pollReminders);
+        main.post(pollReminders);
+    }
+
+    @Override protected void onPause() {
+        main.removeCallbacks(pollReminders);
+        super.onPause();
     }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
+        super.onRequestPermissionsResult(code, names, grants);
+        if (code == 9 && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
+            PracticeReminder.enable(this, true);
+            refreshReminders();
+        }
         if (code == 8 && recording != null) {
             if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) recording.grant(recording.getResources());
             else recording.deny();
@@ -115,7 +214,9 @@ public class MainActivity extends Activity {
         });
     }
     @Override protected void onDestroy() {
+        main.removeCallbacks(pollReminders);
         page.destroy();
+        page = null;
         super.onDestroy();
     }
 }

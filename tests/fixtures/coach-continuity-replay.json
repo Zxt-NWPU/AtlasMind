@@ -1,0 +1,65 @@
+[
+  {
+    "case": "项目答辩",
+    "nodes": {
+      "pitch": ["项目痛点", ["描述可观察的困难", "说清目标人群"], ["difficulty", "audience"]],
+      "claim": ["证据说明", ["说明比较限制"], ["limit"]],
+      "next": ["答辩迁移", [], []]
+    },
+    "current": "next",
+    "attempts": [
+      ["p1", "pitch", "live", 0, "retry", false, "大家都需要", [["描述可观察的困难", "difficulty", "missing"]]],
+      ["p2", "pitch", "live", 15, "retry", false, "大家都需要", [["哪里会卡住", "difficulty", "missing"]]],
+      ["p3", "pitch", "live", 30, "retry", false, "借书的新生", [["指出实际受阻的动作", "difficulty", "missing"], ["说清目标人群", "audience", "met"]]],
+      ["p4", "claim", "live", 40, "retry", false, "大家都做得更快", [["说明比较限制", "limit", "missing"]]],
+      ["p5", "claim", "live", 55, "retry", false, "速度提高了", [["说明比较限制", "limit", "missing"]]]
+    ],
+    "expected": {
+      "order": ["pitch", "claim"],
+      "today": "pitch",
+      "basis": {"reason": "repeat_gap", "source": "p3", "criterion": "描述可观察的困难", "count": 3},
+      "gaps": [["描述可观察的困难", 3]]
+    }
+  },
+  {
+    "case": "乐器练习",
+    "nodes": {
+      "strum": ["跟拍扫弦", ["组间接拍", "换弦接拍"], ["seam", "change"]]
+    },
+    "current": "strum",
+    "attempts": [
+      ["u1", "strum", "live", 0, "retry", false, "不换的时候也会空一拍", [["组间接拍", "seam", "missing"]]],
+      ["u3", "strum", "live", 30, "retry", false, "两组时会卡", [["接上下一组第一拍", null, "missing"]]],
+      ["u4", "strum", "live", 45, "retry", false, "两小节都没对齐", [["对齐拍子", null, "missing"], ["对齐拍子", null, "missing"]]]
+    ],
+    "expected": {
+      "order": ["strum"],
+      "today": "strum",
+      "basis": {"reason": "due", "source": "u4", "criterion": "对齐拍子", "count": 1},
+      "gaps": [["对齐拍子", 1], ["对齐拍子", 1], ["接上下一组第一拍", 1], ["组间接拍", 1]]
+    }
+  },
+  {
+    "case": "数据分析",
+    "nodes": {
+      "compare": ["比较比例", ["使用百分点"], ["rate"]],
+      "chart": ["核对图表轴", ["标出单位"], ["unit"]]
+    },
+    "current": "chart",
+    "exercise": {"title": "核对手上的图", "node": "chart"},
+    "attempts": [
+      ["d1", "compare", "live", 0, "pass", false, "提高 2 个百分点", [["使用百分点", "rate", "met"]]],
+      ["d2", "compare", "live", 30, "pass", false, "增加 4 个百分点", [["使用百分点", "rate", "met"]]],
+      ["d3", "compare", "live", 1440, "pass", true, "根据提示用百分点", [["使用百分点", "rate", "met"]]],
+      ["d4", "chart", "old", 1445, "pass", false, "纵轴单位是万元", [["标出单位", "unit", "met"]]]
+    ],
+    "expected": {
+      "order": ["compare"],
+      "today": "chart",
+      "basis": {"reason": "assisted", "source": "d3"},
+      "today_basis": {"reason": "resume"},
+      "review_interval": 1,
+      "gaps": []
+    }
+  }
+]
