@@ -1,0 +1,486 @@
+.livePage {
+  --ink: #162b49;
+  --sky: #205edb;
+  padding: 0 18px 22px;
+  color: var(--ink);
+  background: linear-gradient(#fff, #f5f9ff 215px, #fff 480px);
+}
+.liveSky,
+.inviteLive,
+.replyLead,
+.askIndex,
+.answerExtras,
+.answerExtras button,
+.answerExtras label,
+.liveMore,
+.coachMove strong,
+.coachMove button,
+.playBack,
+.continueLive span,
+.artHeader,
+.artChoices,
+.autoArt,
+.coachIdentity button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.liveSky {
+  min-height: 132px;
+  padding: 12px 3px 22px;
+  gap: 14px;
+  background:
+    linear-gradient(85deg, #fff 0%, #ffffffcb 42%, #ffffff13 74%),
+    url(flight.webp) center right/cover;
+  border-radius: 20px;
+}
+.liveSky > span {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 3px 14px #21499017;
+}
+.liveSky > span i:last-child {
+  width: 15px;
+  height: 15px;
+  background: #0dae80;
+  border: 3px solid white;
+  border-radius: 50%;
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+}
+.liveSky h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.liveSky p {
+  margin: 4px 0;
+  color: #314c70;
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 15em;
+}
+.livePaper {
+  margin: -18px 0 0;
+  background: white;
+  padding: 20px 17px 10px;
+  border-radius: 25px;
+  box-shadow: 0 7px 30px #2158b213;
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.replyLead {
+  gap: 12px;
+  align-items: baseline;
+  color: #08785e;
+}
+.replyLead span {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.replyLead q {
+  background: linear-gradient(transparent 53%, #ffedb8 53%);
+  color: var(--ink);
+  font-size: 16px;
+  quotes: "「" "」";
+}
+.coachAnswer {
+  font-size: 16px;
+  line-height: 1.72;
+  margin: 12px 0 20px;
+}
+.askIndex {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--sky);
+  margin-bottom: 10px;
+}
+.askIndex i {
+  flex: 1;
+  border-top: 1.5px dashed #b5cbea;
+}
+.askIndex svg {
+  transform: rotate(-30deg);
+}
+.livePaper h2 {
+  font-size: 20px;
+  letter-spacing: 0.01em;
+  line-height: 1.52;
+  margin: 8px 0 17px;
+}
+.livePaper textarea,
+.paintStyles #artIdea {
+  border: 1px solid #dce6f7;
+  border-radius: 16px;
+  color: #162b49;
+  background: #f7faff;
+  line-height: 1.6;
+  font-size: 16px;
+  padding: 12px 14px;
+  resize: vertical;
+  width: 100%;
+  outline-color: #205edb;
+}
+.answerExtras {
+  padding: 6px 0 12px;
+  color: #39557d;
+  font-size: 14px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.answerExtras button,
+.answerExtras label {
+  min-height: 36px;
+  gap: 5px;
+}
+.answerExtras label {
+  margin-left: auto;
+}
+.answerExtras input {
+  width: 16px;
+  height: 16px;
+  accent-color: #205edb;
+  flex: none;
+}
+.livePaper .primary,
+.paintStyles .autoArt {
+  width: 100%;
+  font-size: 16px;
+  justify-content: center;
+  padding: 14px;
+}
+.liveMore {
+  font-size: 14px;
+  justify-content: space-around;
+  color: #536783;
+  margin: 6px 0;
+}
+.liveMore button {
+  min-height: 38px;
+}
+.inviteLive {
+  border-radius: 18px;
+  padding: 10px 14px 10px 11px;
+  font-weight: 600;
+  font-size: 15px;
+  color: #2054b1;
+  background: #eaf3ff;
+  width: 100%;
+  margin: 12px 0;
+}
+.inviteLive > span {
+  border-radius: 50%;
+  padding: 7px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #296be7;
+}
+.inviteLive > svg {
+  margin-left: auto;
+}
+.continueLive {
+  display: block;
+  position: relative;
+  text-align: left;
+  border-radius: 18px;
+  background: #ecf5ff;
+  color: #18375c;
+  width: 100%;
+  padding: 16px 32px 16px 16px;
+  margin: 16px 0;
+}
+.continueLive span {
+  font-size: 14px;
+  color: #215ec9;
+  margin-bottom: 8px;
+}
+.continueLive b {
+  line-height: 1.55;
+}
+.continueLive > svg {
+  position: absolute;
+  right: 12px;
+  top: 48%;
+}
+.coachMove {
+  margin: 15px 0 6px;
+  border-left: 3px solid #47b79f;
+  background: #effaf6;
+  border-radius: 0 16px 16px 0;
+  padding: 13px 14px;
+  font-size: 15px;
+}
+.coachMove strong {
+  color: #08785e;
+}
+.coachMove p {
+  margin: 6px 0;
+  line-height: 1.62;
+}
+.coachMove details {
+  padding: 0 !important;
+  background: transparent !important;
+}
+.coachMove summary,
+.playBack {
+  font-size: 14px;
+  color: #335c85;
+  cursor: pointer;
+}
+.coachMove button {
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #d4ebe3;
+  color: #076b55;
+  text-align: left;
+}
+.coachMove button span {
+  flex: 1;
+}
+.playBack {
+  margin: 10px 0;
+  min-height: 35px;
+}
+.roundLog {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0 2px;
+}
+.roundLog li {
+  padding: 0 0 18px 15px;
+  border-left: 2px dotted #ccdefb;
+  position: relative;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.roundLog li:before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2061df;
+}
+.roundLog p {
+  white-space: pre-wrap;
+  padding: 10px 14px;
+  background: #edf4ff;
+  border-radius: 15px;
+  margin: 10px 0;
+}
+.roundLog li div {
+  font-size: 15px;
+  color: #365275;
+}
+.priorQuestion {
+  line-height: 1.6;
+  font-weight: 600;
+  margin-top: 16px;
+}
+.coachIdentity {
+  padding: 15px;
+  background: #f3f8ff;
+  border-radius: 17px;
+  color: #264262;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.coachIdentity p {
+  margin: 6px 0;
+}
+.coachIdentity button {
+  margin-top: 8px;
+  color: #205edb;
+}
+.panel .paintStyles {
+  display: block;
+  margin: 6px 0 10px;
+  padding: 0;
+  background: none;
+}
+.artHeader {
+  background:
+    linear-gradient(95deg, #eff7ff, #eff7ffaf),
+    url(flight.webp) center right/cover;
+  border-radius: 20px;
+  padding: 16px;
+  gap: 14px;
+  text-align: left;
+}
+.artHeader b {
+  font-size: 18px;
+}
+.artHeader p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+  color: #385273;
+  font-size: 14px;
+}
+.paintStyles #artIdea {
+  margin: 14px 0 12px;
+}
+.artChoices {
+  margin: 14px 0 16px;
+  justify-content: space-around;
+}
+.artChoices button {
+  background: #ffefdd;
+  color: #934812;
+  flex: 1;
+  border-radius: 14px;
+  font-size: 15px;
+  padding: 12px 0;
+  font-weight: 500;
+}
+.artChoices button:nth-child(2) {
+  background: #e1f8ef;
+  color: #096653;
+}
+.artChoices button:last-child {
+  background: #f1edff;
+  color: #6249ad;
+}
+.draftPicture b {
+  text-align: center;
+  line-height: 1.55;
+}
+.stageEnd .sticker,
+.badgeDetail .sticker {
+  margin-inline: auto;
+}
+@media (max-width: 350px) {
+  .livePage {
+    padding-inline: 10px;
+  }
+  .livePaper {
+    padding: 16px 12px 10px;
+  }
+  .answerExtras {
+    gap: 8px;
+  }
+  .livePaper h2 {
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .livePaper {
+    animation: inPractice 0.24s ease-out both;
+  }
+  @keyframes inPractice {
+    from {
+      opacity: 0.4;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+.guideIntro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  text-align: left;
+  padding: 4px 0;
+  margin: 0;
+}
+.guideIntro .av {
+  grid-row: 1/3;
+}
+.guideIntro h2 {
+  align-self: end;
+  margin: 0;
+}
+.guideIntro b {
+  align-self: start;
+  line-height: 1.55;
+}
+.firstPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.firstPair .primary,
+.firstPair .inviteLive {
+  margin: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 26px;
+  padding: 12px 4px;
+  min-height: 50px;
+  font-size: 16px;
+}
+.firstPair .inviteLive > svg {
+  display: none;
+}
+.firstPair .inviteLive > span {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.panel .artChoices button {
+  justify-content: center;
+  text-align: center;
+  padding: 10px 0;
+}
+
+.practiceReturn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #08785e;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.askClue,
+.clueText {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #855409;
+  background: #fff6df;
+  border-radius: 16px;
+}
+.askClue {
+  padding: 8px 11px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.askClue svg {
+  transform: none;
+}
+.clueText {
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.clueText svg {
+  flex: none;
+  margin-top: 2px;
+}
+.roundLog .replayHint {
+  color: #855409;
+  font-size: 14px;
+}
+.paintStyles .paintWait {
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+.paintWait .av {
+  box-shadow: 0 0 0 6px #eff6ff;
+}

@@ -1,6 +1,38 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  photo:
+    "M4 3h16q1 0 1 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 1-2ZM3 16l5-5 5 5 3-3 5 5M16 7a1 1 0 1 1-.1 0",
+  film: "M3 6h12v12H3ZM15 10l6-4v12l-6-4",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  pin: "M8 3h8l-1 8 4 4H5l4-4ZM12 15v6",
+  heart: "M12 21 4 13C-2 7 5 0 10 5l2 2 2-2c5-5 12 2 6 8Z",
+  clock: "M12 3a9 9 0 1 1-.01 0M12 7v5l3 2",
+  globe:
+    "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0ZM2.5 12h19M12 2.5q-8 9.5 0 19 8-9.5 0-19",
+  brain:
+    "M12 6a3 3 0 0 0-6-.5 4 4 0 0 0-2 6.5 4 4 0 0 0 1 7 4 4 0 0 0 7-1V6a3 3 0 0 1 6-.5 4 4 0 0 1 2 6.5 4 4 0 0 1-1 7 4 4 0 0 1-7-1M4 12h2m14 0h-2M9 9q3 0 3 3m3 3q-3 0-3 3",
+  save: "M5 4q0-1 1-1h12q1 0 1 1v17l-7-5-7 5Z",
+  calendar:
+    "M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 3v4m8-4v4M3 10h18M8 15l3 3 5-5",
+  lamp: "M9 18h6c0-4 4-4 4-9a7 7 0 0 0-14 0c0 5 4 5 4 9Zm1 3h4",
+  lock: "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
+  exit: "M10 4H4v16h6M9 12h12m-5-5 5 5-5 5",
+  folder: "M3 5h7l2 3h9v12H3ZM3 11h18",
+  wave: "M3 10v4m5-9v14m4-17v20m4-16v12m5-8v4",
+
+  compass: "M12 2a10 10 0 1 0 .01 0M16 8l-2.5 5.5L8 16l2.5-5.5Z",
+  music:
+    "M9 17V6l11-3v12M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  target:
+    "M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 1v4m0 14v4M1 12h4m14 0h4",
+  flag: "M5 21V4q4-3 8 0t7 0v10q-3 3-7 0t-8 0",
+  mic: "M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4",
+  pen: "M4 16L17 3l4 4L8 20l-5 1ZM14 6l4 4",
+  spark: "M10 4Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-9M19 2v6M16 5h6",
+  quote: "M3 10q0-5 6-6M3 10h6v8H3zM14 10q0-5 6-6M14 10h6v8h-6z",
+  copy: "M9 8h11v13H9zM5 16H3V3h11v2",
+  speaker: "M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14",
   add: "M12 5v14M5 12h14",
   search: "M17 17l4 4 M18.5 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   back: "M15 4l-8 8 8 8",
@@ -35,15 +67,17 @@ const ic = (k, label, act) =>
   icon(k) +
   "</button>";
 const av = (i, s = 56, c = "") =>
-  '<i class="av ' +
-  c +
-  '" style="--s:' +
-  s +
-  "px;--pos:" +
-  (i % 2) * 100 +
-  "% " +
-  (i > 1 ? 100 : 0) +
-  '%"></i>';
+  i >= 4
+    ? `<i class="av illustrated ${c}" style="--s:${s}px;--pos:${((i - 4) % 3) * 50}% ${i >= 7 ? 100 : 0}%"></i>`
+    : '<i class="av ' +
+      c +
+      '" style="--s:' +
+      s +
+      "px;--pos:" +
+      (i % 2) * 100 +
+      "% " +
+      (i > 1 ? 100 : 0) +
+      '%"></i>';
 const esc = (s) =>
   String(s)
     .replaceAll("&", "&amp;")
@@ -55,15 +89,15 @@ const head = (t, go = "home()", end = "") =>
   "<header>" + ic("back", "返回", go) + "<b>" + t + "</b>" + end + "</header>";
 const nav = (i) =>
   "<nav>" +
-  ["私教", "成长", "我的"]
+  ["私教", "广场", "成长", "我的"]
     .map(
       (x, j) =>
         '<button class="' +
         (i == j ? "on" : "") +
         '" onclick="' +
-        ["home()", "growth()", "me()"][j] +
+        ["home()", "discover()", "growth()", "me()"][j] +
         '">' +
-        icon(["chat", "growth", "user"][j]) +
+        icon(["chat", "compass", "growth", "user"][j]) +
         x +
         "</button>",
     )
@@ -87,13 +121,6 @@ function closeSheet() {
   $(".sheet")?.remove();
 }
 
-function sky(full) {
-  return `<svg class="land" viewBox="0 0 360 ${full ? 114 : 137}" aria-hidden="true">
-<defs><linearGradient id="fog" x2="0" y2="1"><stop stop-color="#dcefff"/><stop offset="1" stop-color="#f3faff"/></linearGradient><linearGradient id="hill" x2="0" y2="1"><stop stop-color="#a5d3ff"/><stop offset="1" stop-color="#e3f3ff"/></linearGradient></defs>
-<path fill="url(#fog)" d="M0 76Q48 45 114 76T240 66Q320 30 360 42V145H0Z"/>
-<path fill="#cee6ff" d="M0 96Q64 88 132 71T278 85L360 61V143H0Z"/><path fill="url(#hill)" d="M0 72Q84 80 179 104Q217 118 293 85L360 57V142H0Z"/>
-<path fill="#eef8ff" d="M0 121Q80 83 169 110T360 88V140H0Z"/>
-<path fill="white" opacity=".95" d="M29 54q0-7 11-7 3-14 17-8 7-3 11 7 10 0 10 8ZM278 42q2-9 13-8 10-20 23-2 12-2 13 10Z"/>
-${full ? '<path d="M-10 106C20 56 68 114 101 79S166 45 190 66S244 73 266 38L340 8" fill="none" stroke="#72aff9" stroke-width="2.2" stroke-dasharray="4 5"/><path d="M-10 106C20 56 68 114 101 79S166 45 190 66" fill="none" stroke="#438aff" stroke-width="3"/><g fill="#337bfa" stroke="white" stroke-width="3"><circle cx="41" cy="85" r="7"/><circle cx="101" cy="79" r="7"/><circle cx="190" cy="66" r="8"/><circle cx="266" cy="38" r="6" fill="#badcff"/></g>' : '<path d="M53 89C117 85 182 48 153 41C119 34 147 102 232 33" stroke="#91bbf0" stroke-width="1.8" stroke-dasharray="4 5" fill="none"/>'}
-<g transform="translate(${full ? "167 12" : "212 7"}) rotate(-5)"><path d="M0 14L51 1 34 37 23 26 15 32 14 22Z" fill="#3783fb"/><path d="M0 14L51 1 14 22Z" fill="#8bc2ff"/><path d="M14 22L51 1 20 25 15 32Z" fill="#1e59ce"/><path d="M20 25L51 1 34 37Z" fill="#4d9bff"/></g></svg>`;
+function sky() {
+  return '<img class="land" src="/flight.webp" width="1984" height="793" alt="">';
 }

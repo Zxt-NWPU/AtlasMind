@@ -8,19 +8,34 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr
 
+from . import catalog, portraits, session_plan, adaptive, appointments, continuity
 from . import media as files
 from . import model
-from .domain import Record, Turn, answer, apply, blank, local_review, public_exercise
+from .domain import (
+    Key,
+    Record,
+    Routine,
+    Decision,
+    Challenge,
+    Turn,
+    Upload,
+    answer,
+    blank,
+    local_review,
+    public_exercise,
+    validate_extension,
+)
 
-app = FastAPI(title="AtlasMind", version="0.1.0")
+app = FastAPI(title="AtlasMind", version="0.1.0", lifespan=appointments.lifespan)
 # One local process. Keep long model calls outside SQL write transactions.
 locks = [Lock() for _ in range(128)]
 
@@ -40,10 +55,15 @@ def db():
             con.executescript("""
             CREATE TABLE IF NOT EXISTS assets(coach TEXT,turn TEXT,content BLOB,PRIMARY KEY(coach,turn));
             CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,salt BLOB,secret BLOB,profile TEXT,epoch INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS bookmarks(owner TEXT,coach TEXT,turn TEXT,created REAL,PRIMARY KEY(owner,coach,turn));
             CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires REAL);
             CREATE TABLE IF NOT EXISTS coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL);
+            CREATE TABLE IF NOT EXISTS portrait_drafts(coach TEXT PRIMARY KEY, ticket TEXT, image TEXT, expires REAL);
+            CREATE TABLE IF NOT EXISTS likes(owner TEXT,guide TEXT,PRIMARY KEY(owner,guide));
+            CREATE TABLE IF NOT EXISTS removed_coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL,removed REAL,evidence TEXT);
             CREATE INDEX IF NOT EXISTS owner_idx ON coaches(owner,updated);
             """)
+            con.executescript(appointments.SCHEMA)
             yield con
     finally:
         con.close()
@@ -115,7 +135,10 @@ def logout(authorization: str = Header(default="")):
 
 @app.get("/api/config")
 def config():
-    return model.config()
+    return {
+        **model.config(),
+        "portrait_model": portraits.MODEL if portraits.credential() else None,
+    }
 
 
 def read(con, user, cid):
@@ -128,35 +151,79 @@ def read(con, user, cid):
 
 
 def coach_view(state):
-    return {**state, "exercise": public_exercise(state["exercise"])}
+    public = {k: v for k, v in state.items() if k != "_resumes"}
+    public["exercise"] = public_exercise(state["exercise"])
+    public["learning"] = continuity.observations(state)
+    public["reviews"] = continuity.reviews(state, time.time())
+    return public
 
 
 @app.get("/api/coaches")
 def coaches(user=Depends(owner)):
     with db() as con:
+        con.execute("BEGIN")
         rows = con.execute(
             "SELECT * FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
         )
         result = []
+        bookmarks = [
+            dict(coach=x[0], turn=x[1])
+            for x in con.execute(
+                "SELECT b.coach,b.turn FROM bookmarks b JOIN coaches c ON c.id=b.coach AND c.owner=b.owner WHERE b.owner=? ORDER BY created DESC",
+                (user,),
+            )
+        ]
         for r in rows:
             s = json.loads(r["state"])
+            letter = appointments.latest(con, r["id"], s)
+            recent = letter and (letter["unread"] or letter["at"] > r["updated"])
             result.append(
                 dict(
                     id=r["id"],
-                    updated=r["updated"],
+                    updated=max(r["updated"], letter["at"] if letter else 0),
+                    letter=letter,
+                    routine=s.get("routine"),
+                    revision=s["revision"],
+                    pinned=s.get("pinned", False),
+                    reviews=continuity.reviews(s, time.time()),
                     name=s["name"],
+                    guide=s.get("guide"),
                     goal=(s["plan"] or {}).get("goal"),
                     avatar=s["avatar"],
-                    last=s["history"][-1]["reply"]
+                    picture=s.get("picture"),
+                    last=letter["text"]
+                    if recent
+                    else s["history"][-1]["reply"]
                     if s["history"]
-                    else "说说你想学会什么",
+                    else s.get("opening", "说说你想学会什么"),
+                    current=next(
+                        (
+                            n["title"]
+                            for n in (s["plan"] or {}).get("nodes", [])
+                            if n["id"] == s["current"]
+                        ),
+                        None,
+                    ),
+                    stage=(s["plan"] or {}).get("stage"),
+                    practice=sum(1 for x in s["history"] if x.get("outcome")),
+                    works=sum(
+                        1 for x in s["history"] if x.get("media") or x.get("artifact")
+                    ),
+                    challenge=(s["exercise"] or {}).get("title"),
                     done=len(s["done"]),
                     total=len(s["route"]),
                 )
             )
         return dict(
             name=user,
-            coaches=result,
+            coaches=sorted(
+                result, key=lambda item: (not item["pinned"], -item["updated"])
+            ),
+            bookmarks=bookmarks,
+            likes=[
+                r[0]
+                for r in con.execute("SELECT guide FROM likes WHERE owner=?", (user,))
+            ],
             profile=json.loads(
                 con.execute(
                     "SELECT profile FROM users WHERE name=?", (user,)
@@ -165,13 +232,486 @@ def coaches(user=Depends(owner)):
         )
 
 
-@app.post("/api/coaches")
-def create(user=Depends(owner)):
+class Manage(Record):
+    action: Literal["trash", "restore", "purge", "pin", "unpin"]
+    revision: int = Field(ge=0)
+
+
+@app.get("/api/trash")
+def trash(user=Depends(owner)):
     with db() as con:
+        result = []
+        for row in con.execute(
+            "SELECT * FROM removed_coaches WHERE owner=? ORDER BY removed DESC", (user,)
+        ):
+            s = json.loads(row["state"])
+            result.append(
+                dict(
+                    id=row["id"],
+                    revision=s["revision"],
+                    name=s["name"],
+                    avatar=s["avatar"],
+                    picture=s.get("picture"),
+                    goal=(s["plan"] or {}).get("goal"),
+                    removed=row["removed"],
+                )
+            )
+        return result
+
+
+@app.post("/api/coaches/{cid}/manage")
+def manage(cid: str, data: Manage, user=Depends(owner)):
+    action = data.action
+    archived = action in ("restore", "purge")
+    table = "removed_coaches" if archived else "coaches"
+    lock = locks[hash(user) % len(locks)]
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "请等本轮对话完成")
+    try:
+        with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute(
+                f"SELECT * FROM {table} WHERE id=? AND owner=?", (cid, user)
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "会话不存在")
+            s = json.loads(row["state"])
+            if s["revision"] != data.revision:
+                raise HTTPException(409, "会话已更新，请刷新")
+            s["revision"] += 1
+            if action in ("trash", "purge"):
+                con.execute("DELETE FROM portrait_drafts WHERE coach=?", (cid,))
+                appointments.cancel(con, cid)
+                s.pop("routine", None)
+            if action in ("pin", "unpin"):
+                s["pinned"] = action == "pin"
+                con.execute(
+                    "UPDATE coaches SET state=? WHERE id=? AND owner=?",
+                    (packed(s), cid, user),
+                )
+            elif action == "purge":
+                con.execute("DELETE FROM assets WHERE coach=?", (cid,))
+                con.execute(
+                    "DELETE FROM bookmarks WHERE owner=? AND coach=?", (user, cid)
+                )
+                con.execute(
+                    "DELETE FROM removed_coaches WHERE id=? AND owner=?", (cid, user)
+                )
+            else:
+                profile = json.loads(
+                    con.execute(
+                        "SELECT profile FROM users WHERE name=?", (user,)
+                    ).fetchone()[0]
+                )
+                evidence = profile.get("evidence", [])
+                if archived:
+                    con.execute(
+                        "INSERT INTO coaches VALUES(?,?,?,?)",
+                        (cid, user, packed(s), row["updated"]),
+                    )
+                    con.execute(
+                        "DELETE FROM removed_coaches WHERE id=? AND owner=?",
+                        (cid, user),
+                    )
+                    profile["evidence"] = (json.loads(row["evidence"]) + evidence)[-30:]
+                else:
+                    ids = {r["id"] for r in s["history"] if r.get("outcome") == "pass"}
+                    owned = [
+                        e
+                        for e in evidence
+                        if e.get("coach") == cid
+                        or ("coach" not in e and e.get("source") in ids)
+                    ]
+                    profile["evidence"] = [e for e in evidence if e not in owned]
+                    con.execute(
+                        "INSERT INTO removed_coaches VALUES(?,?,?,?,?,?)",
+                        (
+                            cid,
+                            user,
+                            packed(s),
+                            row["updated"],
+                            time.time(),
+                            packed(owned),
+                        ),
+                    )
+                    con.execute(
+                        "DELETE FROM coaches WHERE id=? AND owner=?", (cid, user)
+                    )
+                con.execute(
+                    "UPDATE users SET profile=?,epoch=epoch+1 WHERE name=?",
+                    (packed(profile), user),
+                )
+            return dict(revision=s["revision"])
+    finally:
+        lock.release()
+
+
+class Preferences(Record):
+    preference: str = Field(max_length=100)
+    weekly: int = Field(ge=1, le=7)
+
+
+@app.post("/api/preferences")
+def preferences(data: Preferences, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        profile = json.loads(
+            con.execute("SELECT profile FROM users WHERE name=?", (user,)).fetchone()[0]
+        )
+        if data.preference:
+            profile["preference"] = data.preference
+        else:
+            profile.pop("preference", None)
+        profile["weekly"] = data.weekly
+        con.execute(
+            "UPDATE users SET profile=?, epoch=epoch+1 WHERE name=?",
+            (packed(profile), user),
+        )
+    return profile
+
+
+class Bookmark(Record):
+    turn: Key
+    saved: bool
+
+
+@app.post("/api/coaches/{cid}/bookmark")
+def bookmark(cid: str, data: Bookmark, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        state = read(con, user, cid)
+        if not any(row["id"] == data.turn for row in state["history"]):
+            raise HTTPException(404, "消息不存在")
+        if data.saved:
+            con.execute(
+                "INSERT OR IGNORE INTO bookmarks VALUES(?,?,?,?)",
+                (user, cid, data.turn, time.time()),
+            )
+        else:
+            con.execute(
+                "DELETE FROM bookmarks WHERE owner=? AND coach=? AND turn=?",
+                (user, cid, data.turn),
+            )
+    return {"saved": data.saved}
+
+
+@app.get("/api/today")
+def today(minutes: int = 10, user=Depends(owner)):
+    if minutes not in (5, 10, 20, 30):
+        raise HTTPException(422, "请选择可用时间")
+    groups = []
+    now = time.time()
+    with db() as con:
+        for cid, raw in con.execute(
+            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
+        ):
+            state = json.loads(raw)
+            groups.append(
+                [
+                    dict(
+                        coach=cid,
+                        revision=state["revision"],
+                        name=state["name"],
+                        **item,
+                    )
+                    for item in session_plan.options(state, now)
+                ]
+            )
+    return session_plan.choose(groups, minutes)
+
+
+@app.get("/api/journal")
+def journal(user=Depends(owner)):
+    with db() as con:
+        events = []
+        saved = {
+            (c, t): at
+            for c, t, at in con.execute(
+                "SELECT coach,turn,created FROM bookmarks WHERE owner=?", (user,)
+            )
+        }
+        for cid, raw in con.execute(
+            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
+        ):
+            state = json.loads(raw)
+            for row in reversed(state["history"]):
+                star = saved.get((cid, row["id"]))
+                if row["command"] not in ("talk", "submit", "interview") and not star:
+                    continue
+                events.append(
+                    dict(
+                        coach=cid,
+                        turn=row["id"],
+                        node=row.get("node"),
+                        scope=row.get("scope"),
+                        at=row.get("at"),
+                        saved=star,
+                        title=(row.get("exercise") or row.get("artifact") or {}).get(
+                            "title"
+                        )
+                        or row.get("media", {}).get("name")
+                        or row["user"][:90]
+                        or row["reply"][:90],
+                        excerpt=row["reply"][:130],
+                        outcome=row.get("outcome"),
+                        work=bool(row.get("media") or row.get("artifact")),
+                    )
+                )
+    return sorted(events, key=lambda x: x["at"] or 0, reverse=True)
+
+
+@app.get("/api/guides")
+def guide_catalog():
+    return catalog.GUIDES
+
+
+class AddCoach(Record):
+    guide: Key | None = None
+
+
+class Like(Record):
+    liked: bool
+
+
+@app.post("/api/guides/{key}/like")
+def like(key: Key, data: Like, user=Depends(owner)):
+    if key not in catalog.INDEX:
+        raise HTTPException(404, "未找到教练")
+    with db() as con:
+        if data.liked:
+            con.execute("INSERT OR IGNORE INTO likes VALUES(?,?)", (user, key))
+        else:
+            con.execute("DELETE FROM likes WHERE owner=? AND guide=?", (user, key))
+    return {"liked": data.liked}
+
+
+class DrawPortrait(Record):
+    revision: int = Field(ge=0)
+    style: int = Field(default=3, ge=0, le=3)
+    idea: str = Field(default="", max_length=100)
+
+
+def preview_payload(value):
+    # Older synchronous drafts were stored as a single data URL.
+    if value.startswith("{"):
+        return json.loads(value)
+    return dict(status="ready", picture=value, caption="")
+
+
+def paint_preview(cid, user, ticket, brief, style):
+    try:
+        picture, caption = portraits.draw(user, brief, style)
+        payload = dict(status="ready", picture=picture, caption=caption)
+    except HTTPException as err:
+        payload = dict(status="failed", message=err.detail)
+    with db() as con:
+        # A replaced or deleted draft must not be revived by a slow render.
+        con.execute(
+            "UPDATE portrait_drafts SET image=?, expires=? WHERE coach=? AND ticket=? AND expires>?",
+            (packed(payload), time.time() + 600, cid, ticket, time.time()),
+        )
+
+
+@app.post("/api/coaches/{cid}/portrait-preview", status_code=202)
+def start_preview(
+    cid: str, data: DrawPortrait, background: BackgroundTasks, user=Depends(owner)
+):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        state = read(con, user, cid)
+        if state["revision"] != data.revision:
+            raise HTTPException(409, "请刷新会话后再绘制")
+        con.execute("DELETE FROM portrait_drafts WHERE expires<=?", (time.time(),))
+        draft = con.execute(
+            "SELECT image FROM portrait_drafts WHERE coach=?", (cid,)
+        ).fetchone()
+        if draft and preview_payload(draft[0])["status"] == "painting":
+            return dict(status="painting")
+        ticket = uuid4().hex
+        con.execute(
+            "INSERT OR REPLACE INTO portrait_drafts VALUES(?,?,?,?)",
+            (cid, ticket, packed(dict(status="painting")), time.time() + 600),
+        )
+    background.add_task(
+        paint_preview, cid, user, ticket, portraits.scene(state, data.idea), data.style
+    )
+    return dict(status="painting")
+
+
+@app.get("/api/coaches/{cid}/portrait-preview")
+def current_preview(cid: str, user=Depends(owner)):
+    with db() as con:
+        read(con, user, cid)
+        draft = con.execute(
+            "SELECT image,ticket FROM portrait_drafts WHERE coach=? AND expires>?",
+            (cid, time.time()),
+        ).fetchone()
+    if not draft:
+        return dict(status="idle")
+    payload = preview_payload(draft[0])
+    if payload["status"] == "ready":
+        payload["ticket"] = draft[1]
+    return payload
+
+
+@app.post("/api/coaches/{cid}/draw")
+def draw_portrait(cid: str, data: DrawPortrait, user=Depends(owner)):
+    with db() as con:
+        state = read(con, user, cid)
+        if state["revision"] != data.revision:
+            raise HTTPException(409, "请刷新会话后再绘制")
+    picture, caption = portraits.draw(
+        user, portraits.scene(state, data.idea), data.style
+    )
+    ticket = uuid4().hex
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        if read(con, user, cid)["revision"] != data.revision:
+            raise HTTPException(409, "会话已更新，原头像已保留")
+        con.execute("DELETE FROM portrait_drafts WHERE expires<=?", (time.time(),))
+        con.execute(
+            "INSERT OR REPLACE INTO portrait_drafts VALUES(?,?,?,?)",
+            (cid, ticket, picture, time.time() + 600),
+        )
+    return dict(picture=picture, ticket=ticket, caption=caption)
+
+
+class ChoosePortrait(Record):
+    ticket: Key | None = None
+    revision: int = Field(ge=0)
+    avatar: int = Field(ge=0, le=9)
+
+
+class NotebookEntry(Record):
+    node: Key | None = None
+    archive: Key | None = None
+    revision: int = Field(ge=0)
+    text: str = Field(max_length=2000)
+
+
+@app.post("/api/coaches/{cid}/note")
+def save_note(cid: str, data: NotebookEntry, user=Depends(owner)):
+    with modify(user, cid, data.revision) as state:
+        notes = state.setdefault("notes", {})
+        if data.archive:
+            if (
+                data.node
+                or data.text
+                or data.archive in state.get("scopes", {}).values()
+                or data.archive not in notes
+            ):
+                raise HTTPException(422, "请检查历史笔记")
+            del notes[data.archive]
+        else:
+            write_note(state, data, notes)
+    return coach_view(state)
+
+
+def write_note(state, data, notes):
+    item = next(
+        (n for n in (state["plan"] or {}).get("nodes", []) if n["id"] == data.node),
+        None,
+    )
+    if not item:
+        raise HTTPException(404, "没有这个节点")
+    scope = state.setdefault("scopes", {}).setdefault(data.node, uuid4().hex)
+    if data.text:
+        notes[scope] = dict(title=item["title"], text=data.text, at=time.time())
+    else:
+        notes.pop(scope, None)
+
+
+class Enrich(Record):
+    revision: int = Field(ge=0)
+    node: Key
+
+
+@contextmanager
+def modify(user, cid, revision):
+    lock = locks[hash(user) % len(locks)]
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "请等当前操作完成")
+    try:
+        with db() as con:
+            state = read(con, user, cid)
+        if state["revision"] != revision:
+            raise HTTPException(409, "对话已更新，请刷新")
+        yield state
+        with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if read(con, user, cid)["revision"] != revision:
+                raise HTTPException(409, "对话已更新，请刷新")
+            state["revision"] += 1
+            con.execute("DELETE FROM portrait_drafts WHERE coach=?", (cid,))
+            con.execute(
+                "UPDATE coaches SET state=? WHERE id=? AND owner=?",
+                (packed(state), cid, user),
+            )
+    finally:
+        lock.release()
+
+
+@app.post("/api/coaches/{cid}/portrait")
+def portrait(cid: str, data: ChoosePortrait, user=Depends(owner)):
+    with modify(user, cid, data.revision) as state:
+        if data.ticket:
+            with db() as con:
+                draft = con.execute(
+                    "SELECT image FROM portrait_drafts WHERE coach=? AND ticket=? AND expires>?",
+                    (cid, data.ticket, time.time()),
+                ).fetchone()
+            if not draft:
+                raise HTTPException(409, "头像预览已过期")
+            payload = preview_payload(draft[0])
+            if payload["status"] != "ready":
+                raise HTTPException(409, "请等待新头像绘制完成")
+            state.update(picture=payload["picture"], avatar_chosen=True)
+        else:
+            state.pop("picture", None)
+            state.update(avatar=data.avatar, avatar_chosen=True)
+    return coach_view(state)
+
+
+@app.post("/api/coaches/{cid}/lesson")
+def enrich(cid: str, data: Enrich, user=Depends(owner)):
+    with modify(user, cid, data.revision) as state:
+        if state["pending"]:
+            raise HTTPException(409, "请先处理路线调整")
+        node = next(
+            (n for n in (state["plan"] or {}).get("nodes", []) if n["id"] == data.node),
+            None,
+        )
+        if not node:
+            raise HTTPException(404, "没有这个节点")
+        if node.get("lesson"):
+            raise HTTPException(409, "已有练习，请刷新")
+        # Older maps had no rubric. Add teaching notes without certifying prior work.
+        try:
+            node["lesson"] = model.describe(state, node).model_dump()
+        except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, IndexError):
+            raise HTTPException(502, "暂时未能生成练习，请稍后再试") from None
+    return coach_view(state)
+
+
+@app.post("/api/coaches")
+def create(data: AddCoach | None = None, user=Depends(owner)):
+    key = data.guide if data else None
+    if key and key not in catalog.INDEX:
+        raise HTTPException(404, "未找到教练")
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        if key:
+            existing = con.execute(
+                "SELECT id FROM coaches WHERE owner=? AND json_extract(state,'$.guide')=? ORDER BY updated DESC LIMIT 1",
+                (user, key),
+            ).fetchone()
+            if existing:
+                return dict(id=existing[0])
+        state = catalog.starter(catalog.INDEX[key]) if key else blank()
         cid = uuid4().hex
         con.execute(
             "INSERT INTO coaches VALUES(?,?,?,?)",
-            (cid, user, packed(blank()), time.time()),
+            (cid, user, packed(state), time.time()),
         )
         return dict(id=cid)
 
@@ -179,14 +719,150 @@ def create(user=Depends(owner)):
 @app.get("/api/coaches/{cid}")
 def get(cid: str, user=Depends(owner)):
     with db() as con:
-        return coach_view(read(con, user, cid))
+        con.execute("BEGIN")
+        state = read(con, user, cid)
+        result = coach_view(state)
+        if state.get("routine"):
+            result["mail"] = [
+                dict(id=lid, at=at, text=json.loads(body)["text"])
+                for lid, at, body in con.execute(
+                    "SELECT id,created,body FROM letters WHERE coach=? AND opened!=2 ORDER BY created",
+                    (cid,),
+                )
+            ]
+        if letter := appointments.latest(con, cid, state):
+            result["letter"] = letter
+        return result
+
+
+class Agreement(Record):
+    revision: int = Field(ge=0)
+    routine: Routine | None
+
+
+class Remember(Record):
+    revision: int = Field(ge=0)
+    remember: str = Field(max_length=360)
+
+
+@app.post("/api/coaches/{cid}/routine")
+def set_agreement(cid: str, data: Agreement, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        state = read(con, user, cid)
+        if state["revision"] != data.revision:
+            raise HTTPException(409, "对话已更新，请重新确认")
+        if data.routine and not state.get("plan"):
+            raise HTTPException(422, "先完成私教创建")
+        routine = data.routine.model_dump() if data.routine else None
+        state.update(revision=data.revision + 1, routine=routine)
+        if state["history"] and state["history"][-1].get("routine"):
+            state["history"][-1]["revisionAgreed"] = True
+        appointments.change(con, cid, routine, time.time())
+        con.execute(
+            "UPDATE coaches SET state=? WHERE id=? AND owner=?",
+            (packed(state), cid, user),
+        )
+    return coach_view(state)
+
+
+@app.post("/api/coaches/{cid}/remember")
+def remember(cid: str, data: Remember, user=Depends(owner)):
+    with modify(user, cid, data.revision) as state:
+        state["remember"] = data.remember.strip()
+    return coach_view(state)
+
+
+@app.get("/api/letters")
+def unread(user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN")
+        results = []
+        for cid, raw in con.execute(
+            "SELECT c.id,c.state FROM coaches c JOIN appointments a ON c.id=a.coach WHERE c.owner=? AND EXISTS(SELECT 1 FROM letters l WHERE l.coach=c.id AND l.opened=0)",
+            (user,),
+        ):
+            state = json.loads(raw)
+            letter = appointments.latest(con, cid, state)
+            if letter and letter["unread"]:
+                results.append(dict(coach=cid, name=state["name"], letter=letter))
+        return results
+
+
+@app.post("/api/coaches/{cid}/letters/{letter}/read")
+def mark_read(cid: str, letter: Key, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        read(con, user, cid)
+        if not con.execute(
+            "UPDATE letters SET opened=1 WHERE coach=? AND id=? AND opened!=2",
+            (cid, letter),
+        ).rowcount:
+            raise HTTPException(404, "消息已更新")
+    return {"read": True}
+
+
+@app.get("/api/reviews")
+def review_plan(user=Depends(owner)):
+    with db() as con:
+        rows = con.execute(
+            "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
+        )
+        return continuity.calendar(
+            ((cid, json.loads(raw)) for cid, raw in rows), time.time()
+        )
+
+
+def reconcile_evidence(profile, cid, state):
+    """Only count independent submissions still valid for this coach's current map."""
+    nodes = {n["id"]: n for n in state["plan"]["nodes"]}
+    valid = {}
+    for row in state["history"]:
+        key = row.get("node")
+        if (
+            key in state["done"]
+            and row.get("outcome") == "pass"
+            and not row.get("review")
+            and row.get("scope")
+            and row.get("scope") == state.get("scopes", {}).get(key)
+        ):
+            valid[row["id"]] = dict(
+                goal=state["plan"]["goal"],
+                skill=nodes[key]["title"],
+                source=row["id"],
+                coach=cid,
+            )
+    items = []
+    for item in profile.get("evidence", []):
+        if item.get("coach") != cid:
+            items.append(item)
+        elif item["source"] in valid:
+            items.append(valid.pop(item["source"]))
+    # Restored passes precede newer records so that undo does not evict recent work.
+    profile["evidence"] = (list(valid.values()) + items)[-30:]
 
 
 def inference(s, t, profile, media):
-    if t.command not in ("talk", "submit"):
+    if t.command not in ("talk", "submit", "interview", "hint"):
         return None, []
     if s["pending"]:
         raise HTTPException(409, "请先决定是否采用新路线")
+    if t._invitation:
+        prompt = t._invitation
+        node = next(n for n in s["plan"]["nodes"] if n["id"] == prompt["node"])
+        criteria = (node.get("lesson") or {}).get("criteria") or [
+            "能独立解释具体做法与理由"
+        ]
+        return Decision(
+            action="assess",
+            reply="先凭记忆试试，卡住了再看提示。",
+            exercise=Challenge(
+                kind="dialogue",
+                title=node["title"],
+                prompt=prompt["question"],
+                criteria=criteria,
+            ),
+        ), []
     if t.command == "submit":
         try:
             answer(s, t, bool(media))
@@ -196,16 +872,43 @@ def inference(s, t, profile, media):
             review = local_review(s["exercise"], t.picks, t.helped)
             if review:
                 return review, []
-    elif not t.text and not media:
+    elif t.command == "talk" and not t.text and not media:
         raise HTTPException(422, "说一句话或选择材料")
     try:
         return model.decide(s, t, profile, media)
     except (OSError, httpx.HTTPError, KeyError, ValueError, TypeError, IndexError):
-        raise HTTPException(502, "私教未能完成回复，请检查模型服务或稍后重试。")
+        raise HTTPException(502, "私教未能完成回复，请稍后重试。")
+
+
+progress = {}
+
+
+@app.get("/api/coaches/{cid}/progress/{rid}")
+def progress_view(cid: str, rid: str, user=Depends(owner)):
+    return progress.get((user, cid, rid), {"activity": None, "steps": [], "count": 0})
 
 
 @app.post("/api/coaches/{cid}/turn")
 def turn(cid: str, t: Turn, user=Depends(owner)):
+    exclude = {
+        k
+        for k in (
+            "review_node",
+            "files",
+            "resource_node",
+            "responses",
+            "extend_route",
+            "anchor_id",
+            "letter_id",
+            "wrap",
+        )
+        if not getattr(t, k)
+    }
+    if not t.quote_id:
+        exclude.add("quote_id")
+    if t.thinking:
+        exclude.add("thinking")
+    fingerprint = digest(t.model_dump_json(exclude=exclude))
     lock = locks[hash(user) % len(locks)]
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "有一轮对话还在进行，请稍后刷新")
@@ -218,32 +921,103 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             profile = json.loads(row["profile"])
             for past in s["history"]:
                 if past["id"] == t.request_id:
-                    if past.get("fingerprint") != digest(t.model_dump_json()):
+                    if past.get("fingerprint") != fingerprint:
                         raise HTTPException(409, "请求编号冲突")
                     return coach_view(s)
             if s["revision"] != t.revision:
                 raise HTTPException(409, "会话已更新，请刷新")
-        if t.file and (t.command not in ("talk", "submit") or s["pending"]):
+            if t.command == "talk" and s.get("routine"):
+                t._recent_letter = appointments.latest(con, cid, s)
+            if t.letter_id:
+                invitation = appointments.latest(con, cid, s)
+                if (
+                    not invitation
+                    or invitation["id"] != t.letter_id
+                    or not invitation.get("question")
+                ):
+                    raise HTTPException(409, "复习安排已变化，请查看最新来信")
+                t._invitation = invitation
+        try:
+            adaptive.validate(s, t)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        if t.extend_route:
+            if t.command != "talk" or t.resource_node or t.review_node:
+                raise HTTPException(422, "请单独拓展下一阶段")
+            try:
+                validate_extension(s)
+            except ValueError as e:
+                raise HTTPException(409, str(e)) from None
+        if t.resource_node and (
+            t.command != "talk"
+            or t.resource_node not in s["route"]
+            or t.review_node
+            or not t.search
+            or s["pending"]
+        ):
+            raise HTTPException(422, "请选择有效节点并开启联网")
+        if t.review_node and (
+            t.command != "talk"
+            or t.review_node not in s["done"]
+            or s["pending"]
+            or s["exercise"]
+        ):
+            raise HTTPException(409, "请先完成当前练习或路线调整")
+        if t.uploads and (t.command not in ("talk", "submit") or s["pending"]):
             raise HTTPException(422, "此操作不能附加材料")
         if t.command == "submit":
             try:
-                answer(s, t, bool(t.file))
+                answer(s, t, bool(t.uploads))
             except ValueError as exc:
                 raise HTTPException(422, str(exc))
-        media, raw = files.inspect(t)
-        decision, refs = inference(s, t, profile, media)
+        if t.quote_id and (
+            t.command != "talk" or not any(r["id"] == t.quote_id for r in s["history"])
+        ):
+            raise HTTPException(422, "引用的消息不存在")
+        key = (user, cid, t.request_id)
+
+        started = time.monotonic()
+        steps = []
+        count = 0
+
+        def report(label, found=None):
+            nonlocal count
+            if found is not None:
+                count = found
+            if not steps or steps[-1] != label:
+                steps.append(label)
+            progress[key] = dict(activity=label, steps=steps.copy(), count=count)
+
+        token = model.activity.set(report)
         try:
-            apply(
+            if t.uploads:
+                report("正在阅读材料")
+            batch = files.prepare(t)
+            materials = [info for info, _ in batch]
+            public = [
+                {k: v for k, v in info.items() if k not in ("image", "excerpt")}
+                for info in materials
+            ]
+            media = (
+                {"attachments": materials}
+                if len(batch) > 1
+                else (materials[0] if batch else None)
+            )
+            decision, refs = inference(s, t, profile, media)
+        finally:
+            model.activity.reset(token)
+            progress.pop(key, None)
+        try:
+            previous_plan = s["plan"]
+            adaptive.commit(
                 s,
                 t,
                 decision,
                 profile,
-                {
-                    k: v
-                    for k, v in (media or {}).items()
-                    if k not in ("image", "excerpt")
-                },
+                public[0] if public else None,
             )
+            if len(public) > 1:
+                s["history"][-1]["materials"] = public
             if decision and decision.artifact:
                 doc = decision.artifact.model_dump()
                 if doc["kind"] == "html":
@@ -251,9 +1025,21 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 s["history"][-1]["artifact"] = doc
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-        s["history"][-1]["sources"] = refs
-        s["history"][-1]["fingerprint"] = digest(t.model_dump_json())
-        if t.command == "submit" and s["history"][-1]["outcome"] == "pass":
+        event = s["history"][-1]
+        event["at"] = time.time()
+        if steps:
+            event["duration_ms"] = int(1000 * (time.monotonic() - started))
+            event["deep"] = t.thinking
+            event["searched"] = any(x.startswith("检索「") for x in steps)
+        event["sources"] = refs
+        s["history"][-1]["fingerprint"] = fingerprint
+        if s["plan"] is not previous_plan and previous_plan:
+            reconcile_evidence(profile, cid, s)
+        if (
+            t.command == "submit"
+            and event.get("outcome") == "pass"
+            and not event.get("review")
+        ):
             node = next(
                 n for n in s["plan"]["nodes"] if n["id"] == s["history"][-1]["node"]
             )
@@ -261,25 +1047,36 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 profile.get("evidence", [])
                 + [
                     dict(
-                        goal=s["plan"]["goal"], skill=node["title"], source=t.request_id
+                        goal=s["plan"]["goal"],
+                        skill=node["title"],
+                        source=t.request_id,
+                        coach=cid,
                     )
                 ]
             )[-30:]
         with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if read(con, user, cid)["revision"] != t.revision:
+                raise HTTPException(409, "会话已更新，请刷新")
             if not con.execute(
                 "UPDATE users SET profile=?,epoch=epoch+1 WHERE name=? AND epoch=?",
                 (packed(profile), user, row["epoch"]),
             ).rowcount:
                 raise HTTPException(409, "学习档案有更新，请刷新")
-            if raw:
+            for index, (_, raw) in enumerate(batch):
                 con.execute(
-                    "INSERT INTO assets VALUES(?,?,?)", (cid, t.request_id, raw)
+                    "INSERT INTO assets VALUES(?,?,?)",
+                    (cid, asset_id(t.request_id, index), raw),
                 )
             con.execute(
                 "UPDATE coaches SET state=?,updated=? WHERE id=? AND owner=?",
                 (packed(s), time.time(), cid, user),
             )
-        return coach_view(s)
+            letter = appointments.latest(con, cid, s)
+        result = coach_view(s)
+        if letter:
+            result["letter"] = letter
+        return result
     finally:
         lock.release()
 
@@ -291,21 +1088,36 @@ async def invalid(request, exc):
     )
 
 
+@app.post("/api/preview")
+def preview(data: Upload, user=Depends(owner)):
+    if not data.name.lower().endswith(".pdf"):
+        raise HTTPException(422, "仅支持 PDF")
+    info, _ = files.inspect(data)
+    return {"text": info["excerpt"][:12000], "truncated": len(info["excerpt"]) > 12000}
+
+
+def asset_id(rid, index):
+    return f"{rid}:{index}" if index else rid
+
+
 @app.get("/api/coaches/{cid}/assets/{rid}")
-def asset(cid: str, rid: str, user=Depends(owner)):
+def asset(cid: str, rid: Key, index: int = 0, user=Depends(owner)):
     with db() as con:
+        con.execute("BEGIN")
         s = read(con, user, cid)
         item = next(
             (r for r in s["history"] if r["id"] == rid and r.get("media")), None
         )
-        if not item:
+        items = item.get("materials", [item["media"]]) if item else []
+        if not 0 <= index < len(items):
             raise HTTPException(404, "没有附件")
         raw = con.execute(
-            "SELECT content FROM assets WHERE coach=? AND turn=?", (cid, rid)
+            "SELECT content FROM assets WHERE coach=? AND turn=?",
+            (cid, asset_id(rid, index)),
         ).fetchone()[0]
         return Response(
             raw,
-            media_type=item["media"]["mime"],
+            media_type=items[index]["mime"],
             headers={
                 "Content-Disposition": "attachment",
                 "X-Content-Type-Options": "nosniff",

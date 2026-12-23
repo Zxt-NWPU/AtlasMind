@@ -422,7 +422,7 @@ function remind() {
   closeSheet();
   sheet(
     "练习提醒",
-    '<p>原型仅预览约定，不推送通知。</p><input type="time" value="19:30" id="time"><p></p><button class="primary" onclick="C().remind=$(\'#time\').value;closeSheet()">约好时间</button><button class="ic" style="width:100%" onclick="C().remind=null;closeSheet()">关闭提醒</button>',
+    '<input type="time" value="19:30" id="time"><p></p><button class="primary" onclick="C().remind=$(\'#time\').value;closeSheet()">预览提醒</button><button class="ic" style="width:100%" onclick="C().remind=null;closeSheet()">关闭提醒</button>',
   );
 }
 function memory() {
@@ -517,7 +517,7 @@ function me() {
             `<button class="choice" onclick="current=${i};settings()">${av(p.a, 38)}<span>${p.n}</span><small>${p.remind || "未约时间"}</small>${icon("next", 18)}</button>`,
         )
         .join("") +
-      '<p class="muted">AtlasMind 交互原型。对话和地图为示例，刷新后重置。</p><button class="lite" onclick="empty()">体验初次打开</button></main>',
+      '<button class="lite" onclick="empty()">体验初次打开</button></main>',
     nav(2),
   );
 }

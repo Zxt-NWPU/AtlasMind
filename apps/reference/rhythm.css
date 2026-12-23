@@ -1,0 +1,630 @@
+/* A small field journal. Keep saturated colour for the current action. */
+:root {
+  --pine: #226851;
+  --char: #1e322c;
+  --leaf: #e4efe7;
+  --sand: #f7f5ef;
+  --fine: #e7ebe5;
+}
+body #app {
+  --blue: var(--pine);
+  color: var(--char);
+}
+#app button.primary,
+#app .promptTools .send,
+#app .promptTools .toggle[aria-pressed="true"],
+#app .daysInput input:checked + span {
+  background: var(--pine);
+  color: white;
+  box-shadow: none;
+}
+#app .promptTools .toggle[aria-pressed="true"],
+#app .stage,
+#app .inviteLive {
+  background: var(--leaf);
+  color: var(--pine);
+}
+#app nav {
+  background: white;
+  border-top: 1px solid #eceeea;
+  box-shadow: none;
+}
+#app nav button.on,
+#app nav button.on svg,
+#app .textbtn {
+  color: var(--pine);
+}
+#app nav button.on svg {
+  filter: none;
+}
+#app header.main .ic {
+  background: transparent;
+  color: var(--char);
+}
+#app .dashboard,
+#app .profile {
+  color: var(--char);
+}
+#app .dashboard > .week {
+  background: #f2f5ed;
+  box-shadow: none;
+  border-radius: 18px;
+}
+.week .goal {
+  background: url(valley.svg) right 36%/60% auto no-repeat;
+  height: 102px;
+  align-items: center;
+  padding: 0 14px 0 19px;
+  position: relative;
+  isolation: isolate;
+}
+.week .goal:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #f2f5ed 40%, transparent 80%),
+    linear-gradient(transparent 50%, #f2f5ed);
+}
+.week .goal div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.week .goal strong {
+  font-weight: 500;
+  color: #506755;
+  font-size: 15px;
+}
+.week .goal h1,
+.profile .numbers b {
+  font-variant-numeric: tabular-nums;
+  color: var(--char);
+}
+.week .goalEdit {
+  align-self: flex-start;
+  margin-top: 12px;
+  color: var(--pine);
+}
+.week .dates {
+  margin: 4px 9px 14px;
+}
+.week .dates button {
+  font-size: 14px;
+  color: #53675f;
+}
+.week .dates i {
+  background: transparent;
+  color: #32483e;
+  font-weight: 550;
+}
+.week .dates .today i {
+  box-shadow: 0 0 0 1.5px var(--pine);
+}
+.week .dates .active i {
+  background: var(--pine);
+  color: white;
+}
+.dashboard .shortcuts {
+  margin: 12px 0 2px;
+}
+.dashboard .shortcuts button {
+  font-size: 15px;
+  color: #42524d;
+}
+.dashboard .shortcuts button svg,
+.dashboard .agendaItem svg,
+.dashboard .repeatRow svg {
+  color: #52786b;
+}
+.dashboard > .schedule {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dashboard h2 {
+  margin-top: 20px;
+  font-size: 20px;
+}
+.dashboard .durationList {
+  gap: 0;
+  padding: 4px;
+  background: #f1f3ef;
+  border-radius: 12px;
+  margin: 12px 0 4px;
+}
+.dashboard .durationList button {
+  font-size: 14px;
+  color: #56685b;
+  border: none;
+  box-shadow: none;
+  background: none;
+  min-height: 36px;
+  border-radius: 9px;
+}
+.dashboard .durationList button[aria-pressed="true"] {
+  background: white;
+  color: var(--pine);
+  box-shadow: 0 1px 4px #16372912;
+}
+.dashboard .agendaItem {
+  border-top: 0;
+  padding: 15px 2px 10px;
+  gap: 14px;
+}
+.dashboard .agendaItem .av {
+  width: var(--s);
+  height: var(--s);
+}
+.dashboard .agendaItem small {
+  font-size: 14px;
+  color: #5b7066;
+}
+.dashboard .agendaItem b {
+  font-size: 17px;
+  color: var(--char);
+}
+.dashboard .agendaItem > span > span {
+  color: #42524d;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.dashboard .repeatRow,
+.dashboard .compareLine {
+  background: none;
+  padding: 10px 2px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--fine);
+  margin: 0;
+  gap: 12px;
+}
+.dashboard .repeatRow b,
+.dashboard .pathRow {
+  color: var(--pine);
+}
+.dashboard .repeatRow.due b {
+  color: #a05828;
+}
+.dashboard .pathRow progress {
+  accent-color: var(--pine);
+}
+.profile .identity {
+  min-height: 150px;
+  padding: 34px 34% 20px 20px;
+  background: #f8f3e7 url(desk.svg) right 12px bottom 5px/34% auto no-repeat;
+  gap: 12px;
+}
+.profile .identity h1 {
+  font-size: 23px;
+  text-shadow: none;
+  max-width: none;
+}
+.profile .identity .portrait {
+  width: 57px;
+  height: 57px;
+  font-size: 25px;
+  color: #fffaf0;
+  background: #39695b;
+  border: 0;
+  box-shadow: none;
+}
+.profile .numbers {
+  background: #f8f3e7;
+  padding: 10px 0 23px;
+}
+.profile .numbers button {
+  color: #525b50;
+  font-size: 14px;
+}
+.profile,
+.profile .personal {
+  background: #f5f5f2;
+}
+.profile .personal {
+  padding: 14px 14px 35px;
+  gap: 12px;
+}
+.profile .personal section,
+.profile .prefNote {
+  background: white;
+  border-radius: 15px;
+}
+.profile .prefRow,
+.profile .prefNote strong {
+  font-weight: 500;
+  color: var(--char);
+  font-size: 16px;
+}
+.profile .prefRow svg,
+.profile .prefNote svg,
+.profile .prefNote strong svg:last-child {
+  color: #527567;
+}
+.profile .prefRow svg:last-child {
+  color: #9aa49d;
+}
+.profile .prefRow small,
+.profile .prefNote p {
+  color: #5d6b61;
+  font-size: 14px;
+}
+.profile .prefNote p:empty {
+  display: none;
+}
+.profile .personal .milestones {
+  padding: 12px 10px;
+}
+.profile .milestones small {
+  font-size: 14px;
+}
+#app .atlasMap:not(.linear) {
+  background: #e5f1ef;
+}
+.atlasMap:not(.linear) .graph {
+  background: url(valley.svg) center/cover no-repeat;
+}
+.atlasMap .graph:before,
+.atlasMap .graph:after {
+  display: none;
+}
+.atlasMap .tab {
+  background: #d6e8e4;
+  margin: 8px 0 0;
+}
+.atlasMap .tab button {
+  color: #51685d;
+}
+.atlasMap .tab button.on {
+  color: var(--pine);
+  box-shadow: none;
+}
+.atlasMap .orbit i {
+  background: #fffef8;
+  color: #396a59;
+  border: 2px solid #fff;
+  box-shadow:
+    0 3px 0 #b3c9aa,
+    0 5px 12px #1a543823;
+}
+.atlasMap .orbit.here i {
+  color: white;
+  background: #236c56;
+  border: 3px solid #fffef9;
+}
+.atlasMap .orbit.passed i {
+  background: #d7eddb;
+  color: #22644d;
+}
+.atlasMap .orbit.selected i {
+  box-shadow:
+    0 0 0 5px #317c5140,
+    0 6px 8px #25533229;
+}
+.atlasMap .orbit strong,
+.atlasMap .orbit.selected strong {
+  background: #fffef8fa;
+  border-radius: 10px;
+  padding: 4px 7px;
+  font-size: 14px;
+  color: #1e4438;
+  text-shadow: none;
+  box-shadow: 0 1px 3px #263d2021;
+  max-width: 116px;
+}
+.atlasMap .dense .orbit strong {
+  font-size: 12px;
+  padding: 1px 4px;
+}
+.orbit em {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  color: #773d1f;
+  background: #ffe3ad;
+  font: 600 12px/1.5 system-ui;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.atlasMap .edges > path {
+  stroke: #43785c;
+  stroke-width: 2.5;
+  stroke-dasharray: 3 6;
+}
+.atlasMap .edges > path.crossed {
+  stroke: var(--pine);
+  stroke-dasharray: none;
+}
+.atlasMap .mapDock {
+  border-radius: 0;
+  box-shadow: none;
+}
+.atlasMap .mapDock .lessonLink {
+  background: none;
+  text-align: left;
+  padding: 6px 0;
+  color: #51665d;
+  font-size: 15px;
+  gap: 8px;
+}
+.atlasMap .mapDock .lessonLink b,
+.atlasMap .zoom button,
+.atlasMap .zoom button:last-child {
+  color: var(--pine);
+}
+.atlasMap .dockTitle span,
+.atlasMap .mapActions button {
+  background: var(--leaf);
+  color: var(--pine);
+}
+.atlasMap .mapActions {
+  margin-top: 12px;
+}
+.mapGap,
+.gapLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  color: #945723;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+#app .coachPick,
+.whoWrites,
+.saveRecall {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 11px;
+  min-height: 56px;
+  line-height: 1.45;
+  color: var(--char);
+  text-align: left;
+}
+#app .coachPick {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--fine);
+  font-size: 16px;
+}
+#app .coachPick strong,
+.whoWrites strong {
+  font-weight: 550;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#app .coachPick span {
+  color: #53695e;
+  font-size: 14px;
+}
+#app .coachPick svg {
+  color: var(--pine);
+}
+#app .reviewDay {
+  margin: 18px 0 6px;
+}
+.rhythmForm fieldset {
+  border: 0;
+  margin: 23px 0;
+  padding: 0;
+  min-width: 0;
+}
+.rhythmForm legend {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.rhythmForm input[type="time"] {
+  color: var(--pine);
+  background: #f1f5ef;
+  font: 600 22px system-ui;
+  border: 0;
+  border-radius: 12px;
+  padding: 6px;
+  width: 128px;
+}
+.pickDays {
+  display: flex;
+  gap: 4px;
+}
+.pickDays label {
+  flex: 1;
+  position: relative;
+}
+.pickDays input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.pickDays span {
+  display: grid;
+  place-content: center;
+  border-radius: 14px;
+  background: #f1f3ee;
+  color: #304437;
+  min-height: 42px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pickDays input:checked + span {
+  color: white;
+  background: var(--pine);
+}
+.pickDays input:focus-visible + span {
+  outline: 2px solid #c28d52;
+}
+.rhythmForm p {
+  font-size: 14px;
+  color: #51665d;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.rhythmForm .primary,
+.rhythmForm .quiet {
+  width: 100%;
+  display: block;
+}
+.rhythmForm textarea {
+  width: 100%;
+  min-height: 118px;
+
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.55;
+  padding: 13px;
+  background: #f6f7f3;
+  border: 1px solid #e6ebe3;
+  border-radius: 14px;
+}
+.saveRecall {
+  justify-content: flex-end;
+  margin: 8px 0 18px;
+}
+#app .saveRecall button.primary {
+  width: 116px;
+  min-height: 44px;
+  padding: 10px;
+}
+.saveRecall button:first-child:not(:only-child) {
+  margin-right: auto;
+  color: #a64a2a;
+}
+.memoryEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 14px 0;
+  border-top: 1px solid var(--fine);
+  overflow-wrap: anywhere;
+}
+.memoryEntry > button,
+.pastWin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.memoryEntry > button {
+  font-size: 14px;
+}
+.pastWin {
+  color: var(--pine);
+}
+.memoryEntry .gapLine,
+.memoryEntry .pastWin {
+  grid-column: 1/-1;
+}
+.thread.unread .row,
+nav .hasLetter {
+  position: relative;
+}
+.thread.unread .row:after,
+nav .hasLetter:after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: #df7045;
+  border: 2px solid white;
+  border-radius: 50%;
+  position: absolute;
+  top: 10px;
+  left: 47px;
+}
+nav .hasLetter:after {
+  top: 5px;
+  left: 55%;
+}
+.unread .msg {
+  color: var(--char);
+  font-weight: 600;
+}
+.letter {
+  font-size: 17px;
+  line-height: 1.65;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.letter time {
+  display: block;
+  text-align: center;
+  color: #6c7b72;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.letter button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 20px;
+  margin-top: 10px;
+  color: var(--pine);
+  background: var(--leaf);
+  font-weight: 600;
+  font-size: 15px;
+}
+@media (max-width: 350px) {
+  .profile .identity h1 {
+    font-size: 20px;
+  }
+  .profile .identity {
+    padding-left: 15px;
+  }
+  .agendaItem .av {
+    width: 36px;
+    height: 36px;
+  }
+  .dashboard .durationList button {
+    padding: 4px;
+  }
+  .mapDock {
+    padding: 15px;
+  }
+}
+.thread.unread:after {
+  display: none;
+}
+#app nav button.on,
+#app .atlasMap .tab button.on {
+  color: var(--pine) !important;
+}
+#app .atlasMap .orbit strong {
+  text-wrap: balance;
+}
+#app .atlasMap .orbit:not(.future) strong {
+  font-weight: 650;
+}
+#app .inviteLive > span {
+  background: var(--pine);
+}
+#app .firstPair .inviteLive > span {
+  background: transparent;
+}
+#app .mine {
+  background: #e7f2eb;
+  color: #1c4433;
+}
+#app .coachPick {
+  justify-content: flex-start;
+}
+#app .coachPick strong {
+  text-align: left;
+}
+#app .inlineChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+#app .row .msg {
+  line-height: 1.52;
+}
+#app .resumeBox {
+  background: #f0f4ee;
+  color: var(--char);
+}
+.week .goal {
+  background-position: right 14%;
+}

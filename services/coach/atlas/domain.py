@@ -9,6 +9,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictInt,
+    PrivateAttr,
     StringConstraints,
     model_validator,
 )
@@ -25,9 +26,26 @@ class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class Lesson(Record):
+    objective: str = Field(min_length=4, max_length=180)
+    steps: list[Short] = Field(min_length=1, max_length=5)
+    criteria: list[Short] = Field(min_length=1, max_length=4)
+    example: str | None = Field(default=None, max_length=300)
+    pitfall: str | None = Field(default=None, max_length=160)
+    minutes: int = Field(default=5, ge=1, le=120)
+
+    @model_validator(mode="after")
+    def concrete(self):
+        descriptions = [self.objective, *self.steps, *self.criteria]
+        if len(set(descriptions)) != len(descriptions):
+            raise ValueError("目标、练法、标准要分别写清，避免重复")
+        return self
+
+
 class Node(Record):
     id: Key
     title: Short
+    lesson: Lesson | None = None
     requires: list[Key] = Field(default_factory=list, max_length=12)
 
 
@@ -46,6 +64,8 @@ class Plan(Record):
         pending = {n.id: set(n.requires) for n in self.nodes}
         if len(pending) != len(self.nodes):
             raise ValueError("节点编号重复")
+        if any(len(set(n.requires)) != len(n.requires) for n in self.nodes):
+            raise ValueError("先修不能重复")
         order = []
         while pending:
             key = next((k for k, v in pending.items() if v.issubset(order)), None)
@@ -58,7 +78,15 @@ class Plan(Record):
 
 class Challenge(Record):
     kind: Literal[
-        "choice", "multiple", "order", "explain", "roleplay", "project", "diagnose"
+        "choice",
+        "multiple",
+        "order",
+        "explain",
+        "roleplay",
+        "project",
+        "diagnose",
+        "scenario",
+        "dialogue",
     ]
     title: Short
     prompt: str = Field(min_length=1, max_length=1800)
@@ -72,6 +100,13 @@ class Challenge(Record):
             len(set(self.items)) != len(self.items) or len(self.items) < 2
         ):
             raise ValueError("选项需要至少两个，且不能重复")
+        if self.kind == "dialogue" and self.items:
+            raise ValueError("对练仅提出当前问题")
+        if self.kind == "scenario" and not (
+            2 <= len(self.items) <= 4
+            and len(set(self.items)) == len(self.items) == len(self.criteria)
+        ):
+            raise ValueError("连环追问需要 2 到 4 个不同问题，每问对应一条标准")
         if self.answer_key is not None:
             if self.kind not in OBJECTIVE_KINDS:
                 raise ValueError("开放题不能设置固定选项答案")
@@ -90,12 +125,57 @@ class Upload(Record):
     data: str = Field(max_length=11184812)
 
 
+class Mark(Record):
+    criterion: int = Field(ge=0, le=4)
+    result: Literal["met", "partial", "missing"]
+    reason: str = Field(min_length=1, max_length=200)
+
+
+class Supplement(Record):
+    title: Short
+    lesson: Lesson
+
+
+class Adjustment(Record):
+    revisit: str | None = Field(default=None, max_length=160)
+    strategy: Literal[
+        "clarify", "scaffold", "contrast", "transfer", "reflect", "demonstrate"
+    ]
+    why: str = Field(min_length=2, max_length=180)
+    next_step: str = Field(min_length=2, max_length=160)
+    supplement: Supplement | None = None
+
+
+class Routine(Record):
+    days: list[Annotated[StrictInt, Field(ge=1, le=7)]] = Field(
+        min_length=1, max_length=7
+    )
+    clock: str = Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    minutes: Literal[5, 10, 20, 30] = 10
+
+    @model_validator(mode="after")
+    def weekdays(self):
+        if len(set(self.days)) != len(self.days):
+            raise ValueError("重复的星期")
+        self.days.sort()
+        return self
+
+
 class Decision(Record):
+    routine: Routine | None = None
+    teaching: Short | None = None
+    personality: Short | None = None
+    adjustment: Adjustment | None = None
+    _follow: dict | None = PrivateAttr(default=None)
+    marks: list[Mark] = Field(default_factory=list, max_length=5)
+    _steps: list[str] = PrivateAttr(default_factory=list)
+    _changes: list[str] = PrivateAttr(default_factory=list)
+    approach: str | None = Field(default=None, max_length=240)
     artifact: Material | None = None
     action: Literal["ask", "create", "teach", "revise", "assess", "review"]
     reply: str = Field(min_length=1, max_length=6000)
     name: Short | None = None
-    avatar: int = Field(default=3, ge=0, le=3)
+    avatar: int = Field(default=3, ge=0, le=9)
     plan: Plan | None = None
     exercise: Challenge | None = None
     outcome: Literal["pass", "retry", "assisted"] | None = None
@@ -105,17 +185,56 @@ class Decision(Record):
 
 
 class Turn(Record):
+    letter_id: Key | None = None
+    _invitation: dict | None = PrivateAttr(default=None)
+    _recent_letter: dict | None = PrivateAttr(default=None)
+    anchor_id: Key | None = None
+    wrap: bool = False
+    quote_id: Key | None = None
+    files: list[Upload] = Field(default_factory=list, max_length=4)
+    review_node: Key | None = None
+    resource_node: Key | None = None
+    extend_route: bool = False
     file: Upload | None = None
-    search: bool = False
+    search: bool | None = None
+    thinking: bool = True
     request_id: Key
     revision: int = Field(ge=0)
     text: str = Field(default="", max_length=8000)
     command: Literal[
-        "talk", "submit", "skip", "undo", "confirm", "cancel", "inherit", "forget"
+        "talk",
+        "submit",
+        "skip",
+        "undo",
+        "confirm",
+        "cancel",
+        "inherit",
+        "forget",
+        "end_review",
+        "interview",
+        "hint",
+        "end_dialogue",
     ] = "talk"
     exercise_id: Key | None = None
     picks: list[int] = Field(default_factory=list, max_length=10)
     helped: bool = False
+    responses: list[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)
+        ]
+    ] = Field(default_factory=list, max_length=4)
+
+    @model_validator(mode="after")
+    def validate_uploads(self):
+        if self.responses and (self.command != "submit" or self.picks or self.text):
+            raise ValueError("请在每一问下分别作答")
+        if self.file and self.files:
+            raise ValueError("请只使用一个附件列表")
+        return self
+
+    @property
+    def uploads(self):
+        return [self.file] if self.file else self.files
 
 
 def blank():
@@ -154,29 +273,97 @@ def locate(s):
     )
 
 
-def install(s, plan):
+def needs_confirmation(s, plan):
     before = s["plan"]
+    old = {n["id"]: n["title"] for n in before["nodes"]}
+    return before["goal"] != plan.goal or not any(
+        old.get(n.id) == n.title for n in plan.nodes
+    )
+
+
+def assessment_scope(node):
+    lesson = node.get("lesson") or {}
+    return (
+        node["title"],
+        frozenset(node.get("requires", [])),
+        lesson.get("objective"),
+        frozenset(lesson.get("criteria", [])),
+    )
+
+
+def install(s, plan):
+    carry = set()
+    exercise = s["exercise"]
+    before = s["plan"]
+    scopes = s.setdefault("scopes", {})
     if before:
         s["previous"] = {
-            k: deepcopy(s[k]) for k in ("plan", "done", "skipped", "route")
+            k: deepcopy(s[k]) for k in ("plan", "done", "skipped", "route", "scopes")
         }
         old = {n["id"]: n for n in before["nodes"]}
-        carry = set()
         if before["goal"] == plan.goal:
             for i in plan.route():
                 n = next(n for n in plan.nodes if n.id == i)
-                if old.get(i) == n.model_dump() and set(n.requires).issubset(carry):
+                if (
+                    i in old
+                    and assessment_scope(old[i]) == assessment_scope(n.model_dump())
+                    and set(n.requires).issubset(carry)
+                ):
                     carry.add(i)
         for k in ("done", "skipped"):
             s[k] = [i for i in s[k] if i in carry]
+    s["scopes"] = {
+        n.id: scopes[n.id] if n.id in carry and n.id in scopes else uuid4().hex
+        for n in plan.nodes
+    }
     s.update(plan=plan.model_dump(), route=plan.route(), exercise=None, pending=None)
     locate(s)
+    if exercise and exercise["node"] == s["current"] and s["current"] in carry:
+        s["exercise"] = exercise
+
+
+def validate_extension(s, plan=None):
+    check(
+        s["plan"]
+        and not s["exercise"]
+        and not s["pending"]
+        and not s["current"]
+        and set(s["done"]) == set(s["route"])
+        and len(s["route"]) < 80,
+        "请先完成当前阶段",
+    )
+    if plan is None:
+        return
+    before = Plan.model_validate(s["plan"])
+    count = len(before.nodes)
+    check(
+        plan.goal == before.goal
+        and plan.stage != before.stage
+        and plan.nodes[:count] == before.nodes,
+        "拓展时请保留原目标和已完成节点，另起阶段名称",
+    )
+    more = plan.nodes[count:]
+    check(
+        1 <= len(more) <= 4 and all(n.requires and n.lesson for n in more),
+        "请追加一到四步，每步都要有练法和先修",
+    )
+    check(
+        len(set(n.title for n in plan.nodes))
+        == len(set(n.title for n in before.nodes)) + len(more),
+        "请换用新的练习标题",
+    )
 
 
 def answer(s, t, has_media=False):
     ex = s["exercise"]
     check(ex and t.exercise_id == ex["id"], "练习已变化，请返回当前练习")
     items = ex["items"]
+    if ex["kind"] == "scenario":
+        check(len(items) == len(t.responses), "请完成每一问")
+        return "\n\n".join(
+            f"{i}. {q}\n{a}" for i, (q, a) in enumerate(zip(items, t.responses), 1)
+        )
+    check(not t.responses, "此练习不需要逐问回答")
     if ex["kind"] in OBJECTIVE_KINDS:
         validate_picks(ex["kind"], len(items), t.picks)
         return " → ".join(items[i] for i in t.picks) + (" " + t.text if t.text else "")
@@ -187,7 +374,7 @@ def answer(s, t, has_media=False):
 def public_exercise(exercise):
     if exercise is None:
         return None
-    return {k: v for k, v in exercise.items() if k != "answer_key"}
+    return {k: v for k, v in exercise.items() if k not in ("answer_key", "suspended")}
 
 
 def local_review(exercise, picks, helped):
@@ -210,6 +397,10 @@ def local_review(exercise, picks, helped):
 
 def control(s, t):
     c = t.command
+    if c == "end_review":
+        check((s["exercise"] or {}).get("review"), "当前没有复习")
+        s["exercise"] = None
+        return "已结束复习，继续原来的路线。"
     if c == "forget":
         return "已清除全局学习偏好。"
     if c == "inherit":
@@ -245,6 +436,8 @@ def control(s, t):
 def apply(s, t, d, profile, media=None):
     """Only mutate the caller's isolated working copy after validating a complete turn."""
     row = {"user": t.text, "command": t.command, "id": t.request_id}
+    if t.quote_id:
+        row["quote_id"] = t.quote_id
     if media:
         row["media"] = media
     if d is None:
@@ -253,14 +446,53 @@ def apply(s, t, d, profile, media=None):
             profile.pop("preference", None)
     else:
         check(not s["pending"], "请先处理路线变更")
+        if t.review_node:
+            check(
+                d.action == "assess"
+                and t.review_node in s["done"]
+                and not s["exercise"],
+                "请为复习节点出题",
+            )
+        if (s["exercise"] or {}).get("review"):
+            check(d.action in ("teach", "review"), "请先结束复习")
+        if t.extend_route:
+            check(d.action == "revise" and d.plan, "请先拓展学习路线")
+            validate_extension(s, d.plan)
+            row["from_stage"] = s["plan"]["stage"]
+        if t.resource_node:
+            check(
+                d.action == "teach" and t.resource_node in s["route"],
+                "查资料只能讲解指定节点",
+            )
         row.update(reply=d.reply, suggestions=d.suggestions)
+        if (
+            d.routine
+            and t.command == "talk"
+            and not t.review_node
+            and not t.resource_node
+            and (s["plan"] or d.action == "create")
+        ):
+            row["routine"] = d.routine.model_dump()
+        if d.approach:
+            row["approach"] = d.approach
+        if d._steps:
+            row["steps"] = d._steps
+        if d._changes:
+            row["changes"] = d._changes
         if not s["plan"]:
             check(d.action in ("ask", "create"), "创建阶段只能追问或创建")
         elif t.command == "submit":
             check(d.action == "review" and d.outcome, "需要评价原作")
             row["user"] = answer(s, t, bool(media))
             row["exercise"] = public_exercise(s["exercise"])
-            row["node"] = s["current"]
+            if t.responses:
+                check(d.marks, "请逐问点评")
+                row["responses"] = t.responses
+            row["node"] = s["exercise"]["node"]
+            row["scope"] = s.setdefault("scopes", {}).setdefault(
+                row["node"], uuid4().hex
+            )
+            row["review"] = bool(s["exercise"].get("review"))
             row["helped"] = t.helped
             outcome = "assisted" if t.helped and d.outcome == "pass" else d.outcome
             local = local_review(
@@ -270,8 +502,23 @@ def apply(s, t, d, profile, media=None):
                 outcome = local.outcome
                 if outcome != d.outcome:
                     row.update(reply=local.reply, suggestions=[])
+            if d.marks and not local:
+                criteria = s["exercise"]["criteria"]
+                check(
+                    sorted(m.criterion for m in d.marks) == list(range(len(criteria))),
+                    "请按验收标准逐条点评",
+                )
+                row["marks"] = [
+                    dict(title=criteria[m.criterion], result=m.result, reason=m.reason)
+                    for m in sorted(d.marks, key=lambda mark: mark.criterion)
+                ]
+                if any(m.result != "met" for m in d.marks) and outcome != "retry":
+                    outcome = "retry"
+                    row.update(
+                        reply="还有标准需要补充，请按点评再试一次。", suggestions=[]
+                    )
             row["outcome"] = outcome
-            if row["outcome"] == "pass":
+            if row["outcome"] == "pass" and not row["review"]:
                 s["done"].append(s["current"])
                 s["skipped"] = [i for i in s["skipped"] if i != s["current"]]
                 s["previous"] = None
@@ -286,28 +533,53 @@ def apply(s, t, d, profile, media=None):
             check(not d.plan and not d.exercise, "追问时不能建图")
         if d.action == "create":
             check(d.name and d.plan, "创建需要私教名字和地图")
-            s.update(name=d.name, avatar=d.avatar)
+            row["created"] = True
+            if d.personality:
+                s["personality"] = d.personality
+            if d.teaching:
+                s["teaching"] = d.teaching
+            s.update(
+                name=d.name, avatar=s["avatar"] if s.get("avatar_chosen") else d.avatar
+            )
             install(s, d.plan)
         if d.action == "revise":
             check(d.plan and s["plan"], "调整需要完整地图")
-            old = s["plan"]
-            if old["goal"] != d.plan.goal or not set(s["route"]).intersection(
-                d.plan.route()
-            ):
+            if needs_confirmation(s, d.plan):
+                row["proposal"] = True
                 s["pending"] = d.plan.model_dump()
             else:
                 install(s, d.plan)
-        if d.action == "assess" or (d.exercise and d.action == "create"):
-            check(d.exercise and s["current"], "需要当前任务与练习")
+        if d.action == "assess" or (
+            d.exercise and d.action in ("create", "revise") and not s["pending"]
+        ):
+            target = t.review_node or s["current"]
+            check(d.exercise and target, "需要当前任务与练习")
             s["exercise"] = dict(
                 **d.exercise.model_dump(exclude_none=True),
                 id=uuid4().hex,
-                node=s["current"],
+                node=target,
+                review=bool(t.review_node),
             )
             row["issued"] = public_exercise(s["exercise"])
-        if d.preference:
+        if s["plan"] and t.command == "talk":
+            row["focus"] = (
+                t.resource_node
+                or t.review_node
+                or (s["exercise"] or {}).get("node")
+                or s["current"]
+            )
+            if row["focus"]:
+                row["scope"] = s.setdefault("scopes", {}).setdefault(
+                    row["focus"], uuid4().hex
+                )
+        if d.preference and not t.resource_node:
             profile["preference"] = d.preference
-        if d.personal:
+        if d.action == "teach" and not t.resource_node and not t.review_node:
+            if d.personality:
+                s["personality"] = d.personality
+            if d.teaching:
+                s["teaching"] = d.teaching
+        if d.personal and not t.resource_node:
             s["personal"] = d.personal
     s["history"].append(row)
     s["revision"] += 1

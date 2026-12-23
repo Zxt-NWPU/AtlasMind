@@ -1,0 +1,294 @@
+let guides = [],
+  filterGuide = "全部",
+  guideSearch = "",
+  originGuide = "home()",
+  guideScroll = 0;
+async function loadGuides() {
+  if (!guides.length) guides = await api("guides");
+}
+function sticker(i, size = 50) {
+  return `<i class="sticker" aria-hidden="true" style="--size:${size}px;--cell:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i>`;
+}
+function pilot(title, label, action) {
+  return `<section class="pilot"><h2>${title}</h2><button onclick="${action}">${label}${icon("next", 14)}</button></section>`;
+}
+function guideBy(key) {
+  return guides.find((x) => x.id === key);
+}
+function enrolled(key) {
+  return account.coaches.find((c) => c.guide === key);
+}
+function introRow(item) {
+  return `<button class="introRow" onclick="openGuide('${item.id}', 'home')">${av(item.avatar, 53)}<span><b>${esc(item.topic)}</b><small>${esc(item.plan.goal)}</small></span>${icon("next", 16)}</button>`;
+}
+function blockTitle(text, label, action) {
+  return `<h2 class="blockTitle">${text}<button onclick="${action}">${label}${icon("next", 14)}</button></h2>`;
+}
+function inboxBody(rows) {
+  const has = account.coaches.length,
+    ready =
+      account.coaches.find((c) => c.challenge) ||
+      account.coaches.find((c) => c.current);
+  const title = ready?.challenge || ready?.current;
+  const sample = guides.filter((g) => !enrolled(g.id));
+  const heading =
+    has && ready
+      ? `<button class="resumeBox" onclick="enter('${ready.id}')">${sticker(5, 55)}<span><small>接着上次练 · ${esc(ready.name)}</small><b>${esc(title)}</b></span>${icon("next", 19)}</button>`
+      : "";
+  return `${has ? rows : pilot("今天想学点什么？", "创建我的第一位私教", "newCoach()")}
+ <div class="homeExtra">${heading}
+ ${toolRail()}
+ ${
+   sample.length && has < 4
+     ? blockTitle("试一节体验课", "教练广场", "discover()") +
+       sample
+         .slice(0, has ? 2 : 3)
+         .map(introRow)
+         .join("")
+     : ""
+ }
+ ${!ready && has ? pilot("新目标，新伙伴", "创建私教", "newCoach()") : ""}
+ </div>`;
+}
+function welcomeCoach() {
+  if (s.guide && s.plan) {
+    return `<div class="guideIntro">${portraitOf(s, 76)}<h2>${esc(s.name)}</h2><b>${esc(s.plan.goal)}</b></div>
+ <div class="guideQuestion">${esc(s.opening)}</div>
+ ${routePreview()}<div class="firstPair"><button class="primary" onclick="nodeLesson('${s.current}')">开始第一练</button>
+ ${invite(false)}</div><button class="lite" onclick="seedDraft('我想调整路线，我现在的水平是')">按我的情况调整</button>`;
+  }
+  return `<div class="newIntro"><img class="land" src="pilot.webp" alt=""><h2>你希望自己能独立做成什么事？</h2>${["想学会弹唱，刚拿到第一把琴", "练习项目答辩，我容易紧张", "学手机摄影，想拍好旅行照"].map((line, i) => `<button onclick="seedDraft('${line}')">${sticker([1, 7, 6][i], 38)}${line}${icon("pen", 15)}</button>`).join("")}</div>`;
+}
+function seedDraft(value) {
+  const el = $("#text");
+  if (!el) return;
+  el.value = el.value ? el.value + "\n" + value : value;
+  draftText(el);
+  el.focus();
+}
+async function discover(category = "全部", restore = false) {
+  const v = ++view;
+  $("#notice").hidden = true;
+  if (!restore) {
+    filterGuide = category;
+    guideSearch = "";
+    guideScroll = 0;
+  }
+  stopAudio();
+  await refresh();
+  if (v !== view) return;
+  cid = null;
+  s = null;
+  attachment = [];
+  attempt = {};
+  quoteId = null;
+  page(
+    `<header class="main"><h1>教练广场</h1>${ic("heart", "喜欢的教练", "chooseCategory('喜欢')")}${ic("add", "创建私教", "newCoach()")}</header>
+ <main class="discovery">
+ <label class="guideFind">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索能力、场景或教练" aria-label="搜索广场"></label>
+ <div id="spotlight">${pilot("今天，练个新本领", "试试今日挑战", "dailyTrial()")}</div>
+ <div class="filters">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
+ <div class="guideGrid"></div></main>`,
+    nav(1),
+  );
+  const q = $("#guideQuery");
+  q.value = guideSearch;
+  q.oninput = () => {
+    guideSearch = q.value;
+    renderGuides();
+  };
+  renderGuides();
+  $("main").scrollTop = guideScroll;
+}
+function chooseCategory(name) {
+  filterGuide = name;
+  renderGuides();
+}
+function renderGuides() {
+  const q = guideSearch.toLocaleLowerCase().trim();
+  $("#spotlight").hidden = !!q || filterGuide !== "全部";
+  document
+    .querySelectorAll(".filters button")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", b.innerText === filterGuide),
+    );
+  $(".guideGrid").innerHTML =
+    guides
+      .filter(
+        (g) =>
+          (filterGuide === "全部" ||
+            filterGuide === g.category ||
+            (filterGuide === "喜欢" && account.likes.includes(g.id))) &&
+          [
+            g.name,
+            g.topic,
+            g.plan.goal,
+            g.style,
+            ...g.plan.nodes.map((n) => n.title),
+          ]
+            .join(" ")
+            .toLocaleLowerCase()
+            .includes(q),
+      )
+      .map(
+        (g) =>
+          `<article class="guideTile tone${g.avatar}"><button class="tileBody" onclick="openGuide('${g.id}')"><i class="cover">${av(g.avatar, 120)}</i><div class="tileCopy"><b>${g.topic}</b><small>${g.name} · ${enrolled(g.id) ? "已加入" : g.plan.nodes[0].lesson.minutes + " 分钟试练"}</small></div></button>${likeButton(g.id)}</article>`,
+      )
+      .join("") ||
+    `<div class="noGuide">${sticker(8, 86)}<h3>${q ? "还没有合适的教练" : "还没收藏教练"}</h3><button class="lite" onclick="${q ? "newCoach()" : "chooseCategory('全部')"}">${q ? "创建专属私教" : "浏览全部"}</button></div>`;
+}
+function likeButton(key) {
+  const liked = account.likes.includes(key);
+  return `<button class="favGuide" onclick="likeGuide('${key}',this)" aria-pressed="${liked}" aria-label="${liked ? "取消喜欢" : "喜欢"}${guideBy(key).name}">${icon("heart", 18)}</button>`;
+}
+async function likeGuide(key, b) {
+  const v = view,
+    liked = !account.likes.includes(key);
+  b.disabled = true;
+  try {
+    await api("guides/" + key + "/like", { liked });
+    if (view !== v) return;
+    account.likes = account.likes.filter((k) => k !== key);
+    if (liked) account.likes.push(key);
+    if ($(".guideGrid")) renderGuides();
+    else b.outerHTML = likeButton(key);
+  } finally {
+    b.disabled = false;
+  }
+}
+function dailyTrial() {
+  const now = new Date(),
+    day = Math.floor(
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000,
+    );
+  const item = guides[day % guides.length];
+  openGuide(item.id);
+  trialGuide(item.id);
+}
+function openGuide(key, origin = "discover") {
+  const g = guideBy(key),
+    mine = enrolled(key);
+  if ($(".discovery")) guideScroll = $("main").scrollTop;
+  originGuide = origin === "home" ? "home()" : "discover(filterGuide,true)";
+  page(
+    head(g.topic, originGuide, likeButton(key)) +
+      `<main class="guidePage tone${g.avatar}">
+ <div class="bio">${av(g.avatar, 125)}<div><h1>${g.name}</h1><strong>${esc(g.plan.goal)}</strong></div></div>
+ <p>${g.style}</p><button class="trialLine" onclick="trialGuide('${key}')">${sticker(2, 55)}<span><b>试练一道</b><small>${g.quiz.question}</small></span>${icon("next", 17)}</button>
+ <h2>先练这三步</h2>${g.plan.nodes.map((n, i) => `<details class="syllabus"><summary><i>${i + 1}</i>${n.title}<small>${n.lesson.minutes} 分钟</small>${icon("next", 15)}</summary>${lessonSteps(n.lesson)}</details>`).join("")}${workshopLink(key)}</main>
+ <footer class="actionFoot"><button class="primary" onclick="joinGuide('${key}')">${mine ? "继续学习" : "加入我的私教"}</button></footer>`,
+  );
+}
+function trialGuide(key) {
+  const q = guideBy(key).quiz;
+  closeSheet();
+  sheet(
+    "试练一道",
+    `<div class="tryQuiz"><h3>${esc(q.question)}</h3>${q.choices.map((c, j) => `<button class="choice" onclick="resolveTrial('${key}',${j})">${esc(c)}</button>`).join("")}<div id="guideResult" aria-live="polite"></div></div>`,
+  );
+}
+function resolveTrial(key, j) {
+  const g = guideBy(key),
+    q = g.quiz;
+  document.querySelectorAll(".tryQuiz .choice").forEach((b, i) => {
+    b.disabled = true;
+    b.classList.add(i === q.best ? "correct" : i === j ? "miss" : "other");
+  });
+  $("#guideResult").innerHTML =
+    `<p>${esc(q.feedback)}</p><button class="primary" onclick="joinGuide('${key}',${j})">${enrolled(key) ? "继续学习" : "加入我的私教"}</button>`;
+}
+async function joinGuide(key, pick) {
+  if (busy) return;
+  busy = true;
+  const v = view;
+  try {
+    const { id } = await api("coaches", { guide: key });
+    if (view !== v) return;
+    await enter(id);
+    if (
+      pick !== undefined &&
+      cid === id &&
+      !s.history.length &&
+      !$("#text")?.value
+    ) {
+      const q = guideBy(key).quiz;
+      seedDraft(
+        "刚才试练「" +
+          q.question +
+          "」我选了「" +
+          q.choices[pick] +
+          "」。请根据我的回答，带我练第一步。",
+      );
+    }
+  } finally {
+    busy = false;
+  }
+}
+function choosePortrait(discard = false) {
+  closeSheet();
+  sheet(
+    "更换头像",
+    `${cfg.portrait_model ? portraitDesign() : ""}<div class="portraitGrid">${[4, 5, 6, 7, 8, 9, 0, 1, 2, 3].map((i) => `<button onclick="changePortrait(${i})" aria-label="头像 ${i + 1}" aria-pressed="${!s.picture && s.avatar === i}">${av(i, 53)}</button>`).join("")}</div>`,
+  );
+  if (cfg.portrait_model && !discard) showPainting(cid, $(".paintStyles"));
+}
+async function changePortrait(i, ticket = null) {
+  if (busy) return;
+  const v = view;
+  busy = true;
+  try {
+    const result = await api("coaches/" + cid + "/portrait", {
+      avatar: i,
+      ticket,
+      revision: s.revision,
+    });
+    if (view === v) {
+      s = result;
+      chat();
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+function portraitOf(item, size) {
+  if (!item.picture) return av(item.avatar, size);
+  return `<img alt="" class="av generated" style="--s:${size}px" src="${esc(item.picture)}">`;
+}
+function drawPortrait(style) {
+  const panel = $(".paintStyles");
+  if (!panel || busy) return;
+  showPainting(cid, panel, {
+    style,
+    idea: $("#artIdea")?.value || "",
+    revision: s.revision,
+  });
+}
+async function showPainting(old, panel, request = null) {
+  if (!panel?.isConnected || old !== cid) return;
+  panel.inert = true;
+  if (request)
+    panel.innerHTML = `<div class="drawing">${portraitOf(s, 68)}正在设计专属形象…</div>`;
+  try {
+    const result = await api("coaches/" + old + "/portrait-preview", request);
+    if (!panel.isConnected || old !== cid) return;
+    if (result.status === "idle") {
+      panel.outerHTML = portraitDesign();
+      return;
+    }
+    if (result.status === "painting") {
+      if (!panel.querySelector(".paintWait"))
+        panel.innerHTML = `<div class="drawing paintWait">${portraitOf(s, 68)}<b>正在绘制头像…</b><button class="lite" onclick="closeSheet()">先去聊天</button></div>`;
+      setTimeout(() => showPainting(old, panel), 2400);
+      return;
+    }
+    if (result.status === "failed") throw new Error(result.message);
+    panel.innerHTML = `<div class="draftPicture">${portraitOf(result, 146)}<b>${esc(result.caption)}</b><div class="nodeActions"><button class="lite" onclick="choosePortrait(true)">保留原头像</button><button class="primary" id="savePicture">使用新头像</button></div></div>`;
+    $("#savePicture").onclick = () => changePortrait(s.avatar, result.ticket);
+  } catch (e) {
+    if (panel.isConnected)
+      panel.innerHTML = `<p>${esc(e.message)}</p><button class="lite" onclick="choosePortrait(true)">返回选择</button>`;
+  } finally {
+    panel.inert = false;
+  }
+}

@@ -1,0 +1,264 @@
+.atlasMap {
+  background: linear-gradient(#fff, #ebf5ff 44%, #f1f9ff);
+  min-height: 0;
+}
+.atlasMap .tab {
+  margin: 4px 0 8px;
+  z-index: 1;
+}
+.atlasMap .graph {
+  flex: 1;
+  min-height: 275px;
+  border-radius: 0;
+  background: transparent;
+}
+.atlasMap .graph:before {
+  background: radial-gradient(#a4c3ea 0.84px, transparent 1px) center/21px 21px;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  opacity: 0.6;
+}
+.atlasMap .graph:after {
+  position: absolute;
+  content: "";
+  inset: auto 0 -8% 0;
+  height: 48%;
+  background: url(/flight.webp) center bottom/100% auto no-repeat;
+  opacity: 0.36;
+  mask-image: linear-gradient(transparent 10%, #000);
+  pointer-events: none;
+}
+.atlasMap .surface {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  z-index: 1;
+}
+.edges > path {
+  fill: none;
+  stroke: #8aaee0;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-dasharray: 4 5;
+}
+.edges > path.crossed {
+  stroke: #63b4ac;
+  stroke-dasharray: none;
+}
+.orbit {
+  position: absolute;
+  width: 118px;
+  transform: translate(-50%, -27px);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  touch-action: none;
+}
+.orbit i {
+  width: 54px;
+  height: 54px;
+  background: linear-gradient(150deg, white, #e4eeff);
+  color: #5578b6;
+  border: 2px solid white;
+  box-shadow:
+    0 5px 15px #305da728,
+    inset 0 -6px 9px #a2c2f41f;
+}
+.orbit.passed i {
+  color: #007960;
+  background: linear-gradient(150deg, #f9fffe, #99efda);
+}
+.orbit.here i {
+  background: linear-gradient(145deg, #6fc7ff, #306ffe 65%, #174dcc);
+  color: white;
+}
+.orbit.selected {
+  background: transparent;
+}
+.orbit.selected i {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 5px #4f9afd29,
+    0 0 0 11px #70acff15,
+    0 6px 18px #245ab82b;
+}
+.orbit strong {
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  max-width: 116px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow:
+    0 0 5px #fff,
+    0 0 5px white;
+  font-weight: 600;
+}
+.orbit.selected strong {
+  color: #1453bf;
+}
+.atlasMap .zoom {
+  z-index: 2;
+  right: 10px;
+  border: none;
+  box-shadow: 0 5px 16px #3a73bc1a;
+  color: #44628a;
+  background: #fffffff0;
+}
+.zoom button:last-child {
+  border-top: 1px solid #ebf1fc;
+  color: #2268df;
+}
+.zoom button svg {
+  width: 19px;
+}
+.mapDock {
+  background: white;
+  border-radius: 26px 26px 0 0;
+  padding: 20px 20px 18px;
+  box-shadow: 0 -8px 25px #325da50a;
+  z-index: 2;
+}
+.dockTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dockTitle span {
+  background: #e9f2ff;
+  color: #2468d4;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  flex: none;
+}
+.dockTitle h3 {
+  font-size: 18px;
+  line-height: 1.4;
+  flex: 1;
+  overflow-wrap: anywhere;
+  max-height: 78px;
+  overflow: auto;
+}
+.dockTitle button {
+  font-size: 14px;
+  color: #637691;
+  flex: none;
+  padding: 6px;
+}
+.related {
+  display: flex;
+  overflow: auto;
+  gap: 8px;
+  scrollbar-width: none;
+  margin: 12px -20px 0;
+  padding: 0 20px;
+}
+.related:empty {
+  display: none;
+}
+.related button {
+  flex: none;
+  white-space: nowrap;
+  background: #f3f6fb;
+  color: #48658b;
+  font-size: 14px;
+  border-radius: 11px;
+  padding: 9px 12px;
+  max-width: 85%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapActions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+.mapActions button {
+  flex: 1;
+  background: #edf4ff;
+  color: #225ebe;
+  border-radius: 26px;
+  min-height: 46px;
+  font-weight: 600;
+}
+.linear {
+  background: white;
+}
+.linear .mapDock {
+  padding: 0 20px 16px;
+}
+.timeline {
+  flex: 1;
+  overflow: auto;
+  padding: 12px 16px;
+}
+.timeline h2 {
+  margin: 2px 8px 14px;
+  overflow-wrap: anywhere;
+}
+.timeline .step {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.timeline small {
+  flex: none;
+}
+.timeline .step:not(:last-child):after {
+  position: absolute;
+  content: "";
+  left: 28px;
+  top: calc(50% + 17px);
+  height: calc(50% - 4px);
+  border-left: 2px solid #d6e5fb;
+}
+.timeline .step.selected .badge {
+  background: #286bf2;
+  color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit.selected i {
+    animation: focusIn 0.3s ease-out;
+  }
+  @keyframes focusIn {
+    from {
+      transform: scale(0.88);
+    }
+  }
+}
+@media (max-height: 650px) {
+  .mapDock {
+    padding: 12px 16px;
+  }
+  .mapActions {
+    margin-top: 10px;
+  }
+  .atlasMap .tab {
+    margin: 0 0 2px;
+  }
+}
+.dense .orbit {
+  transform: translate(-50%, -18px);
+  gap: 5px;
+}
+.dense .orbit i {
+  width: 36px;
+  height: 36px;
+}
+.dense .orbit strong {
+  font-size: 14px;
+  line-height: 16px;
+}
+.dense .orbit.selected i {
+  transform: none;
+  box-shadow:
+    0 0 0 4px #4688ed26,
+    0 5px 14px #386bc638;
+}
+.dense .edges > path {
+  stroke-dasharray: none;
+  stroke-width: 1.6;
+}

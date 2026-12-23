@@ -1,0 +1,194 @@
+.workLink {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  margin-top: 16px;
+  border-radius: 20px;
+  background: var(--wash, #f0f7ff);
+  color: #243b5b;
+}
+.workLink svg {
+  margin-left: auto;
+}
+.chartLab figure {
+  margin: 8px 0 14px;
+  padding: 14px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #eef6ff, #f8fbff);
+  color: #28466c;
+}
+.chartLab figcaption {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.chartLab svg {
+  display: block;
+  width: 100%;
+  max-height: 27dvh;
+  text-anchor: middle;
+  font-size: 13px;
+  fill: #385377;
+  font-weight: 600;
+}
+.chartLab .choice {
+  display: block;
+  width: 100%;
+  border-radius: 15px;
+  line-height: 1.5;
+  font-size: 15px;
+  min-height: 45px;
+}
+.chartLab h3 {
+  font-size: 17px;
+}
+.legends {
+  display: flex;
+  gap: 20px;
+  font-size: 14px;
+}
+.legends span:before {
+  content: "";
+  display: inline-block;
+  background: #3874ef;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.legends span:last-child:before {
+  background: #fa9b51;
+}
+.chartReply p {
+  line-height: 1.6;
+  font-size: 15px;
+  padding-top: 8px;
+}
+.talkLab {
+  text-align: center;
+}
+.talkLab .cue {
+  border-radius: 20px;
+  padding: 24px 16px;
+  background: #f1f6ff;
+}
+.talkLab .cue span {
+  color: #3267bd;
+  font-size: 14px;
+}
+.talkLab h3 {
+  line-height: 1.5;
+  font-size: 19px;
+  margin: 9px 0;
+}
+.talkLab .dial {
+  width: 145px;
+  height: 145px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(#3476fd var(--fill), #e8f0ff 0);
+  margin: 24px auto 15px;
+}
+.talkLab .dial b {
+  display: grid;
+  place-items: center;
+  background: white;
+  border-radius: 50%;
+  width: 129px;
+  height: 129px;
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.talkLab summary {
+  color: #2963c7;
+  cursor: pointer;
+  padding: 18px 0;
+}
+.talkLab details p {
+  margin: 0 0 8px;
+  line-height: 1.7;
+}
+.pairFrame {
+  display: grid;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.pairFrame img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 33dvh;
+}
+.pairFrame .lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --space: 33.33%;
+  background:
+    linear-gradient(to right, #ffffffdc 1px, transparent 1px) 0 0 / var(--space)
+      100%,
+    linear-gradient(to bottom, #ffffffdc 1px, transparent 1px) 0 0 /100%
+      var(--space);
+  filter: drop-shadow(0 1px 2px #13203d87);
+}
+.lines.center {
+  --space: 50%;
+}
+.lines.none {
+  display: none;
+}
+.photoPair .durationList {
+  margin: 12px auto;
+}
+.pairFiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pairFiles div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.pairFiles label {
+  cursor: pointer;
+  padding: 6px 8px;
+  color: #1764d4;
+}
+.pairFiles .slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 77px;
+  border: 2px solid transparent;
+  background: #f1f6ff;
+  color: #576f96;
+  border-radius: 15px;
+  overflow: hidden;
+  font-size: 14px;
+}
+.pairFiles .slot[aria-pressed="true"] {
+  border-color: #3476fd;
+}
+.slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photoPair p {
+  line-height: 1.65;
+  font-size: 15px;
+}
+.photoPair .primary {
+  display: block;
+  width: 100%;
+}

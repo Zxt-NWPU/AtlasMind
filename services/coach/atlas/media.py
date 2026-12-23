@@ -1,15 +1,18 @@
 """Prepare only explicitly attached material. No external URL retrieval."""
 
 import base64
+import wave
 from html import escape
 from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
-import wave
+
+from fastapi import HTTPException
 from PIL import Image
 from pypdf import PdfReader
-from fastapi import HTTPException
-from . import model
+
+from . import model, omni
+from .retrieval import select_passages
 
 
 class Notebook(HTMLParser):
@@ -46,10 +49,20 @@ def document(content):
     )
 
 
-def inspect(t):
-    if not t.file:
-        return None, None
-    f = t.file
+def decode_text(buf):
+    if buf.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = buf.decode("utf-16")
+    else:
+        try:
+            text = buf.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = buf.decode("gb18030")
+    if any(ord(c) < 32 and c not in "\n\r\t" for c in text):
+        raise ValueError("文件不是纯文本")
+    return text
+
+
+def inspect(f):
     try:
         buf = base64.b64decode(f.data, validate=True)
         if not 0 < len(buf) <= 8 * 1024 * 1024:
@@ -76,15 +89,29 @@ def inspect(t):
                     raise HTTPException(422, "请截取 25 页以内的材料")
                 text = "\n".join(page.extract_text() for page in reader.pages)
             else:
-                text = buf.decode("utf-8-sig")
-            if not text.strip() or len(text) > 24000:
+                text = decode_text(buf)
+            if text.count("\ufffd") > max(3, len(text) // 50):
+                raise HTTPException(422, "文字无法正确解码，请另存为 UTF-8 或上传截图")
+            if not text.strip() or len(text) > 120000:
                 raise HTTPException(
-                    422, "请提交含文字的材料，最多 24000 字。扫描件可拍照上传。"
+                    422, "请提交含文字的材料，最多 12 万字。扫描件可拍照上传。"
                 )
             info.update(
                 mime="application/pdf" if suffix == ".pdf" else "text/plain",
                 excerpt=text,
             )
+        elif suffix in (".mp3", ".mp4"):
+            video = suffix == ".mp4"
+            if video and (len(buf) < 16 or buf[4:8] != b"ftyp" or b"mdat" not in buf):
+                raise ValueError
+            if not video and not (
+                buf.startswith(b"ID3")
+                or len(buf) > 2
+                and buf[0] == 255
+                and buf[1] & 224 == 224
+            ):
+                raise ValueError
+            info.update(mime="video/mp4" if video else "audio/mpeg")
         elif suffix == ".wav":
             with wave.open(BytesIO(buf)) as fobj:
                 if (
@@ -106,22 +133,56 @@ def inspect(t):
                     writer.setnframes(0)
                     writer.writeframes(pcm)
                 buf = stream.getvalue()
-            with model.client() as c:
-                res = c.post(
-                    "/v1/tools/asr", files={"file": ("voice.wav", buf, "audio/wav")}
-                )
-                res.raise_for_status()
-                transcript = res.json()["text"]
-                if not transcript.strip():
-                    raise HTTPException(422, "没听清语音，请重录或输入文字")
-                info.update(mime="audio/wav", transcript=transcript)
+            info.update(mime="audio/wav")
         else:
             raise ValueError
+        info["size"] = len(buf)
         return info, buf
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(422, "材料无法读取或语音未能转写，请检查格式和大小")
+        raise HTTPException(422, "无法读取材料，请检查格式和大小") from None
+
+
+def prepare(t):
+    # Complete all local checks before sending any bytes to an external service.
+    batch = [inspect(f) for f in t.uploads]
+    if sum(len(raw) for _, raw in batch) > 16 * 1024 * 1024:
+        raise HTTPException(422, "附件合计请控制在 16 MB 以内")
+    documents = [info for info, _ in batch if "excerpt" in info]
+    for doc in documents:
+        budget = 24000 // len(documents)
+        if len(doc["excerpt"]) > budget:
+            model.activity.get()("正在定位相关段落")
+            doc["sampled"] = True
+            doc["excerpt"] = select_passages(doc["excerpt"], t.text, budget)
+    formats = {"audio/wav": "wav", "audio/mpeg": "mp3", "video/mp4": "mp4"}
+    recordings = [(info, buf) for info, buf in batch if info["mime"] in formats]
+    if len(recordings) > 1:
+        raise HTTPException(422, "一次可发送一段录音或视频")
+    if recordings:
+        info, buf = recordings[0]
+        fmt = formats[info["mime"]]
+        if fmt != "wav" or omni.workspace():
+            model.activity.get()("正在观看视频" if fmt == "mp4" else "正在听录音")
+            info["observations"] = omni.observe(buf, fmt, t.text)
+        else:
+            model.activity.get()("正在转写语音")
+            try:
+                with model.client() as c:
+                    res = c.post(
+                        "/v1/tools/asr", files={"file": ("voice.wav", buf, "audio/wav")}
+                    )
+                    res.raise_for_status()
+                    transcript = res.json()["text"]
+                    if not isinstance(transcript, str) or not transcript.strip():
+                        raise HTTPException(422, "没听清语音，请重录或输入文字")
+                    info["transcript"] = transcript
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(502, "语音转写失败，请稍后重试") from None
+    return batch
 
 
 def speech(text, avatar):

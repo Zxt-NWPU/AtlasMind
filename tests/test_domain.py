@@ -127,3 +127,14 @@ def test_memory():
     assert p["preference"] == "先示范" and s["personal"] == "慢练"
     apply(s, advance(s, "inherit"), None, p)
     assert s["personal"] is None and p["preference"] == "先示范"
+
+
+def detailed_plan():
+    data = plan()
+    for n in data["nodes"]:
+        n["lesson"] = dict(
+            objective="在录音中核对" + n["title"],
+            steps=["录下完整片段"],
+            criteria=["可独立指出偏差"],
+        )
+    return data

@@ -1,0 +1,321 @@
+let online = true,
+  deep = true,
+  events = [],
+  lastEntry,
+  archiveMode = "all",
+  selectedDay = null;
+function composer() {
+  return `<div id="quoted"></div><div id="attached"></div><form class="promptBox" onsubmit="event.preventDefault();act('talk')">
+ <textarea id="text" rows="1" maxlength="8000" oninput="draftText(this)" placeholder="发消息…" aria-label="消息"></textarea>
+ <div class="promptTools">${ic("add", "更多工具", "toolsMenu()")}
+ <button type="button" class="toggle" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 17)}深度思考</button>
+ <button type="button" class="toggle" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 17)}联网</button>
+ <span></span>${ic("mic", "语音输入", "recordVoice()")}<button aria-label="发送" class="ic send">${icon("send", 21)}</button></div></form>`;
+}
+function elapsed(ms) {
+  return (ms / 1000).toFixed(1) + " 秒";
+}
+function trace(r, i) {
+  const n = r.sources?.length || 0,
+    changes = r.changes || [],
+    steps = [...(r.steps || []), ...changes];
+  const titles = [];
+  if (r.duration_ms != null)
+    titles.push((r.deep ? "已思考 " : "用时 ") + elapsed(r.duration_ms));
+  if (n || r.searched) titles.push("已找到 " + n + " 份资料");
+  if (changes.length)
+    titles.push(
+      (r.proposal ? "建议调整 " : "已调整 ") + changes.length + " 处",
+    );
+  if (!titles.length && !steps.length && !r.approach) return "";
+  if (
+    !steps.length &&
+    !r.approach &&
+    !r.issued &&
+    !r.artifact &&
+    !r.created &&
+    !n
+  )
+    return "";
+  if (r.created) steps.push("已生成学习路线");
+  if (r.issued) steps.push("准备练习「" + r.issued.title + "」");
+  if (r.artifact) steps.push("制作「" + r.artifact.title + "」");
+  return `<details class="trace historyTrace"><summary>${icon("spark", 16)}<span>${titles.join(" · ") || "查看过程"}</span></summary><section>
+ ${steps.map((step) => `<p>${esc(step)}</p>`).join("")}
+ ${r.approach ? `<p class="approach">${esc(r.approach)}</p>` : ""}
+ ${n ? `<button class="readRefs" onclick="sources(${i})">${icon("book", 16)}浏览全部资料 ${icon("next", 15)}</button>` : ""}
+ </section></details>`;
+}
+function liveProgress(command, request, v, old) {
+  const main = $("main");
+  const box = document.createElement("details");
+  box.className = "wait trace live";
+  box.innerHTML = `<summary>${icon("spark", 17)}<span role="status"></span></summary><section></section>`;
+  main.append(box);
+  const start = performance.now();
+  let checking = false,
+    p = {
+      activity:
+        command === "submit"
+          ? "正在核对作答"
+          : command === "talk"
+            ? deep
+              ? "正在思考"
+              : "正在回复"
+            : "正在更新",
+    };
+  const draw = () => {
+    box.querySelector("span").textContent =
+      p.activity +
+      " · " +
+      elapsed(performance.now() - start) +
+      (p.count ? " · " + p.count + " 份资料" : "");
+  };
+  draw();
+  bottom();
+  box.ontoggle = () => {
+    if (box.open && box.isConnected) bottom();
+  };
+  const clock = setInterval(draw, 250);
+  const poll = setInterval(async () => {
+    if (checking || !box.isConnected || v !== view) return;
+    checking = true;
+    try {
+      const data = await api("coaches/" + old + "/progress/" + request);
+      if (!data.activity || !box.isConnected) return;
+      p = data;
+      draw();
+      const follow =
+        main.scrollHeight - main.scrollTop - main.clientHeight < 40;
+      const lines = [...new Set(p.steps)];
+      box.querySelector("section").innerHTML = lines
+        .map((x) => `<p>${esc(x)}</p>`)
+        .join("");
+      if (box.open && follow) bottom();
+    } catch {
+    } finally {
+      checking = false;
+    }
+  }, 700);
+  return () => {
+    clearInterval(poll);
+    clearInterval(clock);
+    box.remove();
+  };
+}
+function saved(r) {
+  return account.bookmarks?.some((b) => b.coach === cid && b.turn === r.id);
+}
+async function toggleSave(i, button) {
+  const id = cid,
+    turn = s.history[i].id,
+    flag = !saved(s.history[i]),
+    owner = account.name;
+  button.disabled = true;
+  try {
+    await api("coaches/" + id + "/bookmark", { turn, saved: flag });
+    if (account?.name !== owner) return;
+    account.bookmarks = (account.bookmarks || []).filter(
+      (b) => b.coach !== id || b.turn !== turn,
+    );
+    if (flag) account.bookmarks.unshift({ coach: id, turn });
+    button.setAttribute("aria-pressed", flag);
+    button.setAttribute("title", flag ? "取消收藏" : "收藏");
+  } finally {
+    button.disabled = false;
+  }
+}
+function dayKey(date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-");
+}
+function week() {
+  const monday = new Date();
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return {
+      date: d,
+      count: events.filter(
+        (e) => e.at && dayKey(new Date(e.at * 1000)) === dayKey(d),
+      ).length,
+    };
+  });
+}
+async function dashboard() {
+  const v = ++view;
+  $("#notice").hidden = true;
+  stopAudio();
+  const [data, log] = await Promise.all([api("coaches"), api("journal")]);
+  if (v !== view) return false;
+  account = data;
+  events = log.map((row, index) => ({ ...row, index }));
+  cid = null;
+  s = null;
+  quoteId = null;
+  attachment = [];
+  attempt = {};
+  return true;
+}
+function counts() {
+  return [
+    account.coaches.filter((c) => c.goal).length,
+    account.coaches.reduce((sum, c) => sum + c.done, 0),
+    events.filter((e) => e.work).length,
+  ];
+}
+function activityWeek() {
+  const days = week(),
+    target = account.profile.weekly || 4,
+    total = days.filter((d) => d.count).length;
+  return `<section class="week"><div class="goal"><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>
+ <button onclick="settings('growth')" aria-label="每周目标" class="goalEdit">${icon("pen", 18)}</button></div>
+ <div class="dates">${days.map(({ date, count }, i) => `<button aria-label="周${"一二三四五六日"[i]}，${count} 次学习" class="${count ? "active" : ""} ${dayKey(date) === dayKey(new Date()) ? "today" : ""}" onclick="openDay(${i})">${"一二三四五六日"[i]}<i>${count ? icon("ok", 18) : date.getDate()}</i></button>`).join("")}</div></section>`;
+}
+function openDay(i) {
+  selectedDay = week()[i].date;
+  archive("day");
+}
+function entryRow(e) {
+  const i = e.index,
+    coach = account.coaches.find((c) => c.id === e.coach);
+  if (!coach) return "";
+  return `<button class="entryRow" onclick="openEntry(${i})">${portraitOf(coach, 40)}<span><strong>${esc(e.title)}</strong><small>${esc(coach.name || "创建私教")}${e.at ? " · " + new Date(e.at * 1000).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" }) : ""}</small></span>${e.outcome ? `<em class="${e.outcome}">${verdict[e.outcome]}</em>` : icon("next", 16)}</button>`;
+}
+async function growth() {
+  if (!(await dashboard())) return;
+  const rows = account.coaches
+    .map((c, i) =>
+      c.goal
+        ? `<button class="pathRow" onclick="openCoach(${i})"><span class="coachIcon">${portraitOf(c, 47)}</span><span class="pathName"><strong>${esc(c.goal)}</strong><small>${esc(c.challenge || c.current || "路线已完成")}</small><progress value="${c.done}" max="${c.total}"></progress></span><span>${c.done}/${c.total}</span></button>`
+        : "",
+    )
+    .join("");
+  page(
+    `<header class="main"><h1>成长</h1>${ic("calendar", "全部足迹", "archive('all')")}</header><main class="dashboard">${activityWeek()}
+ <div class="shortcuts">${[
+   ["folder", "作品", events.filter((x) => x.work).length, "work"],
+   ["target", "挑战", events.filter((x) => x.outcome).length, "practice"],
+   ["save", "收藏", account.bookmarks.length, "saved"],
+ ]
+   .map(
+     ([k, t, n, m]) =>
+       `<button onclick="archive('${m}')">${icon(k, 20)}${t} <b>${n}</b></button>`,
+   )
+   .join("")}</div>
+ ${dayPlan()}${reviewBlock()}${pairSection()}${growthLab()}<h2>我的路线</h2>${rows || `<button class="pathRow" onclick="${account.coaches.length ? "openCoach(0)" : "newCoach()"}">${icon("compass")}${account.coaches.length ? "继续探索目标" : "创建第一位私教"}${icon("next")}</button>`}
+ ${events.length ? `<h2>最近足迹<button onclick="archive('all')">全部 ${icon("next", 14)}</button></h2>${events.slice(0, 4).map(entryRow).join("")}` : ""}</main>`,
+    nav(2),
+  );
+  if ($("#agenda"))
+    loadAgenda(Number(localStorage.getItem("daily:" + account.name)) || 10);
+}
+
+const archives = {
+  all: "全部足迹",
+  work: "作品与资料",
+  practice: "挑战记录",
+  saved: "我的收藏",
+  day: "当天足迹",
+};
+let archiveOrigin = "growth";
+async function archive(mode, origin = "growth") {
+  archiveMode = mode;
+  archiveOrigin = origin;
+  if (!(await dashboard())) return;
+  const subset = events.filter(
+    (e) =>
+      mode === "all" ||
+      (mode === "work" && e.work) ||
+      (mode === "practice" && e.outcome) ||
+      (mode === "saved" && e.saved) ||
+      (mode === "day" &&
+        e.at &&
+        dayKey(new Date(e.at * 1000)) === dayKey(selectedDay)),
+  );
+  if (mode === "saved") subset.sort((a, b) => b.saved - a.saved);
+  const title =
+    mode === "day"
+      ? selectedDay.toLocaleDateString("zh-CN", {
+          month: "long",
+          day: "numeric",
+        }) + "的足迹"
+      : archives[mode];
+  page(
+    head(title, origin + "()") +
+      `<main class="dashboard archive"><input class="field" type="search" placeholder="搜索记录" aria-label="搜索记录"><section id="results"></section></main>`,
+  );
+  const input = $(".archive input");
+  input.oninput = () => {
+    const q = input.value.trim().toLocaleLowerCase();
+    $("#results").innerHTML =
+      subset
+        .filter((x) => (x.title + x.excerpt).toLocaleLowerCase().includes(q))
+        .map(entryRow)
+        .join("") ||
+      `<div class="noRows">${sky()}<h3>${q ? "没有匹配的记录" : "暂无记录"}</h3><button class="lite" onclick="home()">去找私教</button></div>`;
+  };
+  input.oninput();
+}
+async function openEntry(i) {
+  const item = events[i],
+    v = ++view;
+  const data = await api("coaches/" + item.coach);
+  if (v !== view) return;
+  lastEntry = i;
+  cid = item.coach;
+  s = data;
+  quoteId = null;
+  attempt = {};
+  attachment = [];
+  const idx = s.history.findIndex((r) => r.id === item.turn);
+  if (idx < 0) return archive(archiveMode, archiveOrigin);
+  page(
+    head(archives[archiveMode], "archive(archiveMode,archiveOrigin)") +
+      `<main class="chat journalPost">${lesson(s.history[idx], idx)}<button class="primary" onclick="chat()">回到对话</button></main>`,
+  );
+}
+function settings(origin) {
+  sheet(
+    "学习偏好",
+    `<form class="prefForm" onsubmit="savePrefs(event,'${origin}')">
+ <strong>每周学习天数</strong><div class="daysInput">${Array.from({ length: 7 }, (_, i) => `<label><input type="radio" name="weekly" value="${i + 1}" ${(account.profile.weekly || 4) === i + 1 ? "checked" : ""}><span>${i + 1}</span></label>`).join("")}</div>
+ <label for="pref">希望私教怎么教你？</label>
+ <textarea id="pref" class="answer" name="preference" placeholder="例如，先示范，再让我独立练习" maxlength="100">${esc(account.profile.preference || "")}</textarea>
+ <button class="primary">保存</button></form>`,
+  );
+}
+async function savePrefs(e, origin) {
+  e.preventDefault();
+  const form = Object.fromEntries(new FormData(e.target));
+  await api("preferences", {
+    preference: form.preference,
+    weekly: Number(form.weekly),
+  });
+  closeSheet();
+  if (origin === "me") await me();
+  else await growth();
+}
+function achievements(origin = "me") {
+  const passed = events.filter((e) => e.outcome === "pass");
+  sheet(
+    "通过的挑战",
+    passed.length ? passed.map(entryRow).join("") : "<p>还没有通过的挑战</p>",
+  );
+  archiveMode = "practice";
+  archiveOrigin = origin;
+}
+async function me() {
+  if (!(await dashboard())) return;
+  const [coaches, done, works] = counts();
+  const menu = (k, title, sub, action) =>
+    `<button class="prefRow" onclick="${action}">${icon(k, 20)}<span>${title}</span><small>${esc(sub)}</small>${icon("next", 16)}</button>`;
+  page(
+    `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1></div>
+ <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
+ <div class="personal"><section>${menu("clock", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong><p>${esc(account.profile.preference || "")}</p></button>
+ <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", events.filter((e) => e.outcome === "pass").length, "achievements()")}</section>
+ ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
+    nav(3),
+  );
+}

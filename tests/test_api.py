@@ -7,7 +7,7 @@ from atlas import model
 from atlas.api import app
 from atlas.domain import Decision, Turn, blank
 from fastapi.testclient import TestClient
-from test_domain import plan
+from test_domain import detailed_plan, plan
 
 
 @pytest.fixture
@@ -220,7 +220,7 @@ def test_attachment_feedback_uses_the_local_grade(core, monkeypatch):
             verdict = {
                 "action": "create",
                 "reply": "开始练习",
-                "plan": plan(),
+                "plan": detailed_plan(),
                 "name": "小夏",
                 "exercise": {
                     "kind": "choice",
@@ -281,7 +281,9 @@ def test_model_receives_related_old_history_and_recent_turns(monkeypatch):
         return httpx.Response(
             200,
             json={
-                "choices": [{"message": {"content": '{"action":"ask","reply":"试试"}'}}]
+                "choices": [
+                    {"message": {"content": '{"action":"ask","reply":"想先试试吗？"}'}}
+                ]
             },
         )
 
@@ -324,8 +326,29 @@ def test_search(core, monkeypatch):
                 },
             )
         if b"example.com" in r.content:
-            return msg('{"action":"ask","reply":"先说说你的目标 [1]"}')
-        return msg('{"search":"乐理"}')
+            return msg('{"action":"ask","reply":"你的目标是什么？ [1]"}')
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "tool_calls": [
+                                {
+                                    "id": "call1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "web_search",
+                                        "arguments": json.dumps({"query": "乐理"}),
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ]
+            },
+        )
 
     monkeypatch.setattr(
         model,

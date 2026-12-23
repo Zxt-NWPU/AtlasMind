@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame()) {
                     android.widget.Button retry = new android.widget.Button(MainActivity.this);
-                    retry.setText("连接开发电脑后，点此重新连接");
+                    retry.setText("重新连接");
                     retry.setOnClickListener(v -> { setContentView(page); page.loadUrl(HOME); });
                     setContentView(retry);
                 }
@@ -52,6 +52,20 @@ public class MainActivity extends Activity {
                 if (files != null) files.onReceiveValue(null);
                 files = callback;
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                java.util.LinkedHashSet<String> types = new java.util.LinkedHashSet<>();
+                for (String group : params.getAcceptTypes()) {
+                    for (String part : group.split(",")) {
+                        String type = part.trim().toLowerCase(java.util.Locale.ROOT);
+                        if (type.startsWith(".")) {
+                            type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(type.substring(1));
+                        }
+                        if (type != null && type.contains("/")) types.add(type);
+                    }
+                }
+                // Some document providers only expose CSV and Markdown as plain text.
+                if (types.contains("application/pdf")) types.add("text/plain");
+                if (!types.isEmpty()) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 startActivityForResult(pick, 7);
                 return true;
             }
@@ -82,8 +96,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code, int status, Intent data) {
         if (code == 7 && files != null) {
-            Uri uri = status == RESULT_OK && data != null ? data.getData() : null;
-            files.onReceiveValue(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+            java.util.ArrayList<Uri> selected = new java.util.ArrayList<>();
+            if (status == RESULT_OK && data != null) {
+                android.content.ClipData clips = data.getClipData();
+                int count = clips == null ? 1 : clips.getItemCount();
+                for (int i = 0; i < count; i++) {
+                    Uri uri = clips == null ? data.getData() : clips.getItemAt(i).getUri();
+                    if (uri != null && "content".equals(uri.getScheme())) selected.add(uri);
+                }
+            }
+            files.onReceiveValue(selected.isEmpty() ? null : selected.toArray(new Uri[0]));
             files = null;
         }
     }

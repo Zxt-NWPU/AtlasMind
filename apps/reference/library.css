@@ -1,0 +1,222 @@
+.thread {
+  position: relative;
+}
+.thread .row {
+  padding-right: 20px;
+}
+.thread .row .txt {
+  border-bottom: 1px solid #edf1f6;
+}
+.thread .msg {
+  padding-right: 38px;
+}
+.thread .line svg {
+  flex: none;
+  color: #3471e5;
+}
+.thread > .ic {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  color: #8595ad;
+}
+.fixedThread {
+  background: #f4f8ff;
+}
+.panel .danger,
+.danger {
+  color: #cd374e;
+}
+.removeRow {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+}
+.removeRow button {
+  background: #f2f5f9;
+  border-radius: 16px;
+  text-align: center;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.removeRow .danger {
+  background: #fff0f1;
+}
+.deletedRow,
+.repeatRow,
+.fileMeta,
+.upload,
+.upload button,
+.uploadTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.deletedRow {
+  padding: 15px 0 3px;
+  border-top: 1px solid #eef2f6;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.deletedRow small,
+.repeatRow small,
+.fileMeta small,
+.upload small,
+.original small {
+  display: block;
+  font-size: 12px;
+  color: #71819b;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.deletedRow button {
+  font-size: 14px;
+  margin-right: 22px;
+  padding: 12px 0;
+}
+.deletedRow button:first-of-type {
+  color: #2366de;
+}
+.repeatRow {
+  padding: 12px;
+  width: 100%;
+  border-radius: 16px;
+  background: #f5f8fd;
+  margin-bottom: 8px;
+  font-size: 15px;
+  text-align: left;
+}
+.repeatRow span,
+.upload span,
+.fileMeta span,
+.original span {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.repeatRow b {
+  font-weight: 500;
+  color: #627694;
+  font-size: 13px;
+}
+.repeatRow svg {
+  color: #7d8fa9;
+}
+.repeatRow.due {
+  background: #fff5e8;
+}
+.repeatRow.due b {
+  color: #a84e13;
+}
+.uploadTools {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.uploadTools button {
+  font-size: 13px;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 6px 0;
+}
+.uploadTools svg {
+  box-sizing: content-box;
+  padding: 14px;
+  background: #f0f5fe;
+  color: #3764a8;
+  border-radius: 18px;
+}
+.uploadTools button:first-child svg {
+  background: #e4f8f1;
+  color: #14836d;
+}
+#attached:not(:empty) {
+  border: 0;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 14px;
+  gap: 9px;
+  background: transparent;
+  overflow-x: auto;
+  border-radius: 0;
+}
+.upload {
+  flex: none;
+  max-width: 80%;
+  gap: 0;
+  background: #f1f5fb;
+  border-radius: 16px;
+}
+.upload > button:first-child {
+  min-width: 0;
+  text-align: left;
+  padding: 9px 0 9px 9px;
+  font-size: 14px;
+  max-width: 185px;
+}
+.upload .ic {
+  flex: none;
+  color: #647895;
+  justify-content: center;
+}
+.upload .ic svg {
+  width: 18px;
+}
+.badgeFile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #3164b3;
+  background: #dbe9fd;
+  border-radius: 11px;
+  width: 38px;
+  height: 41px;
+  overflow: hidden;
+}
+.badgeFile img {
+  width: 100%;
+  height: 41px;
+  object-fit: cover;
+}
+.badgeFile.wave {
+  color: #8e4bd3;
+  background: #ede2fc;
+}
+.badgeFile.film {
+  color: #0b7a6e;
+  background: #cff2e9;
+}
+.filePreview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 46vh;
+  overflow: auto;
+  font: 15px/1.7 system-ui;
+  padding: 16px;
+  background: #f6f8fb;
+  border-radius: 16px;
+}
+.filePreview :is(audio, video, img) {
+  width: 100%;
+  max-height: 48vh;
+  object-fit: contain;
+}
+.fileMeta {
+  padding: 18px 0;
+}
+button.file.original {
+  margin-left: auto;
+  max-width: 88%;
+  color: #1b304e;
+  background: #f2f6fc;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+.original > svg {
+  color: #8191ae;
+}
