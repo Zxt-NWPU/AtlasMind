@@ -67,6 +67,39 @@ def client():
     )
 
 
+def project_question(project, original):
+    schema = json.dumps(projects.TransferPrompt.model_json_schema(), ensure_ascii=False)
+    payload = {
+        "scenario": project["spec"]["scenario"],
+        "criteria": project["spec"]["criteria"],
+        "original": original["text"][:3000],
+    }
+    with client() as provider:
+        response = provider.post(
+            "/chat/completions",
+            json=dict(
+                model=config()["model"],
+                max_tokens=550,
+                response_format={"type": "json_object"},
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "只为已达标原稿出一道可单独回答的换情境问题。选择同一标准序号，换材料、对象或约束。不要评分，不泄露答案。只输出 JSON。"
+                        + schema,
+                    },
+                    {
+                        "role": "user",
+                        "content": json.dumps(payload, ensure_ascii=False),
+                    },
+                ],
+            ),
+        )
+        response.raise_for_status()
+        return projects.TransferPrompt.model_validate_json(
+            response.json()["choices"][0]["message"]["content"]
+        )
+
+
 def grade_project(project, request, expected, materials=()):
     data = dict(
         task=project["spec"],

@@ -76,6 +76,16 @@
 
 验收运行 `ruff check services tests`、`python -m pytest -q`，设置 `PYTHONPATH=services/coach` 后运行 `python tests/browser_flow.py`。设备检查与真实模型结果单独记录。
 
+## 第十轮
+
+- [x] P0，wmlqq。对齐今日启动、临时提议、回执和证据状态。依赖现有范围与来信快照。
+- [x] P0，wmlqq。恢复旧稿缺失的复验题。依赖冻结标准、原稿和持久回执。
+- [ ] P1，wmlqq。小课暂停、原题续练、作品结果安排和跨天复验。
+- [ ] P2，wmlqq。按需会话恢复、旧库回滚、设备验收和独立内测包。
+- [ ] Zxt-NWPU。沿用 #1 的地图、对照和固定练习，接入新接口和移动端交互。
+
+每批运行 Ruff、pytest 及 `browser_flow.py`、`browser_today.py`、`browser_map.py`。新增契约只使用合成账号、临时 SQLite 与预设模型响应。
+
 ## 后续设备与质量验收
 
 - [ ] OPPO 真机验证通知、后台恢复、系统分享、录音质量和权限

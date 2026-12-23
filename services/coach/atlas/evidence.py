@@ -44,16 +44,64 @@ def filtered_attempt(state, row):
 
 
 def teaching_history(state):
-    hidden = state.get("_evidence_visibility", {})
-    if not hidden:
-        return state["history"]
-    return [
-        row
-        for row in state["history"]
-        if row.get("id") not in hidden
-        and row.get("quote_id") not in hidden
-        and row.get("based_on") not in hidden
-    ]
+    hidden = unavailable_sources(state)
+    return [row for row in state["history"] if row.get("id") not in hidden]
+
+
+def unavailable_sources(state):
+    hidden = set(state.get("_evidence_visibility", {}))
+    for row in state["history"]:
+        if (
+            row.get("outcome") and row.get("scope") and not valid_scope(state, row)
+        ) or any(link in hidden for link in dependencies(row)):
+            hidden.add(row.get("id"))
+    hidden.discard(None)
+    return hidden
+
+
+def dependencies(row):
+    return (
+        row.get("quote_id"),
+        row.get("based_on"),
+        (row.get("exercise") or {}).get("based_on"),
+    )
+
+
+def reference(state, row, hidden):
+    flags = decisions(state, row["id"])
+    status = (
+        "withdrawn"
+        if "all" in flags
+        else "limited"
+        if flags
+        else "stale"
+        if row["id"] in hidden or not valid_scope(state, row)
+        else "active"
+    )
+    return {
+        "status": status,
+        "quotable": status == "active"
+        and not (row.get("exercise") or {}).get("rehearsal"),
+    }
+
+
+def mastery(state):
+    from .review import attempts, outcome
+
+    sources = {}
+    for row in attempts(state, newest_first=True):
+        if (
+            outcome(row) == "pass"
+            and not row.get("_partial_visibility")
+            and not (row.get("exercise") or {}).get("rehearsal")
+        ):
+            sources.setdefault(row["node"], row.get("id"))
+    return {
+        key: dict(status="proven", source=sources[key])
+        if sources.get(key)
+        else {"status": "recheck"}
+        for key in state["done"]
+    }
 
 
 def valid_scope(state, row):

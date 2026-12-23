@@ -82,7 +82,7 @@ def source(state, t):
     row = state["history"][-1] if state["history"] else {}
     check(
         row.get("id") == t.anchor_id
-        and not evidence.is_affected(state, t.anchor_id)
+        and t.anchor_id not in evidence.unavailable_sources(state)
         and row.get("outcome")
         and row.get("scope")
         and state.get("scopes", {}).get(row["node"]) == row["scope"]
@@ -180,13 +180,14 @@ def context(state, t, profile):
         preference=state.get("personal") or profile.get("preference"),
         training=coaching.guidance(state, target),
     )
+    hidden = evidence.unavailable_sources(state)
     if not prior and ex.get("based_on"):
         prior = next(
             (
                 r
                 for r in reversed(state["history"])
                 if r["id"] == ex["based_on"]
-                and not evidence.is_affected(state, r["id"])
+                and r["id"] not in hidden
                 and r.get("scope") == state["scopes"][target]
                 and r.get("node") == target
             ),
@@ -198,7 +199,9 @@ def context(state, t, profile):
                 r
                 for r in reversed(state["history"])
                 if r.get("outcome")
-                and not evidence.is_affected(state, r.get("id"))
+                and r.get("id") not in hidden
+                and r.get("node") == target
+                and (r.get("exercise") or {}).get("rehearsal")
                 and practice_id(r.get("exercise") or {}) == ex["practice_id"]
             ),
             None,
