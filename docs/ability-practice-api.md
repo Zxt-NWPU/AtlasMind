@@ -58,3 +58,9 @@
 材料引用复用同私教已有的上传记录，支持正文摘录、转写和已有音视频观察。列表只返稿号、父版本、帮助和状态。详情可读原文与原反馈。评语引用必须逐字落在本稿或指定材料中。自述与转写只能支撑内容判断。
 
 向 `GET /api/coaches/{cid}/projects/{project}/compare?left=draft1&right=draft2` 读取共同标准的证据与判断。原情境独立满足后，服务端保留模型提出的一项不同情境问题。用户通过 `transfer` 提交独立作答。改图后旧稿仍可读，`valid:false` 的成果需重新提议。实战不写普通节点的通过记录。
+
+## 周计划与断线恢复
+
+- `GET /api/week?minutes=10` 给出到北京时间本周日为止的 `today`、已知复习 `known`、被延后的到期项 `deferred` 和待复验的作品 `project_reviews`。未来练习完成后的复习日期等实际作答再排。
+- 对话断线时读 `GET /api/coaches/{cid}/turns/{request_id}`。实战提交读 `GET /api/coaches/{cid}/projects/{project}/requests/{request_id}`。状态有 `completed`、`running`、`unknown`、`absent`。已完成时重读原始结果，执行中等待，结果不明时保留草稿并由用户决定后续。服务器不自动重发。
+- `GET /api/device-reminders` 给登录账号返回设备同步标识及下一次约定的 coach、版本和毫秒时间戳。站内信与设备本地提醒独立。关闭约定后，下次同步会取消该设备尚未触发的本地提醒。
