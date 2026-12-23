@@ -29,6 +29,8 @@ from . import (
     evidence,
     projects,
     receipts,
+    coaching,
+    study_session,
 )
 from . import media as files
 from . import model
@@ -182,17 +184,9 @@ def coach_view(state):
             ],
         }
     now = time.time()
-    offers = adjustments.view_offers(state, now)
-    hidden = evidence.unavailable_sources(state)
-    public["history"] = []
-    for row in state["history"]:
-        item = {k: v for k, v in row.items() if not k.startswith("_")}
-        if row.get("id") and row.get("outcome"):
-            item["reference"] = evidence.reference(state, row, hidden)
-        if row.get("adjustment_offer"):
-            keys = [entry["id"] for entry in row.get("_offers", [{"id": row["id"]}])]
-            item["adjustment_offers"] = [offers[key] for key in keys]
-        public["history"].append(item)
+    public["history"] = history_view(state, state["history"], now)
+    if lesson := study_session.view(state):
+        public["lesson_session"] = lesson
     current = adjustments.active(state, time.time())
     if current:
         public["adjustments"] = current
@@ -201,6 +195,21 @@ def coach_view(state):
     public["mastery"] = evidence.mastery(state)
     public["reviews"] = continuity.reviews(state, now, public["learning"])
     return public
+
+
+def history_view(state, rows, now):
+    offers = adjustments.view_offers(state, now)
+    hidden = evidence.unavailable_sources(state)
+    result = []
+    for row in rows:
+        item = {k: v for k, v in row.items() if not k.startswith("_")}
+        if row.get("id") and row.get("outcome"):
+            item["reference"] = evidence.reference(state, row, hidden)
+        if row.get("adjustment_offer"):
+            keys = [entry["id"] for entry in row.get("_offers", [{"id": row["id"]}])]
+            item["adjustment_offers"] = [offers[key] for key in keys]
+        result.append(item)
+    return result
 
 
 @app.get("/api/coaches")
@@ -329,6 +338,8 @@ def manage(cid: str, data: Manage, user=Depends(owner)):
                 appointments.cancel(con, cid, purge=action == "purge")
                 appointments.close_review(s)
                 s["_project_epoch"] = s.get("_project_epoch", 0) + 1
+                if s.get("_lesson_session"):
+                    s["_lesson_session"]["status"] = "stale"
                 adjustments.invalidate(s, all_offers=True)
                 s.pop("routine", None)
                 s.pop("_adjustments", None)
@@ -512,6 +523,11 @@ def week(minutes: int = 10, user=Depends(owner)):
         known=calendar,
         deferred=deferred,
         project_reviews=transfer_reviews,
+        project_practice=[
+            advice | {"coach": cid}
+            for cid, state in states
+            if (advice := coaching.project_practice(state))
+        ],
     )
 
 
@@ -858,6 +874,38 @@ def get(cid: str, user=Depends(owner)):
         if letter := appointments.latest(con, cid, state):
             result["letter"] = letter
         return result
+
+
+@app.get("/api/coaches/{cid}/resume")
+def recover_session(cid: str, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN")
+        state = read(con, user, cid)
+        node = (state.get("exercise") or {}).get("node") or state["current"]
+        result = study_session.recovery(state, coaching.next_practice(state, node))
+        if letter := appointments.latest(con, cid, state):
+            result["letter"] = letter
+        return result
+
+
+@app.get("/api/coaches/{cid}/history")
+def history_page(
+    cid: str,
+    before: int | None = Query(default=None, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    user=Depends(owner),
+):
+    with db() as con:
+        state = read(con, user, cid)
+    total = len(state["history"])
+    stop = total if before is None else min(before, total)
+    start = max(0, stop - limit)
+    return {
+        "revision": state["revision"],
+        "total": total,
+        "before": start or None,
+        "items": history_view(state, state["history"][start:stop], time.time()),
+    }
 
 
 class Agreement(Record):
@@ -1215,6 +1263,7 @@ def evidence_reference(
     scope: str,
     revision: int,
     criterion: str | None = None,
+    criterion_index: int | None = Query(default=None, ge=0, le=4),
     user=Depends(owner),
 ):
     with db() as con:
@@ -1222,13 +1271,19 @@ def evidence_reference(
     row = evidence.assessment(state, source)
     if state["revision"] != revision:
         raise HTTPException(409, "练习依据已更新，请刷新")
+    reference = (
+        evidence.reference(state, row, evidence.unavailable_sources(state))
+        if row
+        else {}
+    )
     if (
         not row
         or row["node"] != node
         or row.get("scope") != scope
-        or not evidence.reference(state, row, evidence.unavailable_sources(state))[
-            "quotable"
-        ]
+        or (
+            not reference["quotable"]
+            and (reference["status"] != "limited" or criterion_index is None)
+        )
         or (
             criterion is not None
             and not any(
@@ -1240,9 +1295,25 @@ def evidence_reference(
         )
     ):
         raise HTTPException(404, "练习依据已失效")
+    if criterion_index is not None:
+        marks = row.get("marks", [])
+        if criterion_index >= len(marks) or str(criterion_index) in evidence.decisions(
+            state, source
+        ):
+            raise HTTPException(404, "练习依据已失效")
+        if not reference["quotable"]:
+            return dict(
+                source=source,
+                node=node,
+                scope=scope,
+                criterion_index=criterion_index,
+                mark={k: marks[criterion_index][k] for k in ("title", "result")},
+                reference=reference,
+            )
     return dict(
         source=source,
         node=node,
+        criterion_index=criterion_index,
         scope=scope,
         criterion=criterion,
         excerpt=(row.get("user") or (row.get("media") or {}).get("transcript") or "")[
@@ -1419,6 +1490,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
     }
     if not t.quote_id:
         exclude.add("quote_id")
+    if t.lesson_action is None:
+        exclude.add("lesson_action")
+    if t.lesson_criterion is None:
+        exclude.add("lesson_criterion")
     if t.thinking:
         exclude.add("thinking")
     planned = None
@@ -1574,6 +1649,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         offers = []
         project_offer = None
         clarification = None
+        lesson_action = None
+        previous_exercise = s["exercise"]
         try:
             if t.uploads:
                 report("正在阅读材料")
@@ -1602,7 +1679,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     )
                 )
             )
-            if plain:
+            lesson_action = study_session.requested(t, plain)
+            if plain and not lesson_action:
                 offers = adjustments.proposals(s, t.text, time.time())
                 if not offers:
                     clarification = adjustments.clarification(s, t.text)
@@ -1612,7 +1690,15 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     and (proposal := projects.explicit(s, t.text))
                 ):
                     project_offer = projects.make_offer(s, proposal)
-            if offers:
+            if lesson_action:
+                try:
+                    reply = study_session.control(
+                        s, lesson_action, time.time(), t.lesson_criterion
+                    )
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc)) from None
+                decision, refs = Decision(action="teach", reply=reply), []
+            elif offers:
                 decision, refs = (
                     Decision(
                         action="teach",
@@ -1673,6 +1759,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         event = s["history"][-1]
+        if lesson_action:
+            event["lesson_action"] = lesson_action
+        else:
+            study_session.advance(s, previous_exercise, t.command, event)
         if offers:
             event["adjustment_offer"] = offers[0]
             event["_offers"] = [

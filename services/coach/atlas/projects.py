@@ -76,6 +76,13 @@ class Write(Record):
         return self
 
 
+class Correction(Record):
+    revision: int = Field(ge=0)
+    version: int = Field(ge=0)
+    criterion: int = Field(ge=0, le=3)
+    note: str = Field(min_length=1, max_length=280)
+
+
 class Mark(Record):
     criterion: int = Field(ge=0, le=3)
     result: Literal["met", "partial", "missing", "unknown"]
@@ -104,7 +111,7 @@ def latest_draft(project):
 
 def qualifying(state, project):
     original = latest_draft(project)
-    if not original or not original.get("independent"):
+    if not original or not original.get("independent") or original.get("corrections"):
         return None
     hidden = unavailable_sources(state)
     if any(item["turn"] in hidden for item in original.get("materials", [])):
@@ -113,10 +120,12 @@ def qualifying(state, project):
 
 
 def transfer_state(state, project):
-    if project["status"] in ("complete", "archived"):
-        return project["status"]
+    if project["status"] == "archived":
+        return "archived"
     if not valid(state, project):
         return "stale"
+    if project["status"] == "complete":
+        return "complete" if qualifying(state, project) else "needs_revision"
     if not (original := qualifying(state, project)):
         return "needs_revision" if project["submissions"] else "awaiting_draft"
     transfer = project.get("transfer")
@@ -268,7 +277,11 @@ def view(state, project, *, full=False):
         meta["submissions"] = project["submissions"]
     else:
         meta["submissions"] = [
-            {k: v for k, v in row.items() if k not in ("text", "feedback")}
+            {
+                k: v
+                for k, v in row.items()
+                if k not in ("text", "feedback", "corrections")
+            }
             for row in project["submissions"]
         ]
     return meta

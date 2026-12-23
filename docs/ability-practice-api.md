@@ -82,3 +82,13 @@
 | 实战 `submit`、`transfer`、`prepare_transfer` | 评分或缺少已备题时生成 | 读项目下的 `/requests/{id}` |
 
 已绑定的编号对应同一份提交。编号冲突或需要先补练时检查 `detail.code`，旧错误仍可能为字符串。`detail.message` 供显示，`detail.prerequisites` 供定位。网络恢复后先查回执。
+
+
+## 小课与按需恢复
+
+- 用现有 `POST /api/coaches/{cid}/turn` 提交 `lesson_action: "start"` 绑定活动题。可传零起标准序号 `lesson_criterion`。暂停、续练、停止分别使用 `pause`、`resume`、`stop`，沿用 revision 和请求编号。独立的“今天先到这里”和“继续昨天那一步”也能触发对应动作。
+- 原题、已答步骤和提示沿用原练习记录。暂停和热身分别记账，停止小课后仍可打开原练习。活动题、路线范围或依据变化时小课失效。小课聚焦一项标准，完整验收仍按原题进行。
+- `GET /api/coaches/{cid}/resume` 返回活动题、续课状态、下一小步和历史总数。原 `GET /api/coaches/{cid}` 仍支持旧客户端。
+- `GET /api/coaches/{cid}/history?limit=20` 按时间顺序返回最新一页。上翻时提交原响应中的 `before`，每页 1–100 条。续页不会因新增消息而偏移。单条答卷继续用 `/evidence/{source}`。
+- 作品下一步可从续练结果和本周 `project_practice` 读取，带稿件编号、标准、原文摘录及稿内位置或材料号。来信只带定位所需字段。作品当事人可向 `/projects/{project}/submissions/{submission}/correction` 提交 `revision`、`version`、`criterion`、`note`。原评语随历史保留，相应依据和复验资格重新计算。
+- 分项引用可传 `criterion_index`。若同一答卷的另一项已更正，已核对的标准与判断仍可读，原句隐藏。
