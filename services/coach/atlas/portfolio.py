@@ -37,11 +37,12 @@ def materials_for(cid, state, references):
     if not references:
         return []
     records = {row["id"]: row for row in state["history"] if row.get("media")}
+    hidden = evidence.unavailable_sources(state)
     found = []
     with api.db() as con:
         for ref in references:
             row = records.get(ref.turn)
-            if not row or evidence.is_affected(state, ref.turn):
+            if not row or ref.turn in hidden:
                 raise HTTPException(404, "所选材料不存在")
             items = row.get("materials", [row["media"]])
             if ref.index >= len(items) or any(
@@ -99,7 +100,9 @@ def list_projects(cid: str, user=Depends(api.owner)):
             dict(
                 id=row["id"],
                 **offer["spec"],
-                eligible=projects.valid(state, offer),
+                eligible=projects.valid(state, offer)
+                and not projects.blockers(state, offer["spec"]),
+                scope_valid=projects.valid(state, offer),
                 prerequisites=projects.blockers(state, offer["spec"]),
             )
             for row in state["history"]
@@ -130,7 +133,12 @@ def start_project(cid: str, data: projects.Start, user=Depends(api.owner)):
             raise HTTPException(409, "实战依据已变化，请重新提议")
         if steps := projects.blockers(state, offer["spec"]):
             raise HTTPException(
-                409, detail={"message": "先补必要练习", "prerequisites": steps}
+                409,
+                detail={
+                    "code": "prerequisites_required",
+                    "message": "先补必要练习",
+                    "prerequisites": steps,
+                },
             )
         if any(item["offer"] == data.offer for item in records.values()):
             raise HTTPException(409, "这项实战已开始")
@@ -206,14 +214,27 @@ def update_project(
         try:
             expected = projects.prepare(state, item, data)
         except ValueError as exc:
-            raise HTTPException(409, str(exc)) from None
+            code = "project_state_changed"
+            if (
+                data.action == "transfer"
+                and projects.transfer_state(state, item) == "needs_question"
+            ):
+                code = "transfer_question_required"
+            raise HTTPException(409, {"code": code, "message": str(exc)}) from None
+        preparing = data.action == "prepare_transfer"
+        if preparing and projects.transfer_state(state, item) == "ready":
+            return result(state, item)
+        candidate = projects.prepared_question(state, item) if preparing else None
+        original = projects.qualifying(state, item) if preparing else None
+        if candidate and not projects.valid_question(item, original, candidate):
+            candidate = None
         grading = None
         materials = (
             materials_for(cid, state, data.materials)
             if data.action != "archive"
             else []
         )
-        if data.action in ("submit", "transfer"):
+        if data.action in ("submit", "transfer") or (preparing and candidate is None):
             with api.db() as con:
                 con.execute("BEGIN IMMEDIATE")
                 if api.read(con, user, cid)["revision"] != data.revision:
@@ -222,7 +243,10 @@ def update_project(
                     raise HTTPException(409, "请先读取原提交状态")
                 reserved = True
             try:
-                grading = model.grade_project(item, data, expected, materials)
+                if preparing:
+                    candidate = model.project_question(item, original)
+                else:
+                    grading = model.grade_project(item, data, expected, materials)
             except (
                 OSError,
                 httpx.HTTPError,
@@ -233,7 +257,13 @@ def update_project(
             ) as exc:
                 raise HTTPException(502, "私教未能点评这份作品，请保留原稿") from exc
         try:
-            if data.action == "archive":
+            if preparing:
+                question = projects.valid_question(item, original, candidate)
+                if not question:
+                    raise ValueError("复验题需要更换情境并保留原标准")
+                item["transfer"] = question
+                item["next_review"] = projects.day(time.time()).isoformat()
+            elif data.action == "archive":
                 item["status"] = "archived"
             elif data.action == "draft":
                 item["draft"] = dict(

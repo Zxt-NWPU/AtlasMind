@@ -44,7 +44,7 @@ def guidance(state, node):
         (
             r
             for r in scoped_attempts(state, newest_first=True)
-            if (r.get("bridge") or {}).get("id") == node
+            if (r.get("bridge") or {}).get("id") == node and r.get("adjustment")
         ),
         None,
     )

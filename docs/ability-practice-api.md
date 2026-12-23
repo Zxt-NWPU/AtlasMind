@@ -25,6 +25,12 @@
 | `lesson` | 返回可查看的节点 |
 | `letter` | 使用当前来信的 `letter_id` 打开冻结问题 |
 
+`response_type: "action"` 返回 `kind`、节点、用时和当前版本。原题带 `exercise`，教案带 `lesson`（可为 null），热身带 `prompt`，记录成功再带 `record`。
+
+`response_type: "coach"` 返回会话视图及 `launch_kind`。先渲染返回的 `exercise` 再作答。来信需取同次会话的 revision。过期返回 HTTP 409 和 `detail.code: "launch_stale"`。
+
+[六种启动、热身写入及 409 的服务响应摘录](ability-practice-sample.json)由 `test_reference_launch_contract` 生成。设置 `ATLAS_CONTRACT_SAMPLE` 为输出路径后运行该测试可重建。
+
 热身读取、原题读取、日程和站内投递均走本地逻辑。冻结来信仍支持原 `turn` 接口。客户端可通过来信历史的 `replyable`、`answerable` 决定操作，存在 `node` 时可在地图定位。
 
 ## 临时提议
@@ -42,6 +48,8 @@
 ## 作答来源与更正
 
 - `GET /api/coaches/{cid}/evidence?limit=20&before=...` 返回短列表和继续读取用的 `before`。每项包含原 turn 的 `source`、节点、scope、时间、判定和分项。用 `GET /api/coaches/{cid}/evidence/{source}` 打开原题、原答和反馈。
+- 显示当前推荐依据时使用服务器给出的明确来源，并请求 `/evidence/{source}/reference?node=...&scope=...&revision=...`。可附标准序号 `criterion`。可引用原文必须明确标为 `reference.quotable`。分项更正可以保留其他分项判断，整句将隐藏。
+- `done` 保留路线位置，`mastery[node].status` 分别返回 `proven` 或 `recheck`。当一份独立证明失效时，仍可用同范围独立证据。
 - `POST /api/coaches/{cid}/evidence/{source}` 接收 `{"revision":7,"action":"correct","criterion":0,"note":"我说的是另一件事"}` 或 `{"revision":7,"action":"withdraw"}`。不传分项时作用于整次作答。
 - 更正文字作为用户说明随原件保留。受影响判断退出教学上下文和任务依据，对应来信失效。原答仍可回看；再次验证由新作答提供。
 
@@ -49,7 +57,7 @@
 
 对话可给出 `history[].project_offer`。小禾、答辩和读图的完整练习均可提议 2–4 个同私教节点。开始时传 `POST /api/coaches/{cid}/projects` 和 `{"revision":7,"offer":"r6","request_id":"start_project"}`。有前置缺口时返回 `detail.prerequisites`，可定位原节点。保留进行中的普通题。
 
-在 `POST /api/coaches/{cid}/projects/{project}` 提交私教 `revision`、实战 `version`、`request_id`、`action`、`text`、可选 `helped` 和当前原稿 `parent`。操作包括保存 `draft`、`submit`、`transfer` 和 `archive`。
+在 `POST /api/coaches/{cid}/projects/{project}` 提交私教 `revision`、实战 `version`、`request_id`、`action`、`text`、可选 `helped` 和当前原稿 `parent`。操作包括保存 `draft`、`submit`、`transfer` 、`prepare_transfer` 和 `archive`。
 
 ```json
 {"revision":10,"version":2,"request_id":"draft2","action":"submit","parent":"draft1","text":"借书新生找不到入口。六人各做一次，未比较熟练程度。","materials":[{"turn":"r5","index":0}]}
@@ -64,3 +72,13 @@
 - `GET /api/week?minutes=10` 给出到北京时间本周日为止的 `today`、已知复习 `known`、被延后的到期项 `deferred` 和待复验的作品 `project_reviews`。未来练习完成后的复习日期等实际作答再排。
 - 对话断线时读 `GET /api/coaches/{cid}/turns/{request_id}`。实战提交读 `GET /api/coaches/{cid}/projects/{project}/requests/{request_id}`。状态有 `completed`、`running`、`unknown`、`absent`。已完成时重读原始结果，执行中等待，结果不明时保留草稿并由用户决定后续。服务器不自动重发。
 - `GET /api/device-reminders` 给登录账号返回设备同步标识及下一次约定的 coach、版本和毫秒时间戳。站内信与设备本地提醒独立。关闭约定后，下次同步会取消该设备尚未触发的本地提醒。
+
+| 操作 | 模型 | 中断后核对 |
+| --- | --- | --- |
+| `turn` 对话及开放式评估 | 可能 | 读取同 ID 的 `/turns/{id}` |
+| `launch` 原题、热身、教案、冻结来信 | 本地 | 原题和教案重新读取安排。热身作答及打开冻结来信查 `/turns/{id}` |
+| `launch` 开始并行练习或复练 | 可能 | 读取同 ID 的 `/turns/{id}` |
+| `adjustment` 确认或撤销 | 本地 | 传 `request_id` 后可查 `/turns/{id}`，同轮第二项用最新 revision |
+| 实战 `submit`、`transfer`、`prepare_transfer` | 评分或缺少已备题时生成 | 读项目下的 `/requests/{id}` |
+
+已绑定的编号对应同一份提交。编号冲突或需要先补练时检查 `detail.code`，旧错误仍可能为字符串。`detail.message` 供显示，`detail.prerequisites` 供定位。网络恢复后先查回执。
