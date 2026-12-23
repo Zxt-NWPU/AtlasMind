@@ -91,6 +91,12 @@ adb shell am start -n dev.atlasmind.reference/.MainActivity
 
 每次断开 USB 后重新建立反向端口。也可以直接在设备浏览器打开 http://127.0.0.1:18762。云真机直接安装 APK 无法访问开发电脑的回环地址，后续需独立测试服务。当前不包含 OPPO 专属 SDK。
 
+## Android 本地提醒
+
+长按应用图标进入「练习提醒」并开启。Android 13 起要求通知授权。拒绝授权时继续使用应用内来信。应用在前台同步该账号已约定的下一次时间，锁屏只显示通用提醒。点通知后按登录账号定位原私教。关闭设备提醒会取消已登记的闹钟。[Android 通知授权](https://developer.android.com/develop/ui/compose/notifications/notification-permission) · [通知渠道](https://developer.android.com/develop/ui/compose/notifications/channels)
+
+系统按非精确闹钟调度，后台、省电、进程结束与设备重启情况取决于系统。设备重启且应用未被强制停止时可重登记仍在未来的提醒。设备离线时待下次同步才知道其他设备对约定的改动。课题通知默认不含作答或题目。当前没有 OPPO 云推送注册。[Android 调度说明](https://developer.android.com/develop/background-work/services/alarms) · [OPPO 推送接入说明](https://open.oppomobile.com/bbs/forum.php?mod=viewthread&page=1&tid=1910)
+
 ## 回归
 
 ```powershell

@@ -6,6 +6,7 @@ import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -27,9 +28,11 @@ from . import (
     launch,
     evidence,
     projects,
+    receipts,
 )
 from . import media as files
 from . import model
+from .review import day
 from .domain import (
     Key,
     Record,
@@ -74,6 +77,7 @@ def db():
             CREATE INDEX IF NOT EXISTS owner_idx ON coaches(owner,updated);
             """)
             con.executescript(appointments.SCHEMA)
+            con.executescript(receipts.SCHEMA)
             yield con
     finally:
         con.close()
@@ -332,6 +336,7 @@ def manage(cid: str, data: Manage, user=Depends(owner)):
                 )
             elif action == "purge":
                 con.execute("DELETE FROM assets WHERE coach=?", (cid,))
+                con.execute("DELETE FROM requests WHERE coach=?", (cid,))
                 con.execute(
                     "DELETE FROM bookmarks WHERE owner=? AND coach=?", (user, cid)
                 )
@@ -452,6 +457,90 @@ def account_coaches(con, user):
             (user,),
         )
     ]
+
+
+@app.get("/api/week")
+def week(minutes: int = 10, user=Depends(owner)):
+    if minutes not in (5, 10, 20, 30):
+        raise HTTPException(422, "请选择可用时间")
+    now = time.time()
+    today = day(now)
+    end = (today + timedelta(days=7 - today.isoweekday())).isoformat()
+    with db() as con:
+        states = account_coaches(con, user)
+    agenda = launch.agenda(states, now, minutes)
+    selected = {(item["coach"], item["node"]) for item in agenda}
+    calendar = [
+        item for item in continuity.calendar(states, now) if item["date"] <= end
+    ]
+    state_by_id = dict(states)
+    deferred = []
+    for item in calendar:
+        pair = item["coach"], item["node"]
+        if pair in selected or item["days"] > 0:
+            continue
+        state = state_by_id[item["coach"]]
+        reason = (
+            "路线待确认"
+            if state.get("pending")
+            else "先继续手上的练习"
+            if state.get("exercise")
+            else "今天的时间已安排"
+        )
+        deferred.append(item | {"deferred": reason})
+    transfer_reviews = [
+        dict(
+            coach=cid,
+            project=item["id"],
+            date=item["next_review"],
+            title=item["spec"]["title"],
+            criterion=item["transfer"]["criterion"],
+        )
+        for cid, state in states
+        for item in state.get("_projects", {}).values()
+        if item.get("next_review")
+        and item["next_review"] <= end
+        and item.get("transfer")
+        and item["status"] != "archived"
+        and projects.valid(state, item)
+    ]
+    return dict(
+        starts_on=today.isoformat(),
+        ends_on=end,
+        today=agenda,
+        known=calendar,
+        deferred=deferred,
+        project_reviews=transfer_reviews,
+    )
+
+
+@app.get("/api/device-reminders")
+def device_reminders(user=Depends(owner)):
+    now = time.time()
+    items = []
+    with db() as con:
+        con.execute("BEGIN")
+        rows = con.execute(
+            "SELECT c.id,c.state,a.due FROM coaches c JOIN appointments a ON a.coach=c.id "
+            "WHERE c.owner=? AND a.due>? ORDER BY a.due,c.id LIMIT 100",
+            (user, now),
+        )
+        for cid, raw, due in rows:
+            state = json.loads(raw)
+            temporary = adjustments.active(state, now).get("reminder")
+            if (
+                state.get("pending")
+                or appointments.quiet(con, cid)
+                or not (state.get("routine") or temporary)
+            ):
+                continue
+            result = dict(
+                coach=cid,
+                due=int(due * 1000),
+                version=f"{state.get('_routine_revision', 0)}-{(temporary or {}).get('id', 'routine')}",
+            )
+            items.append(result)
+    return {"account": digest("device reminder:" + user), "items": items}
 
 
 @app.get("/api/journal")
@@ -1192,6 +1281,20 @@ def progress_view(cid: str, rid: str, user=Depends(owner)):
     return progress.get((user, cid, rid), {"activity": None, "steps": [], "count": 0})
 
 
+@app.get("/api/coaches/{cid}/turns/{rid}")
+def turn_receipt(cid: str, rid: Key, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN")
+        state = read(con, user, cid)
+        if any(row["id"] == rid for row in state["history"]):
+            return {"status": "completed", "revision": state["revision"]}
+        ticket = receipts.get(con, cid, rid, time.time())
+    return {
+        "status": ticket["status"] if ticket else "absent",
+        "revision": state["revision"],
+    }
+
+
 @app.post("/api/coaches/{cid}/turn")
 def turn(cid: str, t: Turn, user=Depends(owner)):
     exclude = {
@@ -1238,6 +1341,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
     lock = locks[hash(user) % len(locks)]
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "有一轮对话还在进行，请稍后刷新")
+    reserved = False
     try:
         with db() as con:
             s = read(con, user, cid)
@@ -1326,6 +1430,26 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         ):
             raise HTTPException(422, "引用的消息不存在")
         key = (user, cid, t.request_id)
+        if t.command in ("talk", "submit", "interview", "hint") and not t._invitation:
+            with db() as con:
+                con.execute("BEGIN IMMEDIATE")
+                if read(con, user, cid)["revision"] != t.revision:
+                    raise HTTPException(409, "会话已更新，请刷新")
+                if not receipts.claim(con, cid, t.request_id, fingerprint, time.time()):
+                    ticket = receipts.get(con, cid, t.request_id, time.time())
+                    detail = (
+                        "running"
+                        if not ticket
+                        else ticket["status"]
+                        if ticket["fingerprint"] == fingerprint
+                        else "conflict"
+                    )
+                    raise HTTPException(
+                        409,
+                        "请先读取原请求状态",
+                        headers={"X-Atlas-Request-Status": detail},
+                    )
+                reserved = True
 
         started = time.monotonic()
         steps = []
@@ -1516,11 +1640,19 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 (packed(s), time.time(), cid, user),
             )
             appointments.expire(con, cid, s, consumed=t.letter_id)
+            if reserved:
+                receipts.finish(con, cid, t.request_id)
             letter = appointments.latest(con, cid, s)
         result = coach_view(s)
         if letter:
             result["letter"] = letter
         return result
+    except Exception as exc:
+        if reserved:
+            with db() as con:
+                con.execute("BEGIN IMMEDIATE")
+                receipts.failed(con, cid, t.request_id, exc)
+        raise
     finally:
         lock.release()
 

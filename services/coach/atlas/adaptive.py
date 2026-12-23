@@ -249,6 +249,17 @@ def conclude(value, ex, t, answer_text, force, has_material=False):
         def normalized(text):
             return re.sub(r"[\W_]+", "", text.casefold())
 
+        if (
+            len(path) >= 2
+            and answer_text
+            and all(
+                step.get("strategy") == value.adjustment.strategy
+                and normalized(step["answer"]) == normalized(answer_text)
+                for step in path[-2:]
+            )
+        ):
+            check(False, "同一处两次未解决，请改用对照、示范或一个更小的动作")
+
         check(
             all(
                 normalized(q) != normalized(question)

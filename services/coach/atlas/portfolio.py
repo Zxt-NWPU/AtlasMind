@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import api, evidence, model, projects
+from . import api, evidence, model, projects, receipts
 from .domain import Key, Upload
 
 router = APIRouter(prefix="/api/coaches/{cid}/projects")
@@ -170,6 +170,20 @@ def compare_projects(
     )
 
 
+@router.get("/{project}/requests/{request}")
+def project_receipt(cid: str, project: Key, request: Key, user=Depends(api.owner)):
+    with api.db() as con:
+        con.execute("BEGIN")
+        state = api.read(con, user, cid)
+        item = project_for(state, project)
+        if request in item["_requests"]:
+            status = "completed"
+        else:
+            ticket = receipts.get(con, cid, f"project:{project}:{request}", time.time())
+            status = ticket["status"] if ticket else "absent"
+    return {"status": status, "revision": state["revision"], "version": item["version"]}
+
+
 @router.post("/{project}")
 def update_project(
     cid: str, project: Key, data: projects.Write, user=Depends(api.owner)
@@ -177,6 +191,8 @@ def update_project(
     lock = api.locks[hash(user) % len(api.locks)]
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "请等待当前操作完成")
+    reserved = False
+    receipt = f"project:{project}:{data.request_id}"
     try:
         fingerprint = api.digest(data.model_dump_json())
         state = snapshot(cid, user)
@@ -198,6 +214,13 @@ def update_project(
             else []
         )
         if data.action in ("submit", "transfer"):
+            with api.db() as con:
+                con.execute("BEGIN IMMEDIATE")
+                if api.read(con, user, cid)["revision"] != data.revision:
+                    raise HTTPException(409, "实战已更新，请刷新")
+                if not receipts.claim(con, cid, receipt, fingerprint, time.time()):
+                    raise HTTPException(409, "请先读取原提交状态")
+                reserved = True
             try:
                 grading = model.grade_project(item, data, expected, materials)
             except (
@@ -207,8 +230,8 @@ def update_project(
                 KeyError,
                 TypeError,
                 IndexError,
-            ):
-                raise HTTPException(502, "私教未能点评这份作品，请保留原稿") from None
+            ) as exc:
+                raise HTTPException(502, "私教未能点评这份作品，请保留原稿") from exc
         try:
             if data.action == "archive":
                 item["status"] = "archived"
@@ -235,6 +258,14 @@ def update_project(
             ):
                 raise HTTPException(409, "实战或路线已更新，请刷新")
             save(con, cid, user, state)
+            if reserved:
+                receipts.finish(con, cid, receipt)
         return result(state, item)
+    except Exception as exc:
+        if reserved:
+            with api.db() as con:
+                con.execute("BEGIN IMMEDIATE")
+                receipts.failed(con, cid, receipt, exc)
+        raise
     finally:
         lock.release()
