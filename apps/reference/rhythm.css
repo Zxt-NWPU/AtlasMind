@@ -11,14 +11,12 @@ body #app {
   color: var(--char);
 }
 #app button.primary,
-#app .promptTools .send,
-#app .promptTools .toggle[aria-pressed="true"],
+#app .chatComposer .send,
 #app .daysInput input:checked + span {
   background: var(--pine);
   color: white;
   box-shadow: none;
 }
-#app .promptTools .toggle[aria-pressed="true"],
 #app .stage,
 #app .inviteLive {
   background: var(--leaf);
@@ -607,6 +605,259 @@ nav .hasLetter:after {
   background: #e7f2eb;
   color: #1c4433;
 }
+.chat.conversation {
+  gap: 16px;
+  background: #fafbf8;
+}
+.conversation .chatMessage.fromCoach + .chatMessage.fromCoach {
+  margin-top: -8px;
+}
+.conversation .chatMessage.fromCoach + .chatMessage.fromCoach .messageSender {
+  display: none;
+}
+.conversation .chatMessage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.conversation .fromLearner {
+  align-items: flex-end;
+}
+.conversation .messageSender {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  color: #50655c;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+.conversation .fromLearner .messageSender {
+  flex-direction: row-reverse;
+}
+.conversation .senderName {
+  overflow-wrap: anywhere;
+}
+.conversation .messageSender .av,
+.conversation .senderInitial {
+  flex: 0 0 auto;
+}
+.conversation .senderInitial {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--pine);
+  color: white;
+  font-weight: 650;
+}
+.conversation .messageBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.conversation .fromLearner .messageBody {
+  align-items: flex-end;
+  max-width: 88%;
+}
+.conversation .fromLearner .messageBody > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.conversation .fromLearner .mine {
+  border-radius: 12px 5px 12px 12px;
+  padding: 8px 12px;
+}
+.conversation .fromCoach .response .reply {
+  padding: 8px 12px;
+  border-radius: 5px 12px 12px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--fine);
+}
+.conversation .response .reply:empty {
+  display: none;
+}
+.conversation .pendingFile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  color: var(--pine);
+  background: var(--leaf);
+  border-radius: 12px;
+}
+.conversation .letter .messageBody {
+  align-items: flex-start;
+}
+.conversation .response {
+  position: relative;
+  padding-inline-end: 40px;
+  min-height: 40px;
+}
+.conversation .response > .messageMore {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+}
+.conversation .messageMore {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 40px;
+  border-radius: 8px;
+  color: #526961;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.conversation .response:hover .messageMore,
+.conversation .response:focus-within .messageMore { opacity: 1; }
+.conversation .messageMore:hover,
+.conversation .messageMore:focus-visible {
+  background: var(--leaf);
+}
+.conversation .activePractice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--fine);
+  border-radius: 12px;
+  background: var(--leaf);
+  color: var(--pine);
+  text-align: left;
+}
+.conversation .activePractice > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.conversation .activePractice small { color: #526961; font-size: .8125rem; }
+.conversation .activePractice strong {
+  color: var(--char);
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+.conversation .activePractice b { font-size: .875rem; flex: none; }
+.conversation .activePractice svg { flex: none; }
+.chatMenu .uploadTools button svg { background: var(--leaf); color: var(--pine); }
+.conversationBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 2px 16px 8px;
+}
+.conversationBar .stage { flex: 1; min-width: 0; margin: 0; }
+.practiceRecordsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--pine);
+  font-size: .875rem;
+  min-height: 40px;
+}
+.practiceRecordList { min-width: 0; }
+.practiceRecordRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--fine);
+}
+.practiceRecordRow > span { flex: 1; min-width: 0; }
+.practiceRecordRow strong { display: block; overflow-wrap: anywhere; font-size: 1rem; }
+.practiceRecordRow small { color: #526961; display: block; font-size: .8125rem; margin-top: 4px; }
+.practiceRecordRow em { color: var(--pine); font-style: normal; font-size: .8125rem; }
+.practiceRecordRow svg { flex: none; color: var(--pine); }
+.practiceDetail { min-width: 0; overflow-wrap: anywhere; }
+.practiceRecordBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pine);
+  min-height: 40px;
+  font-size: .875rem;
+  margin-bottom: 8px;
+}
+.practiceDetail > .mine { margin: 12px 0 12px auto; }
+.practiceDetail .response { margin-top: 12px; }
+.practiceDetail .tools { flex-wrap: wrap; }
+.practiceDetail .rehearsalActions { flex-wrap: wrap; }
+.practiceDetail .messageTask { color: var(--pine); }
+.practiceDetail .rubric > div { border-color: var(--fine); }
+.practiceDetail .rubric p { color: #526961; }
+.practiceDetail .coachMove { padding: 8px 0; border: 0; border-top: 1px solid var(--fine); background: transparent; border-radius: 0; }
+.practiceDetail .file { max-width: 100%; }
+form.chatComposer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--sand);
+  border: 0;
+  border-top: 1px solid var(--fine);
+  border-radius: 0;
+  box-shadow: none;
+}
+.chatComposer textarea {
+  padding: 8px 10px;
+  min-height: 42px;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--fine);
+  border-radius: 12px;
+}
+.chatComposer textarea:focus { border-color: var(--pine); }
+.chatComposer .ic { width: 40px; height: 42px; }
+.chatComposer .send { height: 40px; border-radius: 10px; margin-bottom: 1px; }
+.chatMenu { display: grid; gap: 0; }
+.chatMenu > section:not(:first-child),
+.chatMenu details {
+  border-top: 1px solid var(--fine);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.chatMenu h3 {
+  font-size: .875rem;
+  font-weight: 600;
+  color: #526961;
+  margin: 6px 0;
+}
+.chatMenu details > summary {
+  padding: 10px 4px;
+  cursor: pointer;
+  color: var(--pine);
+}
+.chatMenuGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chatMenu .chatMenuRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 6px 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chatMenuRow svg { flex: none; color: var(--pine); }
+.chatToggle > span { margin-left: auto; font-size: .8125rem; color: #526961; }
+.chatToggle[aria-pressed="true"] > span::before { content: "已开启"; color: var(--pine); }
+.chatToggle[aria-pressed="false"] > span::before { content: "已关闭"; }
 #app .coachPick {
   justify-content: flex-start;
 }
@@ -628,3 +879,79 @@ nav .hasLetter:after {
 .week .goal {
   background-position: right 14%;
 }
+
+/* Growth comparisons and per-coach memory */
+#app .comparisons, #app .recallContent, #app .compareSummary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app .compareSummary {
+  padding: 14px 16px;
+  margin: 12px 0;
+  background: var(--leaf);
+  border-radius: 14px;
+}
+#app .compareSummary h3 { font-size: 1rem; color: var(--pine); }
+#app .compareSummary p:last-child { margin-bottom: 0; }
+#app .comparisons article {
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--fine);
+  border-radius: 0;
+  background: transparent;
+}
+#app .comparisons .line { flex-wrap: wrap; gap: 6px; }
+#app .comparisons .feedback, #app .comparisons .sameTask {
+  background: var(--sand);
+  color: var(--char);
+  line-height: 1.55;
+}
+#app .comparisons details, #app .comparisons .revisit {
+  color: var(--pine);
+  font-size: .9375rem;
+}
+#app .comparisons .revisit { min-height: 40px; margin-top: 4px; }
+#app .comparisons em { font-size: .875rem; }
+#app .comparisons li { margin-left: 1.4em; }
+#app .recallContent #recallConfirm button,
+#app .recallContent #otherRecall {
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--pine);
+  font-weight: 600;
+}
+#app .recallContent #recallConfirm #confirmRecall { color: #a03923; }
+#app .recallPick strong { min-width: 0; }
+#app .recallPick strong span {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+#app .lessonPane .lessonMeta,
+#app .lessonSteps li::marker,
+#app .lessonSteps blockquote b { color: var(--pine); }
+#app .lessonSteps blockquote,
+#app .rehearsalPage .criteria {
+  background: var(--sand);
+  color: var(--char);
+}
+#app .lessonPane .studyTools button,
+#app .lessonPane .nodeActions .lite,
+#app .rehearsalPage .actions button,
+#app .comparisons .file,
+#app .rehearsalActions button {
+  color: var(--pine);
+  background: var(--leaf);
+}
+#app .compareSummary p, #app .recallContent p { line-height: 1.55; }
+#app .comparisons article, #app .comparisons details,
+#app .recallContent textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+#app .recallContent .saveRecall { flex-wrap: wrap; }
+#app .recallContent #recallConfirm:not([hidden]) {
+  padding: 10px 0;
+  border-top: 1px solid var(--fine);
+}
+#app .recallContent #recallError button { display: block; padding: 10px 0; }
+#app .recallContent .memoryEntry { grid-template-columns: minmax(0, 1fr) auto; }
+#app .recallContent .memoryEntry button { max-width: 100%; white-space: normal; }
+#app .comparisons .comparePicker select { max-width: 100%; }

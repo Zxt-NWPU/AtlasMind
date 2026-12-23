@@ -163,6 +163,27 @@ def test_objective_review_runs_locally_and_keeps_key_private(
     assert passed["history"][-1]["outcome"] == "pass"
     assert passed["history"][-1]["user"].endswith("这是补充理由")
     assert passed["done"] == ["a"] and passed["current"] == "b"
+    repeat = send(
+        "repeat",
+        6,
+        command="rehearse",
+        rehearsal={"attempt_id": "correct"},
+    )
+    assert "_practice_keys" not in repeat
+    for field in ("kind", "title", "prompt", "items", "criteria", "practice_id"):
+        assert repeat["exercise"][field] == passed["history"][-1]["exercise"][field]
+    result = send(
+        "repeat-answer",
+        7,
+        command="submit",
+        exercise_id=repeat["exercise"]["id"],
+        picks=correct,
+    )
+    assert result["history"][-1]["outcome"] == "pass"
+    assert result["history"][-1]["exercise"]["rehearsal"]
+    for field in ("done", "current", "reviews", "learning"):
+        assert result[field] == passed[field]
+    assert len(c.get("/api/coaches").json()["profile"]["evidence"]) == 1
     assert decision_calls == ["talk", "talk", "talk"]
 
 

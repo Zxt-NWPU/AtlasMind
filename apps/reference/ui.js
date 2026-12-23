@@ -84,7 +84,12 @@ const esc = (s) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const page = (body, nav = "") => (app.innerHTML = body + nav);
+function page(body, nav = "") {
+  // A full page replacement (e.g. visiting a previous answer from the map)
+  // leaves the map. Only mapBack should restore a detached source page.
+  if (app.querySelector(".mapScreen")) mapCommit();
+  app.innerHTML = body + nav;
+}
 const head = (t, go = "home()", end = "") =>
   "<header>" + ic("back", "返回", go) + "<b>" + t + "</b>" + end + "</header>";
 const nav = (i) =>

@@ -18,8 +18,6 @@
   color: #19253b;
   line-height: 1.55;
 }
-.promptTools,
-.toggle,
 .readRefs,
 .prefRow,
 .entryRow,
@@ -35,38 +33,6 @@
 .dashboard h2 button {
   display: flex;
   align-items: center;
-}
-.promptTools {
-  gap: 6px;
-  margin-top: 6px;
-}
-.promptTools > span {
-  flex: 1;
-}
-.promptTools .ic {
-  color: #324257;
-  width: 35px;
-  height: 36px;
-}
-.promptTools .toggle {
-  border-radius: 18px;
-  min-height: 34px;
-  gap: 5px;
-  padding: 6px 10px;
-  color: #526275;
-  background: #f3f6f9;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.promptTools .toggle[aria-pressed="true"] {
-  background: #eaf2ff;
-  color: #185ee1;
-}
-.promptTools .send {
-  background: #2466ed;
-  border-radius: 50%;
-  color: white;
-  width: 36px;
 }
 .chat > .actions {
   margin: 0 -18px;
@@ -438,18 +404,6 @@ button.goalEdit {
     margin: 4px 8px 9px;
     padding-inline: 6px;
   }
-  .promptTools {
-    gap: 3px;
-  }
-  .promptTools .toggle {
-    font-size: 12px;
-    padding-inline: 6px;
-    gap: 3px;
-  }
-  .promptTools .ic {
-    width: 33px;
-    height: 33px;
-  }
   .shortcuts button {
     gap: 4px;
     font-size: 13px;
@@ -522,6 +476,88 @@ button.goalEdit {
 .chat:has(.live) > .actions {
   display: none;
 }
-.chat > .response .reply {
+.chat .response .reply {
   line-height: 1.72;
 }
+
+.dashboard > .schedule .durationList {
+  display: flex;
+  flex-wrap: wrap;
+}
+.dashboard > .schedule .durationList button {
+  flex: 1 1 3.5em;
+  white-space: normal;
+  min-width: 0;
+}
+.dashboard .dayHeading {
+  margin-top: 4px;
+}
+.dashboard .dayHeading button {
+  color: var(--pine);
+  font-size: .9rem;
+  min-height: 40px;
+  padding-left: 12px;
+}
+.dashboard > .schedule .agendaTask {
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.dashboard .agendaHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dashboard .agendaHeading > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 1.125rem;
+}
+.dashboard .agendaHeading small,
+.dashboard .agendaBasis {
+  color: #506559;
+  font-size: .9375rem;
+}
+.dashboard .agendaTask p,
+.dashboard .agendaBasis p {
+  margin: 8px 0;
+  line-height: 1.55;
+}
+.dashboard .agendaBasis summary,
+.dashboard .agendaMore summary {
+  cursor: pointer;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.dashboard .agendaEvidence {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dashboard .agendaTask .agendaItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 6px 0 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  white-space: normal;
+  text-align: center;
+}
+.dashboard .agendaTask .agendaItem.primary {
+  background: var(--pine);
+  color: white;
+}
+.dashboard .agendaTask .agendaItem.primary svg {
+  color: inherit;
+}
+.dashboard .agendaMore {
+  overflow-wrap: anywhere;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--fine);
+  color: var(--pine);
+}
+.dashboard .agendaMore .agendaTask { color: var(--char); }

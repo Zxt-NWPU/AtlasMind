@@ -20,6 +20,7 @@ Short = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,32}$")]
+OPEN_PRACTICE_KINDS = ("explain", "roleplay", "project")
 
 
 class Record(BaseModel):
@@ -76,7 +77,13 @@ class Plan(Record):
         return order
 
 
-class Challenge(Record):
+class PracticeTask(Record):
+    title: Short
+    prompt: str = Field(min_length=1, max_length=1800)
+    criteria: list[Short] = Field(min_length=1, max_length=5)
+
+
+class Challenge(PracticeTask):
     kind: Literal[
         "choice",
         "multiple",
@@ -88,10 +95,7 @@ class Challenge(Record):
         "scenario",
         "dialogue",
     ]
-    title: Short
-    prompt: str = Field(min_length=1, max_length=1800)
     items: list[Short] = Field(default_factory=list, max_length=10)
-    criteria: list[Short] = Field(min_length=1, max_length=5)
     answer_key: list[StrictInt] | None = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
@@ -184,6 +188,17 @@ class Decision(Record):
     suggestions: list[Short] = Field(default_factory=list, max_length=3)
 
 
+class Rehearsal(Record):
+    attempt_id: Key | None = None
+    task: PracticeTask | None = None
+
+    @model_validator(mode="after")
+    def one_source(self):
+        if (self.attempt_id is None) == (self.task is None):
+            raise ValueError("请选择一次历史作答或填写自定练习")
+        return self
+
+
 class Turn(Record):
     letter_id: Key | None = None
     _invitation: dict | None = PrivateAttr(default=None)
@@ -214,8 +229,11 @@ class Turn(Record):
         "interview",
         "hint",
         "end_dialogue",
+        "rehearse",
     ] = "talk"
     exercise_id: Key | None = None
+    hint_level: Annotated[StrictInt, Field(ge=1, le=2)] | None = None
+    rehearsal: Rehearsal | None = None
     picks: list[int] = Field(default_factory=list, max_length=10)
     helped: bool = False
     responses: list[
@@ -225,11 +243,15 @@ class Turn(Record):
     ] = Field(default_factory=list, max_length=4)
 
     @model_validator(mode="after")
-    def validate_uploads(self):
+    def validate_turn(self):
         if self.responses and (self.command != "submit" or self.picks or self.text):
             raise ValueError("请在每一问下分别作答")
         if self.file and self.files:
             raise ValueError("请只使用一个附件列表")
+        if self.hint_level is not None and self.command != "hint":
+            raise ValueError("请在练习中请求提示")
+        if (self.command == "rehearse") != (self.rehearsal is not None):
+            raise ValueError("请指定要重复的练习")
         return self
 
     @property
@@ -377,6 +399,46 @@ def public_exercise(exercise):
     return {k: v for k, v in exercise.items() if k not in ("answer_key", "suspended")}
 
 
+def practice_id(exercise):
+    return exercise.get("practice_id") or exercise.get("id")
+
+
+def start_rehearsal(s, request):
+    check(s["plan"] and s["route"] and not s["pending"], "请先确认私教的学习路线")
+    check(not s["exercise"], "请先完成或结束手上的练习")
+    new_id = uuid4().hex
+    target = s["current"] or s["route"][-1]
+    group = new_id
+    if request.task:
+        task = Challenge(kind="project", **request.task.model_dump())
+    else:
+        original = next((r for r in s["history"] if r["id"] == request.attempt_id), {})
+        ex = original.get("exercise") or {}
+        check(
+            original.get("outcome") and ex and ex["kind"] != "dialogue",
+            "请选择这个私教下的一次固定题作答",
+        )
+        group = practice_id(ex)
+        if original.get("node") in s["route"]:
+            target = original["node"]
+        task = Challenge.model_validate(
+            {
+                **{k: ex[k] for k in ("title", "prompt", "criteria", "kind")},
+                "items": ex.get("items", []),
+                "answer_key": s.get("_practice_keys", {}).get(group),
+            }
+        )
+    s["exercise"] = dict(
+        **task.model_dump(exclude_none=True),
+        id=new_id,
+        practice_id=group,
+        node=target,
+        review=True,
+        rehearsal=True,
+    )
+    return "已准备好「" + task.title + "」。"
+
+
 def local_review(exercise, picks, helped):
     outcome = objective_outcome(exercise, picks, helped=helped)
     if outcome is None:
@@ -397,10 +459,21 @@ def local_review(exercise, picks, helped):
 
 def control(s, t):
     c = t.command
+    if c == "rehearse":
+        return start_rehearsal(s, t.rehearsal)
     if c == "end_review":
-        check((s["exercise"] or {}).get("review"), "当前没有复习")
+        ex = s["exercise"] or {}
+        check(ex.get("review"), "当前没有复习或固定练习")
+        if ex.get("rehearsal"):
+            check(t.exercise_id == ex["id"], "练习已变化，请返回当前练习")
         s["exercise"] = None
-        return "已结束复习，继续原来的路线。"
+        return (
+            "已结束这次练习。"
+            if ex.get("rehearsal")
+            else "已结束复习，继续原来的路线。"
+        )
+    if c in ("skip", "undo"):
+        check(not (s["exercise"] or {}).get("rehearsal"), "请先结束当前固定练习")
     if c == "forget":
         return "已清除全局学习偏好。"
     if c == "inherit":
@@ -483,27 +556,34 @@ def apply(s, t, d, profile, media=None):
             check(d.action in ("ask", "create"), "创建阶段只能追问或创建")
         elif t.command == "submit":
             check(d.action == "review" and d.outcome, "需要评价原作")
+            ex = s["exercise"]
             row["user"] = answer(s, t, bool(media))
-            row["exercise"] = public_exercise(s["exercise"])
+            row["exercise"] = public_exercise(ex)
+            if ex["kind"] != "dialogue":
+                group = practice_id(ex)
+                row["exercise"]["practice_id"] = group
+                if ex.get("answer_key") is not None:
+                    s.setdefault("_practice_keys", {})[group] = ex["answer_key"]
             if t.responses:
                 check(d.marks, "请逐问点评")
                 row["responses"] = t.responses
-            row["node"] = s["exercise"]["node"]
-            row["scope"] = s.setdefault("scopes", {}).setdefault(
-                row["node"], uuid4().hex
-            )
-            row["review"] = bool(s["exercise"].get("review"))
-            row["helped"] = t.helped
-            outcome = "assisted" if t.helped and d.outcome == "pass" else d.outcome
-            local = local_review(
-                s["exercise"], t.picks, t.helped or d.outcome == "assisted"
-            )
+            row["node"] = ex["node"]
+            if not ex.get("rehearsal"):
+                row["scope"] = s.setdefault("scopes", {}).setdefault(
+                    row["node"], uuid4().hex
+                )
+            row["review"] = bool(ex.get("review"))
+            helped = row["helped"] = bool(t.helped or ex.get("assisted"))
+            outcome = "assisted" if helped and d.outcome == "pass" else d.outcome
+            local = local_review(ex, t.picks, helped or d.outcome == "assisted")
+            if ex.get("rehearsal") and ex["kind"] in OPEN_PRACTICE_KINDS:
+                check(d.marks, "请按各项练习标准点评")
             if local:
                 outcome = local.outcome
                 if outcome != d.outcome:
                     row.update(reply=local.reply, suggestions=[])
             if d.marks and not local:
-                criteria = s["exercise"]["criteria"]
+                criteria = ex["criteria"]
                 check(
                     sorted(m.criterion for m in d.marks) == list(range(len(criteria))),
                     "请按验收标准逐条点评",
@@ -523,8 +603,10 @@ def apply(s, t, d, profile, media=None):
                 s["skipped"] = [i for i in s["skipped"] if i != s["current"]]
                 s["previous"] = None
                 locate(s)
-            if row["outcome"] == "retry":
-                s["exercise"] = dict(s["exercise"], id=uuid4().hex)
+            if row["outcome"] == "retry" and not ex.get("rehearsal"):
+                s["exercise"] = dict(ex, id=uuid4().hex)
+                if ex["kind"] != "dialogue":
+                    s["exercise"]["practice_id"] = row["exercise"]["practice_id"]
             else:
                 s["exercise"] = None
         else:

@@ -1,150 +1,313 @@
+let agendaRequest = 0;
 function dayPlan() {
-  if (!account.coaches.some((c) => c.goal)) return "";
-  return `<h2>今天</h2><section class="schedule">
- <div class="durationList">${[5, 10, 20, 30].map((n) => `<button onclick="loadAgenda(${n})" data-budget="${n}">${n} 分钟</button>`).join("")}</div>
+  return `<h2 class="dayHeading">今天练什么<button type="button" onclick="refreshDayPlan(this)">刷新安排</button></h2><section class="schedule">
+ <div class="durationList" aria-label="可用时间">${[5, 10, 20, 30].map((n) => `<button onclick="loadAgenda(${n})" data-budget="${n}">${n} 分钟</button>`).join("")}</div>
  <div id="agenda" aria-live="polite"></div></section>`;
 }
 async function loadAgenda(minutes) {
   const box = $("#agenda");
   if (!box) return;
   if (![5, 10, 20, 30].includes(minutes)) minutes = 10;
-  localStorage.setItem("daily:" + account.name, minutes);
-  box.dataset.active = minutes;
+  const owner = account.name, request = ++agendaRequest;
+  localStorage.setItem("daily:" + owner, minutes);
   box.parentElement
     .querySelectorAll("[data-budget]")
     .forEach((b) =>
       b.setAttribute("aria-pressed", Number(b.dataset.budget) === minutes),
     );
   box.textContent = "正在安排…";
+  const current = () => request === agendaRequest && box.isConnected && account?.name === owner;
   try {
     const items = await api("today?minutes=" + minutes);
-    if (box.dataset.active !== String(minutes) || !box.isConnected) return;
-    box.innerHTML =
-      items
-        .map(
-          (t, i) =>
-            `<button class="agendaItem">${portraitOf(
-              account.coaches.find((c) => c.id === t.coach),
-              44,
-            )}<span><b>${esc(t.title)}</b><small>${esc(t.name)} · ${t.minutes} 分钟</small>${t.title === t.task ? "" : `<span>${esc(t.task)}</span>`}</span>${icon("next", 16)}</button>`,
-        )
-        .join("") ||
-      `<button class="choice" onclick="chooseDeck()">${sticker(2, 40)}挑一组卡片复习</button>`;
-    box.querySelectorAll(".agendaItem").forEach(
-      (b, i) =>
-        (b.onclick = async () => {
-          const item = items[i];
-          await enter(item.coach);
-          if (
-            cid !== item.coach ||
-            s.revision !== item.revision ||
-            !node(item.node)
-          )
-            return toast("路线已更新，请重新查看");
-          if (s.exercise) return exercise();
-          if (item.targeted)
-            return act(
-              "talk",
-              `这次只练「${item.focus}」，给我一道五分钟以内的短题。`,
-              item.review ? item.node : null,
-            );
-          if (item.review)
-            return act(
-              "talk",
-              `请用一个新情境带我复习「${item.title}」，控制在${item.minutes}分钟。`,
-              item.node,
-            );
-          if (item.warmup) {
-            seedDraft(
-              "我只有" +
-                minutes +
-                "分钟，围绕「" +
-                item.title +
-                "」给我一个短热身。",
-            );
-            return;
-          }
-          nodeLesson(item.node);
-        }),
-    );
+    if (!current()) return;
+    if (!Array.isArray(items)) throw new Error("安排不可用");
+    let tasks = items.filter(t => t && typeof t.coach === "string" &&
+      typeof t.node === "string" && typeof t.title === "string" &&
+      Number.isInteger(t.revision) && Number.isFinite(t.minutes) && t.minutes > 0 &&
+      account.coaches.some(c => c.id === t.coach));
+    if (tasks.length !== items.length) throw new Error("安排不完整");
+    // The budget can exclude an ongoing challenge. Keep the server's order for
+    // other tasks and offer the existing challenge first when it is absent.
+    const active = account.coaches.filter(c => c.challenge);
+    const ongoing = active.map(c => {
+      const task = tasks.find(t => t.coach === c.id);
+      return task ? { ...task, reason: "接着完成", warmup: false } :
+        { coach: c.id, revision: c.revision, name: c.name, title: c.challenge,
+          reason: "接着完成", resume: true };
+    });
+    tasks = [...ongoing, ...tasks.filter(t => !active.some(c => c.id === t.coach))];
+    if (!tasks.length) return agendaEmpty(box, minutes);
+    const card = (t, first) => `<section class="agendaTask">
+ <div class="agendaHeading">${portraitOf(account.coaches.find(c => c.id === t.coach), 40)}<span><b>${esc(t.title)}</b><small>${esc(t.name || account.coaches.find(c => c.id === t.coach).name)} · ${t.minutes ? t.minutes + " 分钟" : "用时待确认"}</small></span></div>
+ ${t.task && t.task !== t.title ? `<p>${esc(t.task)}</p>` : ""}
+ <details class="agendaBasis"><summary>为什么安排这项</summary><p>${esc(t.reason || (t.basis?.reason === "repeat_gap" ? "同一标准多次未满足" : "按当前路线安排"))}</p>
+ ${(t.basis?.criterion || t.focus) && (t.basis?.criterion || t.focus) !== t.task ? `<p>练习标准：${esc(t.basis?.criterion || t.focus)}</p>` : ""}<div class="agendaEvidence"></div></details>
+ <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
+    box.innerHTML = card(tasks[0], true) + (tasks.length > 1 ?
+      `<details class="agendaMore"><summary>其他任务 · ${tasks.length - 1}</summary>${tasks.slice(1).map(t => card(t, false)).join("")}</details>` : "");
+    box.querySelectorAll(".agendaTask").forEach((el, i) => {
+      const t = tasks[i];
+      el.querySelector(".agendaItem").onclick = () => openAgendaTask(t, box, current);
+      const details = el.querySelector(".agendaBasis");
+      details.ontoggle = () => {
+        if (details.open) agendaEvidence(t, el.querySelector(".agendaEvidence"), current);
+      };
+    });
   } catch {
-    if (box.dataset.active === String(minutes))
-      box.innerHTML = `<button class="lite" onclick="loadAgenda(${minutes})">重新安排</button>`;
+    if (current()) agendaRefresh(box, "暂时无法读取安排。");
+  }
+}
+function agendaProof(t, data) {
+  const scope = data.scopes?.[t.node];
+  if (!scope || (t.scope && t.scope !== scope)) return null;
+  const criterion = t.basis?.criterion || t.focus;
+  const record = data.learning?.[t.node];
+  const gap = record?.gaps?.find(g => g.title === criterion);
+  const review = data.reviews?.find(r => r.node === t.node && r.focus === criterion);
+  // The current today endpoint omits source. Resolve it from the same scope,
+  // but never substitute another answer for a supplied, stale reference.
+  const source = t.basis?.source || t.source ||
+    (criterion ? gap?.source || review?.source : record?.source);
+  const row = data.history?.findLast(r => (!source || r.id === source) &&
+    r.node === t.node && r.scope === scope && r.outcome && !r.exercise?.rehearsal &&
+    (!criterion || r.marks?.some(m => m.title === criterion &&
+      ["missing", "partial"].includes(m.result))));
+  if (!row) return null;
+  return { criterion, answer: row.user || row.media?.transcript || "" };
+}
+async function agendaEvidence(t, el, current) {
+  if (el.dataset.loaded || el.dataset.loading || !t.node) return;
+  el.dataset.loading = "1";
+  try {
+    const data = await api("coaches/" + encodeURIComponent(t.coach));
+    if (!current() || !el.isConnected) return;
+    if (data.revision !== t.revision) {
+      el.textContent = "路线已更新，请重新安排。";
+      return;
+    }
+    const proof = agendaProof(t, data);
+    el.textContent = proof?.answer ? "上次回答：" + proof.answer : "";
+    el.dataset.loaded = "1";
+  } catch {
+    if (current() && el.isConnected) el.textContent = "暂时无法查看依据，收起后可重试。";
+  } finally {
+    delete el.dataset.loading;
+  }
+}
+function agendaEmpty(box, minutes) {
+  const coaches = account.coaches;
+  box.innerHTML = coaches.length ? `<p>暂时没有可安排的练习。查看路线或确认下一步。</p>
+ ${coaches.map((c, i) => `<button class="agendaItem lite" data-coach-index="${i}">${esc(c.name || "创建私教")} · ${esc(c.goal ? c.current || "查看阶段与路线" : "继续探索目标")} ${icon("next", 16)}</button>`).join("")}` :
+    `<p>先创建一位私教，确定想练的能力。</p><button class="agendaItem primary" type="button">创建第一位私教</button>`;
+  if (!coaches.length) box.querySelector(".agendaItem").onclick = () => newCoach();
+  else box.querySelectorAll("[data-coach-index]").forEach(b => {
+    const c = coaches[Number(b.dataset.coachIndex)];
+    b.onclick = () => openAgendaTask({ coach: c.id, revision: c.revision }, box,
+      () => box.isConnected && account.coaches === coaches);
+  });
+}
+function agendaRefresh(box, message) {
+  box.textContent = message + " ";
+  const button = document.createElement("button");
+  button.className = "lite";
+  button.textContent = "重新安排";
+  button.onclick = () => refreshDayPlan(button);
+  box.append(button);
+}
+async function refreshDayPlan(button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    await growth();
+  } catch {
+    toast("连接失败，请稍后刷新");
+  } finally {
+    button.disabled = false;
+  }
+}
+async function openAgendaTask(t, box, current) {
+  if (busy || box.dataset.opening || !current()) return;
+  box.dataset.opening = "1";
+  const v = ++view, owner = account.name;
+  try {
+    const data = await api("coaches/" + encodeURIComponent(t.coach));
+    if (v !== view || !current() || account?.name !== owner) return;
+    const target = data.plan?.nodes?.find(n => n.id === t.node);
+    const valid = data.revision === t.revision &&
+      (t.reason !== "接着完成" || !!data.exercise) && (t.resume ?
+      data.exercise?.title === t.title && data.route?.includes(data.exercise.node) : !t.node ||
+      (target && data.route?.includes(t.node) && !data.pending &&
+        (data.exercise ? data.exercise.node === t.node :
+          t.review ? data.done?.includes(t.node) : data.current === t.node)));
+    if (!valid || (t.scope && data.scopes?.[t.node] !== t.scope)) {
+      agendaRefresh(box, "路线已更新，请重新查看。");
+      return;
+    }
+    const proof = agendaProof(t, data);
+    // Match enter() only after the requested coach and route have been checked.
+    s = data;
+    cid = t.coach;
+    quoteId = null;
+    attempt = {};
+    attachment = [];
+    chat();
+    if (data.pending) return;
+    if (data.exercise) return exercise();
+    if (!t.node) return;
+    if ((t.targeted || t.basis?.reason === "repeat_gap") && proof?.criterion) return await act("talk",
+      `这次只练「${proof.criterion}」，给我一道${t.minutes}分钟以内的短题。`,
+      t.review ? t.node : null);
+    if (t.review) return await act("talk",
+      `请用一个新情境带我复习「${t.title}」，控制在${t.minutes}分钟。`, t.node);
+    if (t.warmup) return await act("talk",
+      `我只有${t.minutes}分钟，围绕「${t.title}」给我一个短热身。`);
+    nodeLesson(t.node);
+  } catch (e) {
+    if (v === view && current()) agendaRefresh(box, "连接失败，请重新查看。");
+  } finally {
+    delete box.dataset.opening;
   }
 }
 function pairs() {
   const groups = new Map();
   for (const e of events) {
-    if (!e.node || !e.scope || !e.outcome) continue;
-    const key = e.coach + ":" + e.node + ":" + e.scope;
+    if (!e.coach || !e.node || !e.scope || !e.outcome || e.rehearsal) continue;
+    const key = JSON.stringify([e.coach, e.node, e.scope]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
   }
-  return [...groups.values()].filter((g) => g.length > 1);
+  return [...groups.values()];
 }
 function pairSection() {
   const list = pairs();
   if (!list.length) return "";
-  return `<h2>前后对照</h2>${list
-    .slice(0, 3)
-    .map(
-      ([e, ...prior], i) =>
-        `<button class="trialLine compareLine" onclick="compareAttempts(${i})">${sticker(3, 47)}<span><b>${esc(e.title)}</b><small>${esc(account.coaches.find((c) => c.id === e.coach)?.name || "")} · ${prior.length + 1} 次作答</small></span>${icon("next", 17)}</button>`,
-    )
-    .join("")}`;
+  return `<h2>前后对照</h2>${list.slice(0, 3).map(([e, ...prior], i) =>
+    `<button class="trialLine compareLine" onclick="compareAttempts(${i})">${sticker(3, 47)}<span><b>${esc(e.title)}</b><small>${esc(account.coaches.find(c => c.id === e.coach)?.name || "")} · ${prior.length + 1} 次作答</small></span>${icon("next", 17)}</button>`
+  ).join("")}`;
 }
 async function compareAttempts(i) {
-  const list = pairs()[i],
-    key = list[0].coach,
-    v = ++view;
-  const data = await api("coaches/" + key);
-  if (v !== view) return;
-  cid = key;
-  s = data;
-  const indexes = list.map((e) =>
-    s.history.findIndex(
-      (r) => r.id === e.turn && r.node === e.node && r.scope === e.scope,
-    ),
-  );
-  if (indexes.includes(-1)) {
-    await growth();
-    return toast("记录已更新");
+  const list = pairs()[i];
+  if (!list?.length) return;
+  const key = list[0].coach, v = ++view;
+  try {
+    const data = await api("coaches/" + key);
+    if (v !== view) return;
+    const indexes = list.map(e => data.history.findIndex(r =>
+      r.id === e.turn && r.node === e.node && r.scope === e.scope && r.outcome && !r.exercise?.rehearsal
+    ));
+    if (indexes.some(j => j < 0)) {
+      await growth();
+      return toast("记录已更新，请重新查看");
+    }
+    cid = key;
+    s = data;
+    showComparison(indexes, data.name, "growth()");
+  } catch (e) {
+    if (v === view) toast(e.message || "读取失败，请重试");
+  }
+}
+function comparePractice(i) {
+  const r = s.history[i], key = practiceId(r?.exercise);
+  if (!key || !r.node) return toast("缺少原题标识，无法对照");
+  const indexes = s.history.flatMap((row, j) =>
+    repeatable(row) && row.node === r.node && practiceId(row.exercise) === key &&
+    (!row.scope || !r.scope || row.scope === r.scope) &&
+    JSON.stringify([row.exercise.prompt, row.exercise.criteria, row.exercise.items || []]) ===
+      JSON.stringify([r.exercise.prompt, r.exercise.criteria, r.exercise.items || []]) ? [j] : []
+  ).reverse();
+  if (indexes.length < 2) return toast("至少完成两次同题作答才能对照");
+  const back = $(".practiceDetail") ? `chat();practiceDetail(${i})` : `visitTurn(${i})`;
+  showComparison(indexes, r.exercise.title, back, true);
+}
+function comparisonMarks(r) {
+  const criteria = r.exercise?.criteria;
+  if (!Array.isArray(criteria) || !Array.isArray(r.marks)) return new Map();
+  return new Map(r.marks.filter(m => criteria.filter(c => c === m.title).length === 1 &&
+    r.marks.filter(x => x.title === m.title).length === 1 &&
+    ["met", "partial", "missing"].includes(m.result)).map(m => [m.title, m]));
+}
+function comparisonSummary(old, recent) {
+  const a = comparisonMarks(old), b = comparisonMarks(recent);
+  const improved = [], remaining = [], kept = [];
+  for (const [title, mark] of b) {
+    const previous = a.get(title);
+    if (!previous) continue;
+    if (previous.result !== "met" && mark.result === "met") improved.push(title);
+    if (mark.result !== "met") remaining.push(title);
+    else if (previous.result === "met") kept.push(title);
+  }
+  const help = recent.helped || recent.outcome === "assisted";
+  const samePrompt = old.exercise?.prompt && old.exercise.prompt === recent.exercise?.prompt;
+  const changes = [
+    improved.length && `<p><b>从待补到达标</b> · ${improved.map(esc).join("、")}</p>`,
+    remaining.length && `<p><b>还要再练</b> · ${remaining.map(esc).join("、")}</p>`,
+    kept.length && `<p><b>两次都做到了</b> · ${kept.map(esc).join("、")}</p>`,
+  ].filter(Boolean);
+  if (!changes.length) {
+    const ordered = samePrompt && recent.exercise.kind === "order" &&
+      old.exercise.kind === "order" && old.outcome === "retry" &&
+      ["pass", "assisted"].includes(recent.outcome) && old.user && recent.user &&
+      JSON.stringify(old.exercise.items) === JSON.stringify(recent.exercise.items);
+    changes.push(ordered
+      ? `<p>上次的顺序是「${esc(old.user)}」。这次按「${esc(recent.user)}」完成，顺序正确。</p>`
+      : "<p>两次没有可逐项对照的反馈，可以查看下方原答卷。</p>");
+  }
+  return `<section class="compareSummary"><h3>这次的变化</h3>
+    ${!samePrompt && (improved.length || kept.length || remaining.length) ? "<p>题目不同，仅对照相同标准。</p>" : ""}
+    ${changes.join("")}
+    ${help ? "<p>这次使用了提示，下次可以独立试一遍。</p>" : ""}
+    ${old.helped || old.outcome === "assisted" ? "<p>上次使用了提示。</p>" : ""}
+  </section>`;
+}
+function showComparison(indexes, title, back, fixed = false) {
+  function originalTask(ex) {
+    const items = ex.kind === "scenario" ? [] : ex.items || [];
+    return `<details class="${fixed ? "sameTask" : ""}"><summary>原题与练习标准</summary>
+      <p>${esc(ex.prompt || "原题未保存")}</p>
+      ${items.length ? `<ol>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
+      <ul>${(ex.criteria || []).map(c => `<li>${esc(c)}</li>`).join("")}</ul></details>`;
   }
   function panel(n, label) {
-    const j = indexes[n],
-      r = s.history[j];
-    return `<article><div class="line"><b>${label}</b><em class="${r.outcome}">${verdict[r.outcome]}</em></div>
- <details><summary>${esc(r.exercise.title)}</summary>${esc(r.exercise.prompt)}</details>
- <p>${esc(r.user)}</p>
- ${(r.materials || (r.media ? [r.media] : [])).map((f, x) => `<button class="file" onclick="original(${j},${x})">${icon("paper", 16)}${esc(f.name)}</button>`).join("")}
- ${r.exercise.path?.length ? historyButton(j) : ""}${markList(r)}<div class="feedback">${esc(r.reply)}</div>
- <button class="revisit" onclick="visitTurn(${j})">查看原对话 ${icon("next", 14)}</button></article>`;
+    const j = indexes[n], r = s.history[j], ex = r.exercise || {};
+    const files = r.materials || (r.media ? [r.media] : []);
+    return `<article><div class="line"><b>${label}</b><em class="${r.outcome}">${esc(attemptVerdict(r) || "结果未知")}</em></div>
+      ${fixed ? "" : originalTask(ex)}
+      ${r.helped || r.outcome === "assisted" ? '<small class="comparisonHelp">使用了提示</small>' : ""}
+      ${[ex.hint, ex.hint_detail].filter(Boolean).map(h => `<p class="replayHint">${esc(h)}</p>`).join("")}
+      ${r.responses?.length ? r.responses.map((answer, k) =>
+        `<p><b>${esc(ex.items?.[k] || "第 " + (k + 1) + " 问")}</b><br>${esc(answer)}</p>`).join("") :
+        `<p>${esc(r.user || r.media?.transcript || (files.length ? "" : "未保存文字回答"))}</p>`}
+      ${files.map((f, x) => `<button class="file" onclick="original(${j},${x})">${icon("paper", 16)}${esc(f.name)}</button>`).join("")}
+      ${ex.path?.length ? historyButton(j) : ""}${markList(r)}
+      ${r.reply && !r.marks?.some(mark => mark.reason === r.reply) ? `<div class="feedback">${esc(r.reply)}</div>` : ""}
+      <button class="revisit" onclick="visitTurn(${j})">查看原对话 ${icon("next", 14)}</button></article>`;
   }
-  page(
-    head("前后对照", "growth()") +
-      `<main class="comparisons"><h2>${esc(s.name)}</h2><div id="twoAttempts"></div>${
-        list.length > 2
-          ? `<label>选一次对照<select id="oldTurn">${list
-              .slice(1)
-              .map(
-                (e, j) =>
-                  `<option value="${j + 1}">第 ${list.length - j - 1} 次 · ${esc(e.title.slice(0, 20))}</option>`,
-              )
-              .reverse()
-              .join("")}</select></label>`
-          : ""
-      }</main>`,
-  );
+  const selector = indexes.length > 2 ? `<label class="comparePicker">选一次对照<select id="oldTurn">${indexes.slice(1).map((_, j) =>
+    `<option value="${j + 1}">第 ${indexes.length - j - 1} 次</option>`
+  ).reverse().join("")}</select></label>` : "";
+  const task = s.history[indexes[0]].exercise;
+  page(head("前后对照", back) + `<main class="comparisons"><h2>${esc(fixed ? title : s.history[indexes[0]].exercise?.title || title)}</h2>
+    <p>${fixed ? "固定练习" : esc(title) + " · 主线节点"}${!fixed && s.scopes?.[s.history[indexes[0]].node] !== s.history[indexes[0]].scope ? " · 历史版本" : ""}</p>
+    ${fixed ? originalTask(task) : ""}
+    ${selector}<div id="twoAttempts"></div>
+    ${fixed ? `<button class="primary" onclick="repeatPractice(${indexes[0]})">再练这段</button>` : ""}</main>`);
   function update(n) {
-    $("#twoAttempts").innerHTML =
-      panel(
-        n,
-        n === list.length - 1 ? "首次作答" : "第 " + (list.length - n) + " 次",
-      ) + panel(0, "最近作答");
+    if (indexes.length === 1) {
+      const r = s.history[indexes[0]];
+      const current = s.scopes?.[r.node] === r.scope && s.route?.includes(r.node);
+      $("#twoAttempts").innerHTML = "<p>只有一次作答，暂时无法判断变化。</p>" + panel(0, "最近作答") +
+        (current ? `<button class="primary" onclick="nodeLesson('${r.node}')">查看下次练习</button>` :
+          "<p>此记录的路线版本已变化，请返回地图查看当前任务。</p>");
+      return;
+    }
+    $("#twoAttempts").innerHTML = comparisonSummary(s.history[indexes[n]], s.history[indexes[0]]) +
+      panel(n, n === indexes.length - 1 ? "首次作答" : "第 " + (indexes.length - n) + " 次") + panel(0, "最近作答");
   }
-  update(list.length - 1);
-  if ($("#oldTurn"))
-    $("#oldTurn").onchange = (e) => update(Number(e.target.value));
+  update(indexes.length > 1 ? 1 : 0);
+  if ($("#oldTurn")) {
+    $("#oldTurn").value = "1";
+    $("#oldTurn").onchange = e => update(Number(e.target.value));
+  }
 }
 function milestones() {
   const days = new Set(

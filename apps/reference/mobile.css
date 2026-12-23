@@ -159,6 +159,43 @@ textarea {
   padding: 14px;
   min-height: 108px;
 }
+.rehearsalForm label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.rehearsalForm .answer {
+  min-height: 76px;
+  width: 100%;
+  resize: vertical;
+}
+.rehearsalList {
+  margin-top: 18px;
+}
+.rehearsalList h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.rehearsalList .choice span {
+  overflow-wrap: anywhere;
+}
+.rehearsalActions {
+  margin: 10px 0;
+}
+.rehearsalActions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.rehearsalPage > .askClue {
+  align-self: flex-start;
+}
+.rehearsalPage .criteria {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f3f6fa;
+}
 .wait {
   padding: 12px 16px;
   color: #245db0;

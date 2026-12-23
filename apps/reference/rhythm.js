@@ -77,56 +77,100 @@ function editRoutine(index = -1, proposal = false) {
   };
   if ($("#cancelMail")) $("#cancelMail").onclick = () => save(null);
 }
-function coachRecall() {
+function memoryCoaches() {
   closeSheet();
-  const records = Object.values(s.learning || {}).sort(
-    (a, b) => b.last - a.last,
-  );
-  const past = records
-    .map(
-      (
-        r,
-      ) => `<section class="memoryEntry"><strong>${esc(r.title)}</strong><button onclick="recallSource('${r.source}')">${r.tries} 次练习 ${icon("next", 14)}</button>
- ${r.gaps.map((g) => `<button class="gapLine" onclick="recallSource('${g.source}')">${esc(g.title)} · 待巩固${g.count > 1 ? " × " + g.count : ""}</button>`).join("")}
- ${r.resolved.map((t) => `<div class="pastWin">${icon("ok", 16)}${esc(t)}</div>`).join("")}</section>`,
-    )
-    .join("");
-  sheet(
-    "学习记忆",
-    `<form id="stay" class="rhythmForm"><textarea maxlength="360" aria-label="希望私教记住" placeholder="希望${esc(s.name)}记住什么？">${esc(s.remember || "")}</textarea>
- <div class="saveRecall">${s.remember ? '<button type="button" id="dropRecall">忘掉这段</button>' : ""}<button class="primary">记住</button></div></form>${past}`,
-  );
-  const form = $("#stay"),
-    old = cid;
+  sheet("学习记忆", `<p>选择一位私教查看长期条件和学习记录。</p>
+    ${account.coaches.map((c, i) => `<button class="coachPick recallPick" onclick="coachRecall(account.coaches[${i}].id,'me')">${portraitOf(c, 40)}<strong>${esc(c.name || "新私教")}<span>${esc(c.goal || "创建中")}</span></strong>${icon("next", 16)}</button>`).join("") || "<p>还没有私教。</p>"}`);
+}
+async function coachRecall(id = cid, origin = "chat") {
+  if (!id) return;
+  closeSheet();
+  sheet("学习记忆", "<p>正在读取…</p>");
+  const panel = $(".sheet"), v = view;
+  try {
+    const data = await api("coaches/" + id);
+    if (!panel.isConnected || v !== view) return;
+    renderRecall(data, id, origin);
+  } catch (e) {
+    if (!panel.isConnected || v !== view) return;
+    closeSheet();
+    sheet("学习记忆", `<p>${esc(e.message)}</p><button id="retryRecall">重新读取</button>`);
+    $("#retryRecall").onclick = () => coachRecall(id, origin);
+  }
+}
+function renderRecall(data, id, origin) {
+  closeSheet();
+  const records = Object.values(data.learning || {}).sort((a,b) => (b.last || 0) - (a.last || 0));
+  const past = records.map(r => `<section class="memoryEntry"><strong>${esc(r.title)}</strong>
+    <button data-source="${esc(r.source || "")}">${r.tries} 次练习 ${icon("next", 14)}</button>
+    ${(r.gaps || []).map(g => `<button class="gapLine" data-source="${esc(g.source || "")}">${esc(g.title)} · 待巩固${g.count > 1 ? " × " + g.count : ""}</button>`).join("")}
+    ${(r.resolved || []).map(t => `<div class="pastWin">${icon("ok", 16)}${esc(t)}</div>`).join("")}</section>`).join("");
+  sheet("学习记忆", `<div class="recallContent"><p><b>${esc(data.name)}</b> · 仅此私教</p>
+    ${origin === "me" ? '<button type="button" id="otherRecall">切换私教</button>' : ""}
+    <h3>本人填写的长期条件</h3><form id="stay" class="rhythmForm">
+    <textarea maxlength="360" aria-label="希望私教记住" placeholder="希望这位私教记住什么？">${esc(data.remember || "")}</textarea>
+    <div class="saveRecall">${data.remember ? '<button type="button" id="dropRecall">忘掉这段</button>' : ""}<button class="primary">记住</button></div>
+    <div id="recallConfirm" hidden><p>清除 ${esc(data.name)} 的这段长期条件？历史会话、作品和系统学习记录会保留，其他私教不受影响。</p>
+    <button type="button" id="cancelRecall">取消</button><button type="button" id="confirmRecall">确认清除</button></div>
+    <div id="recallError" role="alert"></div></form><h3>系统生成的学习记录</h3>
+    <p>根据验收记录汇总，可回看原作。</p>${past || "<p>还没有可汇总的练习记录。</p>"}</div>`);
+  const form = $("#stay"), panel = $(".sheet"), v = view;
+  const switcher = $("#otherRecall");
+  if (switcher) switcher.onclick = memoryCoaches;
+  panel.querySelectorAll("[data-source]").forEach(b => b.onclick = () => recallSource(b.dataset.source, id, origin));
+  const confirm = $("#recallConfirm"), drop = $("#dropRecall");
+  if (drop) drop.onclick = () => { confirm.hidden = false; drop.disabled = true; };
+  $("#cancelRecall").onclick = () => { confirm.hidden = true; if (drop) drop.disabled = false; };
+  $("#confirmRecall").onclick = () => save("");
   async function save(remember) {
-    if (busy) return;
+    if (busy || !panel.isConnected || v !== view) return;
     busy = true;
+    form.querySelectorAll("button").forEach(b => b.disabled = true);
     try {
-      const result = await api("coaches/" + old + "/remember", {
-        remember,
-        revision: s.revision,
-      });
-      if (!form.isConnected || old !== cid) return;
-      s = { ...result, letter: s.letter, mail: s.mail };
-      chat();
+      const result = await api("coaches/" + id + "/remember", { remember, revision: data.revision });
+      if (!panel.isConnected || v !== view) return;
+      closeSheet();
+      if (origin === "chat" && cid === id) {
+        s = { ...result, letter: s.letter, mail: s.mail };
+        chat();
+      } else if (origin === "me") {
+        // Keep the profile mounted. A late dashboard redraw would close the
+        // next coach picker if the learner reopened it straight after saving.
+        const summary = account.coaches.find(c => c.id === id);
+        if (summary) summary.revision = result.revision;
+      }
       toast(remember ? "已记住" : "已清除");
     } catch (e) {
-      toast(e.message);
-    } finally {
-      busy = false;
-    }
+      if (!panel.isConnected || v !== view) return;
+      const error = $("#recallError");
+      error.textContent = e.message || "保存失败";
+      const reload = document.createElement("button");
+      reload.type = "button";
+      reload.textContent = "重新读取当前内容";
+      reload.onclick = () => coachRecall(id, origin);
+      error.append(reload);
+      form.querySelectorAll("button").forEach(b => b.disabled = false);
+    } finally { busy = false; }
   }
-  form.onsubmit = (e) => {
+  form.onsubmit = e => {
     e.preventDefault();
     const text = form.querySelector("textarea").value.trim();
-    if (text) save(text);
-    else toast("先写下想记住的内容");
+    if (text) save(text); else toast("先写下想记住的内容");
   };
-  if ($("#dropRecall")) $("#dropRecall").onclick = () => save("");
 }
-function recallSource(id) {
-  const i = s.history.findIndex((r) => r.id === id);
-  if (i < 0) return;
+async function recallSource(id, coach = cid, origin = "chat") {
+  if (!id) return toast("这条记录没有可回看的来源");
+  if (origin === "me") {
+    closeSheet();
+    const v = view + 1;
+    try {
+      await enter(coach);
+      if (view !== v || cid !== coach) return;
+    } catch (e) { return toast(e.message || "读取失败"); }
+  }
+  if (cid !== coach || !s) return;
+  const i = s.history.findIndex(r => r.id === id);
+  if (i < 0) return toast("原记录已不可用，请重新读取");
   closeSheet();
   visitTurn(i);
 }
@@ -144,7 +188,7 @@ function planOffer(last) {
 function mailbox(letter) {
   const active = s.letter?.id === letter.id;
   if (active) letter = s.letter;
-  return `<article class="letter"><time>${new Date(letter.at * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" })}</time><div>${esc(letter.text)}</div>${active ? `<button onclick="beginLetter()">${s.letter.question ? "回答这道题" : letter.exercise ? "接着练" : letter.warmup ? "开始热身" : letter.review ? "开始复习" : "开始练习"} ${icon("next", 16)}</button>` : ""}${active && letter.quiet ? `<button onclick="editRoutine()">调整来信时间</button>` : ""}</article>`;
+  return `<article class="letter"><time>${new Date(letter.at * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" })}</time>${chatMessage(`<div>${esc(letter.text)}</div>${active ? `<button onclick="beginLetter()">${s.letter.question ? "回答这道题" : letter.exercise ? "接着练" : letter.warmup ? "开始热身" : letter.review ? "开始复习" : "开始练习"} ${icon("next", 16)}</button>` : ""}${letter.scope ? mapLink(cid, letter.node, null, letter.scope) : ""}${active && letter.quiet ? `<button onclick="editRoutine()">调整来信时间</button>` : ""}`)}</article>`;
 }
 function threadBody() {
   const mail = [...(s.mail || [])];
@@ -152,7 +196,7 @@ function threadBody() {
   let body = s.history.length ? "" : welcomeCoach();
   s.history.forEach((r, i) => {
     while (mail.length && mail[0].at <= r.at) body += mailbox(mail.shift());
-    body += lesson(r, i);
+    body += lesson(r, i, true);
   });
   return body + mail.map(mailbox).join("");
 }
@@ -219,7 +263,13 @@ document.addEventListener("visibilitychange", () => {
 });
 async function weekPlan() {
   const v = view;
-  const items = await api("reviews");
+  let items;
+  try {
+    items = await api("reviews");
+  } catch {
+    if (v === view && token) toast("暂时无法读取复习日程，请点日程重试");
+    return;
+  }
   if (view !== v) return;
   closeSheet();
   let date = "";
@@ -234,7 +284,7 @@ async function weekPlan() {
         date = r.date;
         return (
           header +
-          `<button class="coachPick" data-due="${i}">${portraitOf(account.coaches.find((c) => c.id === r.coach) || {}, 36)}<strong>${esc(r.focus || r.title)}</strong>${icon("next", 16)}</button>`
+          `<div class="mapReviewRow"><button class="coachPick" data-due="${i}">${portraitOf(account.coaches.find((c) => c.id === r.coach) || {}, 36)}<strong>${esc(r.focus || r.title)}</strong>${icon("next", 16)}</button>${mapLink(r.coach, r.node, r.revision, r.scope)}</div>`
         );
       })
       .join("") || "<p>这周还没有待复习的内容</p>",

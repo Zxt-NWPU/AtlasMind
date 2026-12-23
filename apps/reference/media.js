@@ -1,10 +1,15 @@
 let player, audioUrl;
+function speechLabel(button) {
+  return button.classList.contains("messageSpeech")
+    ? icon("speaker", 18) + "朗读"
+    : icon("speaker", 18);
+}
 function stopAudio() {
   if (player) player.pause();
   if (audioUrl) URL.revokeObjectURL(audioUrl);
   player = null;
   document.querySelectorAll("[data-playing]").forEach((b) => {
-    b.innerHTML = icon("speaker", 18);
+    b.innerHTML = speechLabel(b);
     delete b.dataset.playing;
   });
 }
@@ -29,8 +34,9 @@ async function speak(i, b) {
     player.onended = stopAudio;
     await player.play();
   } catch (e) {
+    if (!b.isConnected) return;
     stopAudio();
-    b.innerHTML = icon("speaker", 18);
+    b.innerHTML = speechLabel(b);
     toast(e.message);
   } finally {
     b.disabled = false;
@@ -274,7 +280,7 @@ document.addEventListener("paste", (e) => {
     attach(e.clipboardData.files);
   }
 });
-function uploadTools() {
+function uploadTools(includeRecording = true) {
   const items = [
     ["photo", "照片", "photo"],
     ["folder", "文件", "docs"],
@@ -289,7 +295,7 @@ function uploadTools() {
     )
     .join(
       "",
-    )}<button onclick="recordVoice()">${icon("mic")}录音</button></div>`;
+    )}${includeRecording ? `<button onclick="recordVoice()">${icon("mic")}录音</button>` : ""}</div>`;
 }
 async function recordVoice() {
   const target = basket();

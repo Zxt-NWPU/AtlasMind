@@ -24,6 +24,11 @@ const verdict = {
   retry: "再练一次",
   assisted: "借助提示完成",
 };
+function attemptVerdict(r) {
+  return (r.rehearsal || r.exercise?.rehearsal) && r.outcome === "pass"
+    ? "本次达标"
+    : verdict[r.outcome];
+}
 function rich(text) {
   return text
     .split(/```/)
@@ -239,31 +244,123 @@ function withRefs(r, i) {
     )
     .join("");
 }
-function lesson(r, i) {
+function chatMessage(content, own = false) {
+  if (!content) return "";
+  const name = own ? account?.name || "我" : s.name || "私教";
+  const avatar = own
+    ? `<span class="senderInitial" aria-hidden="true">${esc(Array.from(name.trim())[0] || "我")}</span>`
+    : portraitOf(s, 25);
+  return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}">
+    <div class="messageSender">${avatar}<span class="senderName">${esc(name)}</span></div>
+    <div class="messageBody">${content}</div>
+  </div>`;
+}
+function replyTools(r, i) {
+  return `<div class="tools">
+    <button aria-label="朗读" onclick="speak(${i},this)">${icon("speaker", 18)}</button>
+    <button aria-label="复制" onclick="copyReply(${i})">${icon("copy", 17)}</button>
+    ${!s.pending ? `<button aria-label="引用" onclick="closeSheet();if(!$('#text'))chat();setQuote(${i})">${icon("quote", 17)}</button>` : ""}
+    <button aria-label="收藏" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 17)}</button>
+    ${r.sources?.length ? `<button class="refs" onclick="sources(${i})">${r.sources.length} 份资料</button>` : ""}
+  </div>`;
+}
+function chatReplyMenu(i) {
+  return `<button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" onclick="messageOptions(${i})">${icon("more", 18)}</button>`;
+}
+function bindMessageMenus() {
+  const conversation = $(".conversation");
+  if (!conversation) return;
+  let hold, start;
+  const cancel = () => clearTimeout(hold);
+  conversation.oncontextmenu = (event) => {
+    const reply = event.target.closest("[data-message-index]");
+    if (!reply || event.target.closest("a,button,input,textarea")) return;
+    event.preventDefault();
+    cancel();
+    messageOptions(Number(reply.dataset.messageIndex));
+  };
+  conversation.onpointerdown = (event) => {
+    cancel();
+    if (event.pointerType === "mouse" || event.target.closest("a,button,input,textarea")) return;
+    const reply = event.target.closest("[data-message-index]");
+    if (!reply) return;
+    start = { x: event.clientX, y: event.clientY };
+    hold = setTimeout(() => {
+      if (!reply.isConnected || busy) return;
+      messageOptions(Number(reply.dataset.messageIndex));
+      const menu = $(".sheet");
+      // The release can hit either the new backdrop or a menu item underneath
+      // the held finger. Consume that touch click before it triggers an action.
+      menu?.addEventListener("click", (release) => {
+        if (release.pointerType === "touch" && Math.hypot(release.clientX - start.x, release.clientY - start.y) < 12) {
+          release.preventDefault();
+          release.stopImmediatePropagation();
+        }
+      }, { capture: true, once: true });
+    }, 550);
+  };
+  conversation.onpointermove = (event) => {
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancel();
+  };
+  conversation.onpointerup = conversation.onpointercancel = cancel;
+  conversation.addEventListener("scroll", cancel, { passive: true });
+}
+function messageOptions(i) {
+  if (busy) return;
+  const r = s.history[i];
+  if (!r) return;
+  closeSheet();
+  sheet("消息操作", `<div class="chatMenu">
+    <button class="chatMenuRow messageSpeech" onclick="speak(${i},this)">${icon("speaker", 18)}朗读</button>
+    <button class="chatMenuRow" onclick="closeSheet();copyReply(${i})">${icon("copy", 18)}复制</button>
+    ${!s.pending ? `<button class="chatMenuRow" onclick="closeSheet();setQuote(${i})">${icon("quote", 18)}引用</button>` : ""}
+    <button class="chatMenuRow" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 18)}<span data-save-label>${saved(r) ? "取消收藏" : "收藏"}</span></button>
+    ${r.sources?.length ? `<button class="chatMenuRow" onclick="closeSheet();sources(${i})">${icon("book", 18)}查看参考资料（${r.sources.length}）</button>` : ""}
+    ${trace(r, i)}
+    ${r.outcome ? `<button class="chatMenuRow" onclick="practiceDetail(${i})">${icon("book", 18)}练习详情</button>` : ""}
+    ${r.command === "hint" && r.question ? `<details class="messageTask"><summary>查看原题</summary><p>${esc(r.question)}</p></details>` : ""}
+  </div>`);
+  whenClosed($(".sheet"), stopAudio);
+}
+function lesson(r, i, inChat = false) {
   const quoted = r.quote_id && s.history.find((x) => x.id === r.quote_id);
   const details = trace(r, i);
-  return (
-    (r.materials || (r.media ? [r.media] : []))
-      .map(
-        (f, j) =>
-          `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
-      )
-      .join("") +
-    (r.question ? `<div class="priorQuestion">${esc(r.question)}</div>` : "") +
-    (r.exercise && !r.responses
-      ? `<details><summary>${esc(r.exercise.title)}</summary>${esc(r.exercise.prompt)}<div class="criteria">${r.exercise.criteria.map(esc).join(" · ")}</div><ol>${r.exercise.items.map((o) => "<li>" + esc(o) + "</li>").join("")}</ol></details>`
-      : "") +
-    (r.responses
-      ? caseHistory(r)
-      : r.user
-        ? `<div class="mine">${quoted ? "<blockquote>" + esc(quoted.reply) + "</blockquote>" : ""}${esc(r.user)}</div>`
-        : "") +
-    `<article class="response">${r.outcome ? '<div class="level">' + (r.diagnostic && r.outcome === "assisted" ? "追问完成，再试原题" : r.review && r.outcome === "pass" ? "复习通过" : verdict[r.outcome]) + "</div>" : ""}${details}<div class="reply">${withRefs(r, i)}</div>
- ${markList(r)}${strategyView(r, i)}<div class="tools"><button aria-label="朗读" onclick="speak(${i},this)">${icon("speaker", 18)}</button><button aria-label="复制" onclick="copyReply(${i})">${icon("copy", 17)}</button>${!s.pending ? `<button aria-label="引用" onclick="if(!$('#text'))chat();setQuote(${i})">${icon("quote", 17)}</button>` : ""} <button aria-label="收藏" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 17)}</button>${r.sources?.length ? `<button class="refs" onclick="sources(${i})">${icon("book", 16)}${r.sources.length} 份资料</button>` : ""}</div></article>` +
-    (r.artifact
+  const outcome = r.diagnostic && r.outcome === "assisted"
+    ? "追问完成，再试原题"
+    : r.review && !r.exercise?.rehearsal && r.outcome === "pass"
+      ? "复习通过"
+      : attemptVerdict(r);
+  const materials = (r.materials || (r.media ? [r.media] : []))
+    .map(
+      (f, j) =>
+        `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
+    )
+    .join("");
+  const question = r.question && !(inChat && r.command === "hint")
+    ? `<div class="priorQuestion">${esc(r.question)}</div>`
+    : "";
+  const task = r.exercise && !r.responses
+      ? `<details class="messageTask"><summary>${inChat ? "查看原题" : esc(r.exercise.title)}</summary>${inChat ? `<p><strong>${esc(r.exercise.title)}</strong></p>` : ""}${esc(r.exercise.prompt)}<div class="criteria">${r.exercise.criteria.map(esc).join(" · ")}</div><ol>${r.exercise.items.map((o) => "<li>" + esc(o) + "</li>").join("")}</ol></details>`
+      : "";
+  const answer = r.responses
+    ? (inChat ? `<div class="mine">${r.responses.map((answer, j) => `<p>${j + 1}. ${esc(answer)}</p>`).join("")}</div>` : caseHistory(r))
+    : r.user
+      ? `<div class="mine">${quoted ? "<blockquote>" + esc(quoted.reply) + "</blockquote>" : ""}${esc(r.user)}</div>`
+      : "";
+  const feedback = markList(r);
+  const header = outcome
+    ? `<div class="level">${outcome}</div>`
+    : "";
+  const reply = inChat
+    ? `<article class="response" data-message-index="${i}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div>${chatReplyMenu(i)}</article>`
+    : `<article class="response">${header}${details}<div class="reply">${withRefs(r, i)}</div>
+      ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${replyTools(r, i)}</article>`;
+  const artifact = r.artifact
       ? `<button class="file" onclick="showDoc(${i})">${icon("book")}<span>${esc(r.artifact.title)}</span>${icon("next", 18)}</button>`
-      : "")
-  );
+      : "";
+  return inChat
+    ? chatMessage(materials + answer, true) + chatMessage(reply + artifact)
+    : materials + question + task + answer + reply + artifact;
 }
 function sources(i, focus) {
   const refs = s.history[i].sources;
@@ -288,7 +385,7 @@ function chat() {
     last = s.history.at(-1),
     done = s.done.length;
   const top = s.plan
-    ? `<button class="stage" onclick="mapView()">${icon("map", 17)}<span>${esc(node()?.title || "阶段完成")}</span>${done} / ${s.route.length}${icon("next", 16)}</button>`
+    ? `<div class="conversationBar"><button class="stage" onclick="openCurrentMap()">${icon("map", 17)}<span>${esc(node()?.title || "阶段完成")}</span>${done} / ${s.route.length}${icon("next", 16)}</button><button class="practiceRecordsLink" onclick="practiceRecords()">${icon("book", 17)}练习记录</button></div>`
     : "";
   let extra = "";
   if (s.pending)
@@ -298,7 +395,7 @@ function chat() {
       extra += `<strong class="practiceReturn">${icon("map", 17)} 回到原题 · ${esc(node(ex.node).title)}</strong>`;
     if (ex?.kind === "dialogue") extra += continueCard(ex);
     else if (ex)
-      extra += `<section class="trial"><div class="level">${ex.review ? "复习" : "第 " + (done + 1) + " 关"} · ${labels[ex.kind]}</div><h3>${esc(ex.title)}</h3><p>${rich(ex.prompt)}</p><button class="primary" onclick="exercise()">进入挑战</button></section>`;
+      extra += `<button class="activePractice" onclick="exercise()"><span><small>${ex.rehearsal ? "固定练习" : (ex.review ? "复习" : "第 " + (done + 1) + " 关") + " · " + labels[ex.kind]}</small><strong>${esc(ex.title)}</strong></span><b>${ex.rehearsal ? "继续练习" : "进入挑战"}</b>${icon("next", 17)}</button>`;
     else if (
       s.plan &&
       !last?.bridge &&
@@ -313,36 +410,12 @@ function chat() {
       done === s.route.length
     )
       extra += nextStage();
-    if (
-      !s.letter &&
-      last?.outcome &&
-      !last.bridge &&
-      last.scope &&
-      last.scope === s.scopes?.[last.node] &&
-      (!ex || last.outcome === "retry")
-    )
-      extra += invite(true);
-    if ((!s.guide || last) && ex?.kind !== "dialogue")
-      extra +=
-        '<div class="actions">' +
-        (s.previous && !ex?.review
-          ? "<button onclick=\"act('undo')\">撤销调整</button>"
-          : "") +
-        (s.current && !ex
-          ? '<button onclick="quick(0)">挑战这一关</button>'
-          : "") +
-        (s.current && !ex?.review
-          ? '<button onclick="coachHelp()">我卡住了</button>'
-          : "") +
-        (ex ? [] : last?.suggestions || [])
-          .map((x, i) => `<button onclick="suggest(${i})">${esc(x)}</button>`)
-          .join("") +
-        "</div>";
   }
   page(
-    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat">${threadBody()}${planOffer(last)}${extra}</main>`,
+    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${planOffer(last)}${extra}</main>`,
     s.pending ? "" : composer(),
   );
+  bindMessageMenus();
   if ($("#text")) {
     $("#text").value = sessionStorage.getItem("draft:" + cid) || "";
     const field = $("#text");
@@ -372,7 +445,7 @@ function chat() {
   }
   bottom();
   const main = $("main"),
-    reply = [...main.querySelectorAll(".response")].at(-1);
+    reply = [...main.querySelectorAll(".response")].at(-1)?.closest(".chatMessage");
   if (
     reply &&
     reply.getBoundingClientRect().top < main.getBoundingClientRect().top
@@ -423,10 +496,37 @@ function helpAt(i) {
   act("talk", "我卡在「" + node().title + "」。" + requests[i]);
 }
 function toolsMenu() {
+  const ex = s.exercise, last = s.history.at(-1);
+  const canChallenge = s.current && !ex?.review && ex?.kind !== "dialogue";
+  const followUp = !s.letter && last?.outcome && !last.bridge && last.scope &&
+    last.scope === s.scopes?.[last.node] && (!ex || last.outcome === "retry");
+  const challengeNames = ["挑战这一关", "步骤重排", "情境对练", "翻卡自测", "提交作品", "找错挑战", "逐题挑战"];
+  const row = (symbol, label, action) =>
+    `<button type="button" class="chatMenuRow" onclick="${action}">${icon(symbol, 19)}${esc(label)}</button>`;
+  const practice = [
+    s.current && !ex ? row("chat", "临场对练", "startLive(false)") : "",
+    s.plan ? row("target", "反复练习", "rehearsalMenu()") : "",
+    canChallenge ? row("flag", "挑战这一关", "quick(0)") : "",
+    s.current && !ex?.review ? row("lamp", "我卡住了", "closeSheet();coachHelp()") : "",
+  ].join("");
+  closeSheet();
   sheet(
-    "一起练习",
-    `${s.current && !s.exercise ? invite(false) : ""}<div class="actions">${s.current && !s.exercise?.review && s.exercise?.kind !== "dialogue" ? ["挑战这一关", "步骤重排", "情境对练", "翻卡自测", "提交作品", "找错挑战", "逐题挑战"].map((k, i) => `<button onclick="quick(${i})">${k}</button>`).join("") : ""}</div>
- ${uploadTools()}${workshopLink(s.guide)}<button class="choice" onclick="closeSheet();lab()">${icon("clock", 20)}训练室</button>`,
+    "更多工具",
+    `<div class="chatMenu">
+      <section><h3>发送附件</h3>${uploadTools(false)}</section>
+      <section><h3>练习</h3><div class="chatMenuGrid">${practice}</div>
+        <details><summary>更多练法</summary>
+          ${followUp ? row("chat", last.outcome === "assisted" ? "换个情境独立试" : "围绕这次回答追问", "startLive(true)") : ""}
+          ${canChallenge ? challengeNames.slice(1).map((label, i) => row("flag", label, `quick(${i + 1})`)).join("") : ""}
+          ${!ex ? (last?.suggestions || []).map((label, i) => row("chat", label, `closeSheet();suggest(${i})`)).join("") : ""}
+          ${workshopLink(s.guide)}${row("clock", "训练室", "closeSheet();lab()")}
+        </details></section>
+      <details><summary>对话设置</summary>
+        <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span></span></button>
+        <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span></span></button>
+        ${s.previous && !ex?.review && ex?.kind !== "dialogue" ? row("back", "撤销调整", "closeSheet();act('undo')") : ""}
+      </details>
+    </div>`,
   );
 }
 async function act(
@@ -435,7 +535,7 @@ async function act(
   reviewNode = null,
   resourceNode = null,
   extendRoute = false,
-  liveOptions = {},
+  options = {},
 ) {
   if (busy) return toast("请等待上一轮完成");
   const submit = command === "submit",
@@ -474,15 +574,17 @@ async function act(
     data.responses = attempt.responses;
     data.text = "";
   }
-  if (liveOptions.letter) data.letter_id = liveOptions.letter;
-  if (command === "interview" && liveOptions.anchor)
-    data.anchor_id = liveOptions.anchor;
-  if (command === "end_dialogue" || command === "hint")
+  if (options.letter) data.letter_id = options.letter;
+  if (command === "interview" && options.anchor)
+    data.anchor_id = options.anchor;
+  if (["end_dialogue", "end_review", "hint"].includes(command))
     data.exercise_id = s.exercise.id;
+  if (options.hintLevel) data.hint_level = options.hintLevel;
+  if (options.rehearsal) data.rehearsal = options.rehearsal;
   if (submit && s.exercise.kind === "dialogue") {
     if (!input.trim() && !pendingFiles.length)
       return toast("写下回答，或附上作品");
-    if (liveOptions.wrap) data.wrap = true;
+    if (options.wrap) data.wrap = true;
   }
   if (extendRoute) data.extend_route = true;
   if (reviewNode) data.review_node = reviewNode;
@@ -497,11 +599,15 @@ async function act(
     typing.value = "";
     typing.style.height = "";
   }
-  if (input && !submit) {
-    $("main").insertAdjacentHTML(
-      "beforeend",
-      '<div class="mine pending">' + esc(input) + "</div>",
-    );
+  let pending;
+  if (!submit && (input || pendingFiles.length) && $(".conversation")) {
+    const main = $("main");
+    const files = pendingFiles.map(f =>
+      `<div class="file pendingFile">${fileBadge(f)}</div>`,
+    ).join("");
+    const message = files + (input ? `<div class="mine">${esc(input)}</div>` : "");
+    main.insertAdjacentHTML("beforeend", chatMessage(message, true));
+    pending = main.lastElementChild;
     bottom();
   }
   const frozen = [...app.querySelectorAll("button,input,textarea")].filter(
@@ -541,11 +647,12 @@ async function act(
     if (data.files && !submit) attachment = [];
 
     if (attempt.id !== s.exercise?.id) attempt = {};
-    if (
+    if (command === "hint" || command === "rehearse") {
+      exercise();
+      if (command === "hint") $("#questionHints")?.focus();
+    } else if (
       s.exercise?.kind === "dialogue" &&
-      (command === "hint" ||
-        command === "interview" ||
-        (submit && !s.history.at(-1)?.resumed))
+      (command === "interview" || (submit && !s.history.at(-1)?.resumed))
     )
       exercise();
     else chat();
@@ -559,7 +666,7 @@ async function act(
     busy = false;
     stopProgress();
     frozen.forEach((el) => (el.disabled = false));
-    $(".pending")?.remove();
+    pending?.remove();
     if (v !== view && token && !cid && $("nav button:first-child.on"))
       await home();
   }
@@ -568,16 +675,28 @@ function exercise() {
   const x = s.exercise;
   if (attempt.id !== x.id) attempt = resumeAttempt(x);
   if (x.kind === "scenario") return caseChallenge(x);
-  if (x.kind === "dialogue") return livePractice(x);
+  if (x.kind === "dialogue") {
+    livePractice(x);
+    $(".livePaper")?.insertAdjacentHTML("afterbegin", practiceMapLink(x.node));
+    return;
+  }
   const opts = ["choice", "multiple", "diagnose", "order"].includes(x.kind);
+  const helped = x.assisted || attempt.helped;
+  const progress = x.rehearsal
+    ? ""
+    : `<div><div class="level">${x.review ? "复习 · " + esc(node(x.node)?.title) : "第 " + (s.done.length + 1) + " 关"}</div><progress value="${s.done.length}" max="${s.route.length}"></progress></div>`;
+  const hints = x.rehearsal && !opts
+    ? (x.hint ? questionHints(x) : hintButton(1))
+    : "";
   page(
-    head(labels[x.kind], "chat()") +
-      `<main class="stack"><div><div class="level">${x.review ? "复习 · " + esc(node(x.node)?.title) : "第 " + (s.done.length + 1) + " 关"}</div><progress value="${s.done.length}" max="${s.route.length}"></progress></div><h2>${esc(x.title)}</h2><div class="reply">${rich(x.prompt)}</div>${opts ? "" : '<div class="criteria">' + x.criteria.map(esc).join(" · ") + "</div>"}
+    head(x.rehearsal ? "固定练习" : labels[x.kind], "chat()") +
+      `<main class="stack${x.rehearsal ? " rehearsalPage" : ""}">${progress}<h2>${esc(x.title)}</h2>${practiceMapLink(x.node)}<div class="reply">${rich(x.prompt)}</div>
+ ${opts ? "" : `<div class="criteria">${x.criteria.map(esc).join(" · ")}</div>`}${hints}
  ${opts ? '<div id="options"></div>' : ""}
- <textarea id="answer" class="answer" maxlength="8000" placeholder="${opts ? "补充理由（可选）" : "说说你的回答，或附上作品"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
+ <textarea id="answer" aria-label="${opts ? "补充理由" : "练习作答"}" class="answer" maxlength="8000" placeholder="${opts ? "补充理由（可选）" : "说说你的回答，或附上作品"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div class="actions"><button onclick="choose()">附上作品</button><button onclick="recordVoice()">录音作答</button></div><div id="attached"></div>
- <label class="flex"><input id="helped" style="flex:0 0 auto" type="checkbox" onchange="attempt.helped=this.checked;saveAttempt()" ${attempt.helped ? "checked" : ""}>我借助了提示</label>
- <button class="primary" onclick="act('submit')">提交给私教</button><button class="quiet" onclick="act('${x.review ? "end_review" : "skip"}')">${x.review ? "结束复习" : "暂时跳过"}</button></main>`,
+ <label class="flex"><input id="helped" style="flex:0 0 auto" type="checkbox" onchange="attempt.helped=this.checked;saveAttempt()" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""}>我借助了提示</label>
+ <button class="primary" onclick="act('submit')">提交给私教</button><button class="quiet" onclick="act('${x.review ? "end_review" : "skip"}')">${x.rehearsal ? "结束练习" : x.review ? "结束复习" : "暂时跳过"}</button></main>`,
   );
   if (opts) drawOptions();
   showFile();

@@ -53,7 +53,7 @@ function inboxBody(rows) {
 function welcomeCoach() {
   if (s.guide && s.plan) {
     return `<div class="guideIntro">${portraitOf(s, 76)}<h2>${esc(s.name)}</h2><b>${esc(s.plan.goal)}</b></div>
- <div class="guideQuestion">${esc(s.opening)}</div>
+ ${chatMessage(`<div class="guideQuestion">${esc(s.opening)}</div>`)}
  ${routePreview()}<div class="firstPair"><button class="primary" onclick="nodeLesson('${s.current}')">开始第一练</button>
  ${invite(false)}</div><button class="lite" onclick="seedDraft('我想调整路线，我现在的水平是')">按我的情况调整</button>`;
   }

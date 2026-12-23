@@ -9,7 +9,7 @@ import httpx
 from pydantic import Field, ValidationError
 
 from . import omni, coaching, adaptive
-from .domain import Lesson, validate_extension
+from .domain import Lesson, OPEN_PRACTICE_KINDS, validate_extension
 from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
 from .graph import Edit, Inspect, Workspace, difference
@@ -321,12 +321,10 @@ class Agent:
             check(decision.outcome, "请给出本次练习结果。")
             if t.responses:
                 check(decision.marks, "请对每一问提供 marks")
-            if decision.outcome == "pass" and state["exercise"]["kind"] in (
-                "project",
-                "roleplay",
-                "explain",
+            if state["exercise"]["kind"] in OPEN_PRACTICE_KINDS and (
+                decision.outcome == "pass" or state["exercise"].get("rehearsal")
             ):
-                check(decision.marks, "开放题通过前需要逐条核对 marks。")
+                check(decision.marks, "请按原标准逐条核对 marks。")
             if decision.marks:
                 check(
                     sorted(m.criterion for m in decision.marks)
@@ -400,7 +398,10 @@ def decide(s, t, profile, attachment=None):
         if not s["history"] and s.get("opening"):
             data["opening_question"] = s["opening"]
     if t.command == "submit":
-        data.update(response=answer(s, t, bool(attachment)), helped=t.helped)
+        data.update(
+            response=answer(s, t, bool(attachment)),
+            helped=bool(t.helped or s["exercise"].get("assisted")),
+        )
         if t.responses:
             data["rounds"] = [
                 dict(question=q, response=r, criterion=c)
@@ -479,6 +480,8 @@ def decide(s, t, profile, attachment=None):
         data["can_supplement"] = not s["exercise"].get("review") and adaptive.can_add(
             s, focus
         )
+        if s["exercise"].get("rehearsal"):
+            system += "\n这是同一任务的一次固定练习。仅用本次提交和题目原有标准点评。开放作答无论结果都要逐条提供 marks。helped 为真时标为借助提示完成或仍需练习。"
         system += "\n根据原作给出 adjustment。revisit 给出下次复习用的一句具体问题，以新情境复查这次实际遗漏或迁移掌握点，问题应可单独回答，不出现隐私、答案和链接。strategy 选 clarify 澄清、scaffold 拆小、contrast 反例、demonstrate 示范、transfer 迁移或 reflect 反思。why 指出作答证据，next_step 写具体动作。仅当 can_supplement 为真、retry 且有明确的先修缺口时，可在 adjustment.supplement 给出一个 1 到 5 分钟的独立前置补练（title 和 lesson）。其余时候省略 supplement，不宣称已改图。"
     elif adaptive.live(s):
         system += "\n学习者正在临场对练，只解释方法，不代答或改图。请他在对练中作答。"

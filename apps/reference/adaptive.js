@@ -48,6 +48,7 @@ function dialogueLog(i) {
       question: last.exercise.prompt,
       answer: last.user || last.media?.transcript || "已提交附件",
       hint: last.exercise.hint,
+      hint_detail: last.exercise.hint_detail,
       feedback: last.reply,
       turn: last.id,
     });
@@ -58,12 +59,22 @@ function dialogueLog(i) {
       .map((r, j) => {
         const k = s.history.findIndex((x) => x.id === r.turn);
         const row = s.history[k];
-        return `<li><b>${j + 1}. ${esc(r.question)}</b>${r.hint ? `<div class="replayHint">提示 · ${esc(r.hint)}</div>` : ""}<p>${esc(r.answer)}</p>
+        return `<li><b>${j + 1}. ${esc(r.question)}</b>${r.hint ? `<div class="replayHint">线索 · ${esc(r.hint)}</div>` : ""}${r.hint_detail ? `<div class="replayHint">具体做法 · ${esc(r.hint_detail)}</div>` : ""}<p>${esc(r.answer)}</p>
  ${(row?.materials || (row?.media ? [row.media] : [])).map((f, h) => `<button class="file" onclick="original(${k},${h})">${icon("paper", 15)}${esc(f.name)}</button>`).join("")}
  <div>${esc(r.feedback)}</div></li>`;
       })
       .join("")}</ol>`,
   );
+}
+function hintButton(level) {
+  return `<button type="button" class="askClue" onclick="act('hint','',null,null,false,{hintLevel:${level}})">${icon("lamp", 16)}${level === 1 ? "给我提示" : "再提示一点"}</button>`;
+}
+function questionHints(x) {
+  if (!x.hint) return "";
+  return `<div class="questionHints" id="questionHints" tabindex="-1" aria-label="练习提示">
+    <div class="clueText">${icon("lamp", 18)}<div><strong>线索</strong><p>${esc(x.hint)}</p></div></div>
+    ${x.hint_detail ? `<div class="clueText">${icon("lamp", 18)}<div><strong>具体做法</strong><p>${esc(x.hint_detail)}</p></div></div>` : hintButton(2)}
+  </div>`;
 }
 function livePractice(x) {
   const path = x.path || [],
@@ -87,9 +98,9 @@ function livePractice(x) {
  <p class="coachAnswer">${esc(last.feedback)}</p>`
      : ""
  }
- <div class="askIndex"><span>第 ${round} 问</span><i></i>${x.hint ? "" : `<button class="askClue" onclick="act('hint')">${icon("lamp", 16)}给我提示</button>`}</div>
+ <div class="askIndex"><span>第 ${round} 问</span><i></i>${x.hint ? "" : hintButton(1)}</div>
  <h2>${esc(x.prompt)}</h2>
- ${x.hint ? `<div class="clueText">${icon("lamp", 18)}<span>${esc(x.hint)}</span></div>` : ""}<textarea id="answer" aria-label="对练回答" rows="4" maxlength="2000" placeholder="说说你的想法…" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
+ ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="4" maxlength="2000" placeholder="说说你的想法…" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div id="attached"></div>
  <div class="answerExtras"><button onclick="choose()">${icon("paper", 17)}附件</button><button onclick="recordVoice()">${icon("mic", 17)}录音</button>
  <label><input type="checkbox" id="helped" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""} onchange="attempt.helped=this.checked;saveAttempt()">借助了提示</label></div>

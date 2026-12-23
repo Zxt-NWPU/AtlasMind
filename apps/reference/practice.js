@@ -1,6 +1,112 @@
 function markList(r) {
   if (!r.marks?.length) return "";
-  return `<div class="rubric">${r.marks.map((m) => `<div><b class="${m.result}">${{ met: "达标", partial: "再完善", missing: "待补充" }[m.result]}</b>${esc(m.title)}<p>${esc(m.reason)}</p></div>`).join("")}</div>`;
+  const labels = { met: "达标", partial: "再完善", missing: "待补充" };
+  const rows = r.marks.map((mark) => {
+    const reason = mark.reason || "";
+    return `<div><b class="${mark.result}">${labels[mark.result]}</b>${esc(mark.title)}
+      ${reason ? `<p>${esc(reason)}</p>` : ""}</div>`;
+  });
+  return `<div class="rubric">${rows.join("")}</div>`;
+}
+function practiceId(x) {
+  return x?.practice_id || x?.id;
+}
+function practiceRecords() {
+  closeSheet();
+  const rows = s.history.flatMap((row, index) => row.outcome ? [{ row, index }] : []).reverse();
+  const list = rows.map(({ row, index }) => {
+    const title = row.exercise?.title || node(row.node)?.title || "练习记录";
+    const date = row.at ? new Date(row.at * 1000).toLocaleDateString("zh-CN", {
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+    }) : "";
+    return `<button class="practiceRecordRow" onclick="practiceDetail(${index})">
+      <span><strong>${esc(title)}</strong><small>${esc(date)}</small></span>
+      <em>${esc(attemptVerdict(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
+  }).join("");
+  sheet("练习记录", `<div class="practiceRecordList">${list || "<p>完成一次练习后，可以在这里查看原题、点评和历史作答。</p>"}</div>`);
+}
+function practiceDetail(i) {
+  const row = s.history[i];
+  if (!row?.outcome) return toast("这条练习记录已不可用");
+  closeSheet();
+  sheet("练习详情", `<div class="practiceDetail">
+    <button class="practiceRecordBack" onclick="practiceRecords()">${icon("back", 16)}全部练习记录</button>
+    ${lesson(row, i)}
+  </div>`);
+  whenClosed($(".sheet"), stopAudio);
+}
+function repeatable(r) {
+  return r.outcome && r.exercise && r.exercise.kind !== "dialogue";
+}
+function practiceActions(r, i) {
+  if (!repeatable(r)) return "";
+  const key = practiceId(r.exercise);
+  const sameTask = s.history.some(
+    (other) => other !== r && repeatable(other) && practiceId(other.exercise) === key,
+  );
+  const again = s.plan && !s.pending;
+  if (!sameTask && !again) return "";
+  return `<div class="actions rehearsalActions">
+    ${again ? `<button onclick="repeatPractice(${i})">${icon("target", 16)}再练这段</button>` : ""}
+    ${sameTask ? `<button onclick="comparePractice(${i})">${icon("book", 16)}前后对照</button>` : ""}
+  </div>`;
+}
+function rehearsalMenu() {
+  const recent = [];
+  const seen = new Set();
+  for (let i = s.history.length - 1; i >= 0 && recent.length < 5; i--) {
+    const r = s.history[i];
+    if (!repeatable(r) || seen.has(practiceId(r.exercise))) continue;
+    seen.add(practiceId(r.exercise));
+    recent.push(`<button class="choice" onclick="repeatPractice(${i})">
+      ${icon("book", 18)}<span>${esc(r.exercise.title)}</span>${icon("next", 16)}</button>`);
+  }
+  closeSheet();
+  sheet(
+    "反复练习",
+    `${s.exercise
+      ? '<button class="primary" onclick="exercise()">继续当前练习</button>'
+      : '<button class="primary" onclick="rehearsalForm()">自定练习</button>'}
+      ${recent.length ? `<div class="rehearsalList"><h3>最近练过</h3>${recent.join("")}</div>` : ""}`,
+  );
+}
+function rehearsalForm() {
+  closeSheet();
+  sheet(
+    "自定练习",
+    `<form class="prefForm rehearsalForm" onsubmit="saveRehearsal(event)">
+      <label>练习名称<input class="field" name="title" required maxlength="100" placeholder="例如，副歌前四小节"></label>
+      <label>练习内容<textarea class="answer" name="prompt" required maxlength="1800" rows="3" placeholder="例如，用 60 BPM 弹这四小节，录下来回听。"></textarea></label>
+      <label>练习标准<textarea class="answer" name="criteria" required maxlength="504" rows="2" placeholder="例如，换弦时拍子不断。每行写一项。"></textarea></label>
+      <button class="primary" type="submit">开始练习</button>
+    </form>`,
+  );
+  $(".rehearsalForm input").focus();
+}
+function saveRehearsal(event) {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const title = data.get("title").trim();
+  const prompt = data.get("prompt").trim();
+  const criteria = data.get("criteria")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!title || !prompt || !criteria.length) return toast("请填好内容和练习标准");
+  if (criteria.length > 5 || criteria.some((line) => line.length > 100))
+    return toast("请写 1–5 项练习标准，每项最多 100 字");
+  act("rehearse", "", null, null, false, {
+    rehearsal: { task: { title, prompt, criteria } },
+  });
+}
+function repeatPractice(i) {
+  if (busy) return toast("请等待上一轮完成");
+  const r = s.history[i];
+  if (s.exercise) {
+    if (practiceId(s.exercise) === practiceId(r.exercise)) return exercise();
+    return toast("请先完成或结束手上的练习");
+  }
+  act("rehearse", "", null, null, false, { rehearsal: { attempt_id: r.id } });
 }
 function lessonSteps(l) {
   return `<div class="lessonSteps"><p>${esc(l.objective)}</p>
@@ -18,7 +124,7 @@ function nodeLesson(id) {
   const before = missing.length ? missing : n.requires;
   const history = s.history
     .map((r, i) => ({ ...r, i }))
-    .filter((r) => r.node === id || r.focus === id)
+    .filter((r) => !r.exercise?.rehearsal && (r.node === id || r.focus === id))
     .reverse();
   const main = focus
     ? "开始练习"
@@ -32,11 +138,16 @@ function nodeLesson(id) {
     esc(n.title),
     `<div class="lessonPane"><div class="lessonMeta">${icon("map", 16)} 第 ${s.route.indexOf(id) + 1} 步 · ${statusOf(id)} ${l ? "· " + l.minutes + " 分钟" : ""}</div>
  ${before.length ? `<div class="reqLine">先修 ${before.map((k) => `<button onclick="nodeLesson('${k}')">${esc(node(k).title)}</button>`).join("")}</div>` : ""}
+ ${!$(".atlasMap") ? practiceMapLink(id) : ""}
+ ${(s.learning?.[id]?.gaps || []).map((gap, i) =>
+   `<button class="mapGap" onclick="recallSource(s.learning['${id}'].gaps[${i}].source)">${icon("book", 16)}待巩固 · ${esc(gap.title)}${icon("next", 15)}</button>`
+ ).join("")}
  ${s.guide === "uke" && id === "uke_2" && /\bC\b/.test(n.title) && /\bAm\b/.test(n.title) ? `<button class="chordLink" onclick="closeSheet();beatLab(true)">${sticker(1, 43)}C 和 Am 换弦跟练 ${icon("next", 16)}</button>` : ""}
  ${s.guide && s.guide !== "uke" ? workshopLink(s.guide) : ""}
  ${l ? lessonSteps(l) : `<p>${esc(s.plan.goal)}</p><button class="choice" onclick="enrichNode('${id}',this)">${icon("spark", 20)}请私教补全练法</button>`}
  ${nodeMaterials(id, history)}
  ${history.length ? `<details class="nodePast"><summary>练习与对话 · ${history.length}</summary>${history.map((r) => `<button onclick="visitTurn(${r.i})"><b>${esc(r.exercise?.title || r.user.slice(0, 50) || "学习记录")}${(r.node || r.focus) && r.scope !== s.scopes?.[id] ? " · 旧版" : ""}</b><span>${esc(r.reply.slice(0, 100))}</span></button>`).join("")}</details>` : ""}
+ ${$(".atlasMap") ? `<div class="nodeActions"><button class="lite" onclick="askNode('${id}')">问私教</button>${focus && !s.pending && !s.exercise ? `<button class="lite" onclick="confirmMapSkip('${id}')">暂跳</button>` : ""}</div>` : ""}
  ${s.pending ? "" : `<div class="nodeActions"><button class="lite" onclick="lab()">训练室</button><button class="primary" onclick="workNode('${id}')">${main}</button></div>`}</div>`,
   );
 }
@@ -47,6 +158,7 @@ async function enrichNode(id, b) {
   busy = true;
   b.disabled = true;
   b.textContent = "正在准备练习…";
+  const previousRevision = s.revision;
   try {
     const data = await api("coaches/" + old + "/lesson", {
       node: id,
@@ -54,6 +166,7 @@ async function enrichNode(id, b) {
     });
     if (v !== view || cid !== old) return;
     s = data;
+    mapSyncState(previousRevision);
     if (b.isConnected) {
       if ($(".atlasMap")) mapView(id);
       nodeLesson(id);
@@ -69,7 +182,7 @@ function visitTurn(i) {
   chat();
   const target = $("main").querySelectorAll(".response")[i];
   if (target) {
-    target.scrollIntoView({ block: "center" });
+    (target.closest(".chatMessage") || target).scrollIntoView({ block: "center" });
     target.classList.add("litReply");
   }
 }
@@ -77,6 +190,7 @@ async function workNode(id) {
   const n = node(id);
   const missing = n.requires.find((k) => !s.done.includes(k));
   if (missing) return nodeLesson(missing);
+  mapCommit();
   closeSheet();
   chat();
   if (s.exercise) {
@@ -405,7 +519,7 @@ async function deck(key, guide) {
   render();
 }
 function growthLab() {
-  const n = events.filter((e) => e.outcome === "pass").length;
+  const n = passedChallenges().length;
   return `<button class="growthHighlight" onclick="${n ? "achievements('growth')" : "lab()"}">${sticker(n ? 4 : 8, 58)}<span><b>${n ? "通过 " + n + " 次挑战" : "去训练室热身"}</b><small>${n ? "查看历次作品与反馈" : "专注计时、节拍器、翻卡练习"}</small></span>${icon("next", 17)}</button>`;
 }
 function nodeMaterials(id, history) {
@@ -469,6 +583,7 @@ async function storeNote(data, el) {
     old = cid;
   busy = true;
   el.disabled = true;
+  const previousRevision = s.revision;
   try {
     const result = await api("coaches/" + old + "/note", {
       ...data,
@@ -476,6 +591,7 @@ async function storeNote(data, el) {
     });
     if (v !== view || old !== cid) return;
     s = result;
+    mapSyncState(previousRevision);
     if (el.isConnected) {
       if (data.node) {
         nodeLesson(data.node);
@@ -519,7 +635,7 @@ function caseChallenge(x) {
   attempt.round ??= 0;
   const i = attempt.round;
   page(
-    head("逐题挑战", "chat()") +
+    head(x.rehearsal ? "固定练习" : "逐题挑战", "chat()") +
       `<main class="casePage">
  <section class="caseScene"><div>${portraitOf(s, 50)}<span><small>${esc(s.name)}</small><b>${esc(x.title)}</b></span></div>
  <p>${esc(x.prompt)}</p></section>
@@ -528,12 +644,13 @@ function caseChallenge(x) {
  <p>${icon("target", 16)}${esc(x.criteria[i])}</p>
  <textarea id="answer" aria-label="本轮回答" maxlength="1200" rows="5" placeholder="你会怎样回答？">${esc(attempt.responses[i])}</textarea>
  </article>
+ ${practiceMapLink(x.node)}
  <div class="nodeActions">
  ${i ? `<button id="backRound" class="lite">上一问</button>` : ""}
  <button id="nextRound" class="primary">${i === count - 1 ? "提交全部回答" : "揭开下一问"}</button></div>
  <div id="attached"></div>
  <label class="caseHelp"><input id="helped" type="checkbox" ${attempt.helped ? "checked" : ""}>我借助了提示</label>
- <button class="quiet" onclick="act('${x.review ? "end_review" : "skip"}')">${x.review ? "结束复习" : "暂时跳过"}</button></main>`,
+ <button class="quiet" onclick="act('${x.review ? "end_review" : "skip"}')">${x.rehearsal ? "结束练习" : x.review ? "结束复习" : "暂时跳过"}</button></main>`,
   );
   const field = $("#answer");
   showFile();

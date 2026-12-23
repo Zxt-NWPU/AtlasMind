@@ -151,7 +151,7 @@ def read(con, user, cid):
 
 
 def coach_view(state):
-    public = {k: v for k, v in state.items() if k != "_resumes"}
+    public = {k: v for k, v in state.items() if k not in ("_resumes", "_practice_keys")}
     public["exercise"] = public_exercise(state["exercise"])
     public["learning"] = continuity.observations(state)
     public["reviews"] = continuity.reviews(state, time.time())
@@ -454,6 +454,7 @@ def journal(user=Depends(owner)):
                         or row["reply"][:90],
                         excerpt=row["reply"][:130],
                         outcome=row.get("outcome"),
+                        rehearsal=bool((row.get("exercise") or {}).get("rehearsal")),
                         work=bool(row.get("media") or row.get("artifact")),
                     )
                 )
@@ -901,6 +902,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             "anchor_id",
             "letter_id",
             "wrap",
+            "hint_level",
+            "rehearsal",
         )
         if not getattr(t, k)
     }

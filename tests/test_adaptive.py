@@ -346,11 +346,14 @@ def test_late_painting_cannot_replace_new_choice(core, monkeypatch):
     assert c.get(p).json()["avatar"] == 7
 
 
-def test_one_clue_bound_to_question_and_across_rounds(core, monkeypatch):
+def test_two_clues_bound_to_question_and_across_rounds(core, monkeypatch):
     c, _ = core
     p = add(c)
     clue = "先想一位用过它的朋友。"
-    bodies = stream(monkeypatch, opening, dict(clue=clue), more, finish(True))
+    detail = "先说他的身份，再想起他在哪一步停住。"
+    bodies = stream(
+        monkeypatch, opening, {"clue": clue}, {"clue": detail}, more, finish(True)
+    )
     ex = turn(c, p, 0)["exercise"]
     assert (
         c.post(
@@ -373,12 +376,113 @@ def test_one_clue_bound_to_question_and_across_rounds(core, monkeypatch):
         ).status_code
         == 422
     )
-    follow = turn(c, p, 2, "submit", text="大家", exercise_id=ex["id"])["exercise"]
-    assert follow["assisted"] and "hint" not in follow
-    assert data(bodies[2])["hint"] == clue
-    end = turn(c, p, 3, "submit", text="新手找指法", exercise_id=follow["id"])
+    args = {"exercise_id": ex["id"], "hint_level": 2}
+    expanded = turn(c, p, 2, "hint", **args)
+    assert turn(c, p, 2, "hint", **args) == expanded
+    assert expanded["exercise"]["hint_detail"] == detail
+    assert expanded["exercise"]["prompt"] == ex["prompt"]
+    assert data(bodies[2])["previous_hint"] == clue
+    assert (
+        c.post(
+            p + "/turn",
+            json=dict(revision=3, request_id="extra", command="hint", **args),
+        ).status_code
+        == 422
+    )
+    follow = turn(c, p, 3, "submit", text="大家", exercise_id=ex["id"])["exercise"]
+    assert follow["assisted"] and "hint" not in follow and "hint_detail" not in follow
+    assert data(bodies[3])["hint"] == clue
+    assert data(bodies[3])["hint_detail"] == detail
+    end = turn(c, p, 4, "submit", text="新手找指法", exercise_id=follow["id"])
     assert not end["done"] and end["history"][-1]["outcome"] == "assisted"
-    assert data(bodies[3])["dialogue"][0]["hint"] == clue
+    assert data(bodies[4])["dialogue"][0]["hint"] == clue
+    assert data(bodies[4])["dialogue"][0]["hint_detail"] == detail
+
+
+def test_repeat_custom_practice_with_hints_and_originals(core, monkeypatch):
+    c, _ = core
+    p = add(c, "uke")
+    other = add(c, "paper")
+    task = {
+        "title": "副歌前四小节",
+        "prompt": "以每分钟六十拍练习副歌前四小节。",
+        "criteria": ["换弦时拍子不断"],
+    }
+    assessment = {
+        "action": "review",
+        "reply": "第二拍的换弦要更早准备。",
+        "approach": "根据本次练习核对换弦。",
+        "outcome": "retry",
+        "marks": [{"criterion": 0, "result": "partial", "reason": "换弦时停了一拍"}],
+    }
+    bodies = stream(
+        monkeypatch,
+        assessment,
+        {"clue": "只留意换弦的前一拍。"},
+        {"clue": "先空扫一下，再保持右手匀速慢练两次。"},
+        dict(
+            assessment,
+            reply="这一次两次换弦之间拍子保持连续。",
+            outcome="pass",
+            marks=[{"criterion": 0, "result": "met", "reason": "按时衔接两个和弦"}],
+        ),
+    )
+    before = c.get(p).json()
+    x = turn(c, p, 0, "rehearse", rehearsal={"task": task})["exercise"]
+    assert x["rehearsal"] and not bodies
+    assert (
+        c.post(
+            p + "/turn",
+            json={
+                "revision": 1,
+                "request_id": "early",
+                "command": "hint",
+                "exercise_id": x["id"],
+                "hint_level": 2,
+            },
+        ).status_code
+        == 422
+    )
+    first = turn(
+        c,
+        p,
+        1,
+        "submit",
+        exercise_id=x["id"],
+        text="第二拍换弦时停了一拍。",
+        file={"name": "first.txt", "data": "Zmlyc3Q="},
+    )
+    assert first["history"][-1]["media"]["name"] == "first.txt"
+    assert first["exercise"] is None
+    assert (
+        c.post(
+            other + "/turn",
+            json={
+                "revision": 0,
+                "request_id": "wrong-coach",
+                "command": "rehearse",
+                "rehearsal": {"attempt_id": "r1"},
+            },
+        ).status_code
+        == 422
+    )
+    again = turn(c, p, 2, "rehearse", rehearsal={"attempt_id": "r1"})["exercise"]
+    assert again["id"] != x["id"] and again["practice_id"] == x["practice_id"]
+    assert all(again[k] == v for k, v in task.items())
+    first_hint = turn(c, p, 3, "hint", exercise_id=again["id"], hint_level=1)
+    assert c.get(p).json()["exercise"] == first_hint["exercise"]
+    assert data(bodies[1])["last_attempt"]["response"] == "第二拍换弦时停了一拍。"
+    turn(c, p, 4, "hint", exercise_id=again["id"], hint_level=2)
+    end = turn(c, p, 5, "submit", exercise_id=again["id"], text="两次换弦都没停拍。")
+    row = end["history"][-1]
+    assert row["outcome"] == "assisted" and row["helped"]
+    assert row["marks"][0]["result"] == "met"
+    assert row["exercise"]["hint_detail"] == "先空扫一下，再保持右手匀速慢练两次。"
+    for key in ("done", "route", "current", "reviews", "learning"):
+        assert end[key] == before[key]
+    assert not c.get("/api/coaches").json()["profile"].get("evidence")
+    assert c.get(other).json()["history"] == []
+    assert c.get(p + "/assets/r1").content == b"first"
 
 
 @pytest.mark.parametrize("minutes,title", [(6, "换个角度"), (2, "一句话说清痛点")])

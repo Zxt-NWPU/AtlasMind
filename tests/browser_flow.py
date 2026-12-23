@@ -14,9 +14,36 @@ from atlas.domain import Decision
 
 
 def decide(state, t, profile, attachment):
+    rehearsal = (state["exercise"] or {}).get("rehearsal")
     if t.command == "hint":
+        if rehearsal:
+            clue = (
+                "放慢到 60 BPM，先只练这两个和弦。右手保持匀速。"
+                if t.hint_level == 2
+                else "回听换弦前的一拍，留意右手有没有停下来。"
+            )
+        else:
+            clue = (
+                "先说出那个人当时在做什么，再补一个看得见的卡点。"
+                if t.hint_level == 2
+                else "试着像回放视频一样，描述他停下来的那一秒。"
+            )
+        return Decision(action="teach", reply=clue), []
+    if t.command == "submit" and rehearsal:
+        passed = "连续" in t.text
+        reason = "两次换弦都跟上了拍子。" if passed else "第二次换弦时停了一拍。"
         return Decision(
-            action="teach", reply="试着像回放视频一样，描述他停下来的那一秒。"
+            action="review",
+            reply=reason,
+            outcome="pass" if passed else "retry",
+            marks=[
+                {
+                    "criterion": i,
+                    "result": "met" if passed else "partial",
+                    "reason": reason,
+                }
+                for i, _ in enumerate(state["exercise"]["criteria"])
+            ],
         ), []
     if t.command == "interview":
         return Decision(
@@ -183,6 +210,15 @@ def run(page):
     def label(text):
         page.get_by_label(text, exact=True).first.click()
 
+    def chat_tools(section):
+        label("更多工具")
+        page.locator(".sheet").get_by_text(section, exact=True).click()
+
+    def latest_practice():
+        hit("练习记录")
+        page.locator(".practiceRecordRow").first.click()
+        page.locator(".practiceDetail").wait_for()
+
     def send(txt):
         page.get_by_label("消息", exact=True).fill(txt)
         label("发送")
@@ -197,11 +233,18 @@ def run(page):
     page.locator(".introRow").first.wait_for()
     page.evaluate("Promise.all(Array.from(document.images).map(i=>i.decode()))")
     snap("first")
+    hit("成长")
+    page.locator("#agenda").get_by_text("创建第一位私教", exact=True).wait_for()
+    assert page.locator(".agendaBasis").count() == 0
+    hit("私教")
     hit("创建我的第一位私教")
     page.locator(".newIntro").wait_for()
     snap("chatstart")
     field = page.get_by_label("消息", exact=True)
+    assert page.locator(".chatComposer").get_by_role("button", name="联网").count() == 0
+    chat_tools("对话设置")
     assert page.get_by_text("联网", exact=True).get_attribute("aria-pressed") == "true"
+    label("关闭")
     field.focus()
     composing = "我想练习数据分析"
     ime = page.context.new_cdp_session(page)
@@ -222,17 +265,79 @@ def run(page):
     page.locator(".wait").wait_for(state="detached")
     assert page.locator(".mine").first.text_content() == text
     assert not page.locator(".mine b").count()
+    thread = page.locator(".conversation")
+    assert thread.locator(".fromLearner .senderName").first.inner_text() == "测试用户"
+    assert thread.locator(".fromLearner .senderInitial").first.inner_text() == "测"
+    assert thread.locator(".fromCoach .messageSender .av").first.is_visible()
+    for width in (320, 390, 432):
+        page.set_viewport_size({"width": width, "height": 820})
+        assert thread.evaluate("""thread => {
+            const groups = [...thread.querySelectorAll('.chatMessage')];
+            return thread.scrollWidth <= thread.clientWidth && groups.every(group => {
+                const sender = group.querySelector('.messageSender').getBoundingClientRect();
+                const body = group.querySelector('.messageBody').getBoundingClientRect();
+                const avatar = group.querySelector('.av, .senderInitial').getBoundingClientRect();
+                return body.top > sender.bottom && avatar.width <= 26 &&
+                    (group.classList.contains('fromLearner')
+                        ? Math.abs(sender.right - body.right) < 1
+                        : Math.abs(sender.left - body.left) < 1);
+            });
+        }"""), width
+    page.set_viewport_size({"width": 390, "height": 820})
+    snap("chat-avatars")
     hit("你上次卡在哪里？")
-    label("引用")
+    page.locator(".conversation .response .reply").first.click(button="right")
+    snap("message-menu")
+    # Closing the disposable message menu must also stop its speech playback.
+    import io
+    import wave
+
+    audio = io.BytesIO()
+    with wave.open(audio, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\x00\x00" * 80000)
+    page.route("**/speech/**", lambda route: route.fulfill(
+        body=audio.getvalue(), content_type="audio/wav"
+    ))
+    hit("朗读")
+    page.wait_for_function("player && !player.paused")
+    label("关闭")
+    page.wait_for_function("player === null")
+    assert "play()" not in page.locator("#notice").inner_text()
+    label("消息操作")
+    assert page.get_by_text("朗读", exact=True).is_visible()
+    hit("引用")
     assert page.locator("#quoted").inner_text() == "你上次卡在哪里？"
     send("读取销售表")
     assert page.locator("blockquote").first.inner_text() == "你上次卡在哪里？"
+    field.fill("保留尚未发送的草稿")
+    chat_tools("对话设置")
     hit("联网")
     assert page.get_by_text("联网", exact=True).get_attribute("aria-pressed") == "false"
     hit("联网")
+    label("关闭")
+    assert field.input_value() == "保留尚未发送的草稿"
+    label("更多工具")
+    assert not page.get_by_text("联网", exact=True).is_visible()
+    for width in (320, 360, 390, 432):
+        page.set_viewport_size({"width": width, "height": 700})
+        assert page.locator(".chatMenu").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.set_viewport_size({"width": 390, "height": 820})
+    snap("chat-tools")
+    label("关闭")
+    assert field.input_value() == "保留尚未发送的草稿"
+    field.fill("")
+    hit("练习记录")
+    page.get_by_text("完成一次练习后，可以在这里查看原题、点评和历史作答。", exact=True).wait_for()
+    label("关闭")
     hit("查看知识地图")
+    assert page.locator(".orbit.future").first.get_attribute("aria-label") == "绘制图表，待解锁"
     page.locator(".orbit.future").first.click()
     assert page.locator(".dockTitle h3").inner_text() == "绘制图表"
+    assert page.locator(".orbit.selected").get_attribute("aria-pressed") == "true"
+    hit("查看详情")
     hit("问私教")
     assert field.input_value() == "帮我讲讲「绘制图表」"
     field.fill("")
@@ -241,7 +346,7 @@ def run(page):
     label("放大")
     label("缩小")
     hit("学习路线")
-    hit("回到对话")
+    label("返回")
     send("给我一个排序挑战和一张翻卡")
     page.locator(".file").first.click()
     frame = page.frame_locator("iframe")
@@ -263,11 +368,21 @@ def run(page):
             page.locator("#answer").fill("")
         hit("提交给私教")
         page.locator(".wait").wait_for(state="detached")
+    latest_practice()
     hit("本关通过")
+    label("关闭")
     assert "绘制图表" in page.locator(".stage").inner_text()
+    page.emulate_media(reduced_motion="no-preference")
+    page.locator(".stage").click()
+    assert page.locator(".unlockSpark animateMotion").count() == 1
+    hit("看全图")
+    assert page.locator(".unlockSpark").count() == 0
+    page.emulate_media(reduced_motion="reduce")
     page.reload()
     page.locator(".row").first.click()
+    latest_practice()
     hit("本关通过")
+    label("关闭")
     assert page.locator(".mine").first.text_content() == text
     assert page.locator("blockquote").first.inner_text() == "你上次卡在哪里？"
     for width in (320, 360, 412):
@@ -281,8 +396,10 @@ def run(page):
         )
         label("返回")
     page.set_viewport_size({"width": 390, "height": 820})
-    page.get_by_label("收藏", exact=True).last.click()
-    page.locator('.tools button[aria-pressed="true"]').wait_for()
+    page.get_by_label("消息操作", exact=True).last.click()
+    hit("收藏")
+    page.locator('.chatMenu button[aria-pressed="true"]').get_by_text("取消收藏").wait_for()
+    label("关闭")
     label("返回私教")
     hit("成长")
     page.locator(".week").wait_for()
@@ -298,6 +415,7 @@ def run(page):
     page.locator(".compareLine").first.click()
     hit("首次作答")
     assert page.locator(".comparisons article").count() == 2
+    assert "顺序正确" in page.locator(".compareSummary").inner_text()
     snap("compare")
     label("返回")
     page.locator(".shortcuts").wait_for()
@@ -327,7 +445,7 @@ def run(page):
     page.locator(".thread.unread").wait_for()
     snap("unread")
     page.locator(".thread.unread .row").click()
-    page.locator(".letter button").wait_for()
+    page.locator('.letter button[onclick="beginLetter()"]').wait_for()
     snap("letter")
     label("私教记忆")
     hit("学习记忆")
@@ -340,7 +458,15 @@ def run(page):
     page.locator("#notice").wait_for(state="hidden")
     snap("memory")
     hit("忘掉这段")
+    hit("取消")
+    assert "只带手机" in page.locator("#stay textarea").input_value()
+    hit("忘掉这段")
+    hit("确认清除")
     page.locator(".sheet").wait_for(state="detached")
+    label("私教记忆")
+    hit("学习记忆")
+    assert page.locator("#stay textarea").input_value() == ""
+    label("关闭")
     label("私教记忆")
     hit("私教来信")
     hit("停止来信")
@@ -377,7 +503,9 @@ def run(page):
     for i in (1, 0):
         page.locator("#options button").nth(i).click()
     hit("提交给私教")
+    latest_practice()
     hit("复习通过")
+    label("关闭")
     assert "绘制图表" in page.locator(".stage").inner_text()
     label("更多工具")
     snap("tools")
@@ -469,10 +597,10 @@ def run(page):
     snap("lesson")
     label("关闭")
     hit("查看知识地图")
-    page.locator(".lessonLink").wait_for()
+    page.locator(".mapMore").wait_for()
     snap("lessonmap")
     page.locator(".orbit.future").first.click()
-    page.locator(".lessonLink").click()
+    page.locator(".mapMore").click()
     page.locator(".lessonPane").get_by_text("示范", exact=True).wait_for()
     snap("second")
     page.locator(".chordLink").click()
@@ -482,7 +610,7 @@ def run(page):
     snap("chords")
     hit("停止跟拍")
     label("关闭")
-    page.locator(".lessonLink").click()
+    page.locator(".mapMore").click()
     hit("写笔记")
     note = "右手不停，先慢练 🎵 <b>第一拍</b>"
     page.locator("#noteField").fill(note)
@@ -589,6 +717,11 @@ def run(page):
     )
     assert page.locator("#answer").input_value() == "刚练琴的新手用着不方便。"
     snap("hint")
+    hit("再提示一点")
+    page.get_by_text("具体做法", exact=True).wait_for()
+    assert page.locator(".clueText").count() == 2
+    assert page.locator("#answer").input_value() == "刚练琴的新手用着不方便。"
+    snap("hint-two")
     for width in (320, 360, 390, 432):
         page.set_viewport_size({"width": width, "height": 740})
         assert page.locator(".livePage").evaluate("x=>x.scrollWidth<=x.clientWidth")
@@ -597,18 +730,22 @@ def run(page):
     page.locator(".roundLog").wait_for()
     label("关闭")
     hit("答完这问就点评")
+    latest_practice()
     page.locator(".coachMove button").wait_for()
     snap("adapt")
     hit("回看整轮问答")
     assert page.locator(".roundLog li").count() == 2
+    assert page.locator(".roundLog .replayHint").count() == 2
     snap("replay")
     label("关闭")
+    latest_practice()
     page.locator(".coachMove button").click()
     hit("达标标准")
     label("关闭")
+    chat_tools("对话设置")
     hit("撤销调整")
     page.locator(".stage").get_by_text("一句话说清痛点", exact=True).wait_for()
-    label("更多工具")
+    chat_tools("更多练法")
     hit("逐题挑战")
     hit("进入挑战")
     field = page.locator("#answer")
@@ -629,12 +766,14 @@ def run(page):
     assert page.locator(".caseNumber").inner_text().startswith("第 2 问")
     snap("scenario")
     hit("提交全部回答")
-    page.locator(".rubric").nth(1).wait_for()
-    assert page.locator(".rubric").nth(1).locator(".met").count() == 2
+    latest_practice()
+    page.locator(".practiceDetail .rubric").wait_for()
+    assert page.locator(".practiceDetail .rubric .met").count() == 2
     hit("本关通过")
     snap("feedback")
+    label("关闭")
     for _ in range(2):
-        label("更多工具")
+        chat_tools("更多练法")
         page.locator(".sheet").get_by_text("逐题挑战", exact=True).click()
         hit("进入挑战")
         field.fill("刚学琴的新手")
@@ -646,9 +785,10 @@ def run(page):
     snap("graduation")
     hit("拓展下一阶段")
     page.locator(".stage").get_by_text("回应新问题", exact=True).wait_for()
+    chat_tools("对话设置")
     hit("撤销调整")
     page.locator(".stageEnd").wait_for()
-    label("更多工具")
+    chat_tools("更多练法")
     hit("一分钟答辩")
     hit("开始计时")
     hit("暂停")
@@ -669,7 +809,7 @@ def run(page):
         appointments.deliver(con, due + 7 * 86400)
     page.reload()
     page.locator(".unread .row").filter(has_text="言澈").click()
-    page.locator(".letter button").wait_for()
+    page.locator('.letter button[onclick="beginLetter()"]').wait_for()
     snap("question")
     hit("回答这道题")
     page.locator(".livePaper h2").filter(has_text="摄影").wait_for()
@@ -687,7 +827,7 @@ def run(page):
     assert page.locator(".chartLab .correct").count() == 0
     label("关闭")
     hit("加入我的私教")
-    label("更多工具")
+    chat_tools("更多练法")
     hit("读图盲测")
     hit("第 4 周甲组比乙组多答对 1 题")
     hit("请私教追问")
@@ -696,7 +836,7 @@ def run(page):
     hit("广场")
     page.locator(".guideTile").get_by_text("手机摄影", exact=True).click()
     hit("加入我的私教")
-    label("更多工具")
+    chat_tools("更多练法")
     hit("构图对照")
     for j, f in enumerate(("workshop.webp", "pilot.webp")):
         page.locator(".pairFiles input").nth(j).set_input_files(
@@ -726,6 +866,155 @@ def run(page):
     hit("给我一点提示")
     hit("换一题")
     assert not page.locator(".talkLab details").evaluate("x=>x.open")
+    label("关闭")
+    label("返回")
+    hit("私教")
+    page.locator(".row").filter(has_text="小禾").first.click()
+    label("更多工具")
+    hit("反复练习")
+    hit("自定练习")
+    page.get_by_label("练习名称", exact=True).fill("副歌前四小节")
+    page.get_by_label("练习内容", exact=True).fill("用 60 BPM 弹副歌前四小节。")
+    page.get_by_label("练习标准", exact=True).fill("换弦时拍子不断")
+    snap("rehearsal-form")
+    page.locator(".rehearsalForm").get_by_role("button", name="开始练习").click()
+    answer = page.get_by_label("练习作答", exact=True)
+    answer.fill("换到第二个和弦时停了一拍。")
+    with page.expect_file_chooser() as chooser:
+        hit("附上作品")
+    chooser.value.set_files(
+        {
+            "name": "第一遍.txt",
+            "mimeType": "text/plain",
+            "buffer": "拍子停了一下。".encode(),
+        }
+    )
+    hit("提交给私教")
+    latest_practice()
+    page.locator(".rehearsalActions").last.wait_for()
+    page.reload()
+    page.locator(".row").filter(has_text="小禾").first.click()
+    latest_practice()
+    page.locator(".rehearsalActions").last.get_by_text("再练这段", exact=True).click()
+    assert (
+        page.locator(".rehearsalPage .reply").inner_text()
+        == "用 60 BPM 弹副歌前四小节。"
+    )
+    assert page.locator(".rehearsalPage .criteria").inner_text() == "换弦时拍子不断"
+    answer.fill("第二次换弦的节拍也连续了。")
+    hit("给我提示")
+    hit("再提示一点")
+    page.get_by_text("具体做法", exact=True).wait_for()
+    assert answer.input_value() == "第二次换弦的节拍也连续了。"
+    assert (
+        page.locator("#helped").is_disabled() and page.locator("#helped").is_checked()
+    )
+    snap("rehearsal-hints")
+    hit("提交给私教")
+    latest_practice()
+    page.get_by_text("借助提示完成", exact=True).wait_for()
+    page.locator(".rehearsalActions").last.get_by_text("再练这段", exact=True).click()
+    answer.wait_for()
+    assert not page.locator("#helped").is_checked()
+    assert page.get_by_role("button", name="给我提示", exact=True).is_visible()
+    answer.fill("没看提示，右手连续扫完四小节。")
+    hit("提交给私教")
+    page.locator(".conversation").wait_for()
+    assert page.locator(".conversation > .actions").count() == 0
+    assert page.locator(".conversation .tools").count() == 0
+    assert page.locator(".conversation .rehearsalActions").count() == 0
+    assert page.locator(".conversation .rubric, .conversation .level, .conversation .messageTask").count() == 0
+    assert page.locator(".chatComposer button").count() == 3
+    snap("chat-concentrated")
+    # Long press opens a message menu while moving the finger cancels it.
+    reply = page.locator(".conversation .response .reply").last
+    reply.scroll_into_view_if_needed()
+    bounds = reply.bounding_box()
+    touch = page.context.new_cdp_session(page)
+    point = {"x": bounds["x"] + 10, "y": bounds["y"] + 10, "id": 1}
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+    page.locator(".sheet").get_by_text("练习详情", exact=True).wait_for()
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    hit("练习详情")
+    page.locator(".sheet .rehearsalActions").wait_for()
+    page.get_by_text("本次达标", exact=True).wait_for()
+    snap("practice-detail")
+    label("关闭")
+    bounds = reply.bounding_box()
+    point = {"x": bounds["x"] + 10, "y": bounds["y"] + 10, "id": 1}
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+    touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{**point, "y": point["y"] - 20}]})
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(650)
+    assert page.locator(".sheet").count() == 0
+    latest_practice()
+    page.locator(".rehearsalActions").last.get_by_text("前后对照", exact=True).click()
+    for width in (320, 360, 390, 432):
+        page.set_viewport_size({"width": width, "height": 820})
+        assert page.locator(".comparisons").evaluate(
+            "x => x.scrollWidth <= x.clientWidth"
+        )
+    page.set_viewport_size({"width": 390, "height": 820})
+    assert (
+        page.locator("#twoAttempts article")
+        .first.get_by_text("借助提示完成")
+        .is_visible()
+    )
+    page.locator("#oldTurn").select_option("2")
+    page.get_by_role("button", name="第一遍.txt").wait_for()
+    hit("原题与练习标准")
+    page.locator(".sameTask").get_by_text("换弦时拍子不断").wait_for()
+    snap("rehearsal-comparison")
+    # Only explicit, unique criteria can establish a change.
+    assert page.evaluate("""() => {
+      const old = {exercise:{criteria:['拍子','音准']}, marks:[
+        {title:'拍子',result:'partial'}, {title:'音准',result:'missing'}]};
+      const recent = {exercise:{criteria:['拍子','新项']}, marks:[
+        {title:'拍子',result:'met'}, {title:'新项',result:'met'}]};
+      const a = comparisonMarks(old), b = comparisonMarks(recent);
+      const result = comparisonSummary(old,recent);
+      return result.includes('拍子') && !result.includes('音准') && !result.includes('新项')
+        && a.get('拍子').result === 'partial' && b.get('拍子').result === 'met'
+        && !a.has('新项') && !comparisonMarks({exercise:{criteria:['拍子']}}).size;
+    }""")
+    page.evaluate("() => me()")
+    assert page.evaluate("passedChallenges().every(e => !e.rehearsal)")
+    assert page.evaluate("""() => {
+      const saved = events;
+      try {
+        const e = {coach:'a',node:'n',scope:'v',outcome:'pass'};
+        events = [e, {...e,coach:'b'}, {...e,node:'m'}, {...e,scope:'old'},
+          {...e,scope:null}, {...e,rehearsal:true}, {...e,outcome:'retry'}];
+        const grouped = pairs();
+        return grouped.length === 4 && grouped[0].length === 2 &&
+          grouped.slice(1).every(g => g.length === 1);
+      } finally { events = saved; }
+    }""")
+    hit("学习记忆")
+    page.locator(".recallPick").first.wait_for()
+    snap("coach-memory")
+    page.locator(".sheet .coachPick").first.click()
+    page.locator("#stay textarea").wait_for()
+    page.locator("#stay textarea").fill("仅这位私教记住：" + "周末有电脑。" * 45)
+    page.set_viewport_size({"width": 320, "height": 460})
+    page.locator("#stay textarea").focus()
+    hit("记住")
+    page.locator(".sheet").wait_for(state="detached")
+    hit("学习记忆")
+    page.locator(".sheet .coachPick").first.click()
+    assert "周末有电脑" in page.locator("#stay textarea").input_value()
+    hit("切换私教")
+    assert page.locator(".sheet .coachPick").count() > 1
+    page.locator(".sheet .coachPick").nth(1).click()
+    assert "周末有电脑" not in page.locator("#stay textarea").input_value()
+    hit("切换私教")
+    page.locator(".sheet .coachPick").first.click()
+    assert "周末有电脑" in page.locator("#stay textarea").input_value()
+    for width in (320, 360, 390, 432):
+        page.set_viewport_size({"width": width, "height": 820})
+        assert page.locator(".recallContent").evaluate(
+            "x => x.scrollWidth <= x.clientWidth"
+        )
     label("关闭")
     assert not errors, errors
 

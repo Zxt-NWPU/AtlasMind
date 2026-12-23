@@ -931,6 +931,22 @@ nav button.on svg {
 .comparisons summary {
   cursor: pointer;
 }
+.comparisons .sameTask {
+  padding: 10px 12px;
+  background: #f5f8fc;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.comparisons .comparisonHelp {
+  display: block;
+  margin-top: 6px;
+  color: #855409;
+}
+.comparisons .comparePicker {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
 .comparisons p {
   white-space: pre-wrap;
   margin: 8px 0;

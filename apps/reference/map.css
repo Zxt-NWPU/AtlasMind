@@ -44,6 +44,18 @@
   stroke: #63b4ac;
   stroke-dasharray: none;
 }
+.edges .unlockSpark {
+  fill: #28a991;
+  pointer-events: none;
+  animation: unlockSparkFade 800ms ease-in forwards;
+}
+@keyframes unlockSparkFade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edges .unlockSpark { display: none; }
+}
 .orbit {
   position: absolute;
   width: 118px;
@@ -213,12 +225,14 @@
   left: 28px;
   top: calc(50% + 17px);
   height: calc(50% - 4px);
-  border-left: 2px solid #d6e5fb;
+  border-left: 2px solid var(--leaf);
 }
-.timeline .step.selected .badge {
-  background: #286bf2;
+#app .timeline .step.selected .badge {
+  background: var(--pine);
   color: white;
 }
+#app .timeline .step.selected { background: var(--leaf); color: var(--char); }
+#app .timeline .step small { color: #52665c; }
 @media (prefers-reduced-motion: no-preference) {
   .orbit.selected i {
     animation: focusIn 0.3s ease-out;
@@ -257,6 +271,193 @@
   box-shadow:
     0 0 0 4px #4688ed26,
     0 5px 14px #386bc638;
+}
+
+/* Map controls and node labels remain readable at the user's text size. */
+#app .mapScreen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#app .atlasMap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--sand, #f7f5ef);
+}
+#app .atlasMap .mapTools {
+  flex: none;
+  padding: 4px 12px 7px;
+}
+#app .atlasMap .mapTools .tab {
+  margin: 2px 0 6px;
+}
+#app .atlasMap .mapTools .tab button {
+  flex: 1;
+  min-width: 0;
+  font-size: .9375rem;
+  min-height: 36px;
+}
+#app .mapSearch input {
+  min-width: 0;
+  color: var(--char);
+  font-size: 1rem;
+}
+#app .mapSearch input::placeholder { color: #5b7066; }
+.mapSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--fine, #e7ebe5);
+  border-radius: 12px;
+  background: white;
+  color: var(--pine, #226851);
+}
+.mapSearch input {
+  width: 100%;
+  min-height: 30px;
+}
+.mapMatches:not([hidden]) {
+  max-height: 120px;
+  overflow: auto;
+  background: white;
+  border-radius: 8px;
+}
+.mapMatches button, .mapMatches span {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.mapLocators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 4px;
+}
+.mapLocators button, .mapEntry {
+  color: var(--pine, #226851);
+  font-size: .9rem;
+  min-height: 34px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.mapLocators button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 550;
+}
+.mapEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+}
+.mapReviewRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mapReviewRow .coachPick {
+  flex: 1 1 170px;
+}
+#app .atlasMap .graph {
+  position: relative;
+  flex: 1 1 160px;
+  min-height: 140px;
+  overflow: hidden;
+  touch-action: none;
+}
+#app .atlasMap .surface {
+  transform-origin: 0 0;
+}
+#app .atlasMap .orbit {
+  transform: translateX(-50%);
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+#app .atlasMap .orbit i {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+#app .atlasMap .orbit strong {
+  display: block;
+  max-width: 100%;
+  padding: 4px 6px;
+  font-size: .875rem;
+  line-height: 1.25;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+}
+#app .atlasMap .orbit.selected i {
+  transform: none;
+}
+#app .atlasMap .mapDock {
+  flex: none;
+  max-height: 38%;
+  overflow: auto;
+  padding: 10px 16px;
+  background: white;
+}
+#app .atlasMap .dockTitle {
+  flex-wrap: wrap;
+}
+#app .atlasMap .dockTitle h3 {
+  min-width: 0;
+  max-height: none;
+}
+#app .atlasMap .dockTitle small {
+  font-size: .9375rem;
+  color: var(--pine);
+  white-space: nowrap;
+}
+#app .atlasMap .zoom { z-index: 2; border-color: var(--fine); }
+#app .atlasMap .zoom [aria-label="适应全图"] { font-size: .875rem; }
+.mapGoal {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  color: #51665d;
+  font-size: .9rem;
+}
+#app .atlasMap .mapActions {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#app .atlasMap .mapActions button {
+  min-width: 0;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+}
+#app .atlasMap .mapActions .mapMore:not(.primary) {
+  flex: 0 1 auto;
+  font-size: .9375rem;
+  font-weight: 500;
+  background: transparent;
+}
+#app .atlasMap .mapActions .primary {
+  background: var(--pine, #226851);
+  color: white;
+}
+#app .atlasMap .linear, #app .atlasMap .timeline {
+  min-height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .atlasMap *, #app .atlasMap *::before, #app .atlasMap *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .edges .unlockSpark { display: none; }
 }
 .dense .edges > path {
   stroke-dasharray: none;

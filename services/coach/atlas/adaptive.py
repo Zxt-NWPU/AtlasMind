@@ -5,21 +5,24 @@ import re
 from copy import deepcopy
 from typing import Literal
 from uuid import uuid4
+
 from pydantic import Field, ValidationError
 
 from . import coaching
 from .domain import (
+    OPEN_PRACTICE_KINDS,
+    Adjustment,
+    Challenge,
+    Decision,
+    Mark,
+    Plan,
     Record,
     Short,
-    Mark,
-    Adjustment,
-    Decision,
-    Challenge,
-    Plan,
     apply,
-    public_exercise,
     check,
     install,
+    practice_id,
+    public_exercise,
 )
 
 LIMIT = 5
@@ -96,8 +99,18 @@ def validate(state, t):
         )
     if t.command == "hint":
         check(
-            live(state) and t.exercise_id == ex["id"] and not ex.get("hint"),
+            ex
+            and (
+                live(state)
+                or (ex.get("rehearsal") and ex["kind"] in OPEN_PRACTICE_KINDS)
+            )
+            and t.exercise_id == ex["id"],
             "这道题的提示已变化，请刷新",
+        )
+        check(
+            (t.hint_level == 2 and ex.get("hint") and not ex.get("hint_detail"))
+            or (t.hint_level != 2 and not ex.get("hint")),
+            "请依次查看这道题的两级提示",
         )
         check(
             not t.text and not t.responses and not t.picks and not t.uploads,
@@ -139,6 +152,16 @@ def context(state, t, profile):
                 if r["id"] == ex["based_on"]
                 and r.get("scope") == state["scopes"][target]
                 and r.get("node") == target
+            ),
+            None,
+        )
+    if t.command == "hint" and ex.get("rehearsal"):
+        prior = next(
+            (
+                r
+                for r in reversed(state["history"])
+                if r.get("outcome")
+                and practice_id(r.get("exercise") or {}) == ex["practice_id"]
             ),
             None,
         )
@@ -232,12 +255,18 @@ def decide(state, t, profile, media, client, model, report):
     frames = []
     hint = t.command == "hint"
     if hint:
-        report("正在找一个切入点")
+        detail = t.hint_level == 2
+        report("正在拆解一个练习步骤" if detail else "正在找一个切入点")
         schema = Hint
         data.update(
             question=ex["prompt"], criteria=ex["criteria"], dialogue=ex.get("path", [])
         )
-        system += "学员请求提示。结合上一答和正在练的问题，选择拆小一步、类比或反例中最适合的一种。clue 只给一条立刻能用的线索，留出关键一步让学员自己完成。不代答，不评分，不改变题目。"
+        system += "学员请求提示。围绕当前问题提供帮助，只写 clue，不代答、不评分、不改变题目。"
+        if detail:
+            data["previous_hint"] = ex["hint"]
+            system += "这是第二级提示。承接 previous_hint，给一个具体可操作的做法，保留需要学员自己完成的关键一步。"
+        else:
+            system += "这是第一级提示。只指出一个值得观察或思考的切入点，先不展开步骤。"
     elif opening:
         report("正在选择切入点")
         schema = Opening
@@ -263,6 +292,7 @@ def decide(state, t, profile, media, client, model, report):
             criteria=ex["criteria"],
             dialogue=path,
             hint=ex.get("hint"),
+            hint_detail=ex.get("hint_detail"),
             answer=text,
             can_supplement=can_add(state, ex["node"]) and not ex.get("review"),
             helped=bool(t.helped or ex.get("assisted")),
@@ -313,6 +343,8 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
                     r.json()["choices"][0]["message"]["content"]
                 )
                 if hint:
+                    if detail:
+                        check(value.clue != ex["hint"], "请给出具体做法，避免重复线索")
                     return Decision(action="teach", reply=value.clue), []
                 if opening:
                     check(
@@ -398,6 +430,7 @@ def adapt(state, t, d):
         )
         retry.pop("based_on", None)
         retry.pop("hint", None)
+        retry.pop("hint_detail", None)
     install(state, candidate)
     state.setdefault("_resumes", {})[target] = dict(
         scope=state["scopes"][target],
@@ -467,7 +500,8 @@ def commit(state, t, d, profile, media=None):
             row["based_on"] = new["based_on"] = prior["id"]
     elif t.command == "hint":
         check(d and d.action == "teach", "本轮只给提示")
-        ex.update(hint=d.reply, assisted=True)
+        ex["hint_detail" if t.hint_level == 2 else "hint"] = d.reply
+        ex["assisted"] = True
         row = dict(
             reply=d.reply,
             question=ex["prompt"],
@@ -490,6 +524,7 @@ def commit(state, t, d, profile, media=None):
             answer=t.text or (media or {}).get("transcript", "") or "已提交附件",
             feedback=d.reply,
             hint=ex.get("hint"),
+            hint_detail=ex.get("hint_detail"),
             anchor=d._follow["anchor"],
             strategy=d.adjustment.strategy,
             turn=t.request_id,
@@ -502,6 +537,7 @@ def commit(state, t, d, profile, media=None):
             assisted=bool(t.helped or ex.get("assisted")),
         )
         new.pop("hint", None)
+        new.pop("hint_detail", None)
         state["exercise"] = new
         row = dict(
             reply=d.reply,
