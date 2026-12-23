@@ -27,6 +27,9 @@ def decide(state, t, profile, attachment):
                 kind="dialogue",
                 prompt="谁会用你的产品？他遇到的麻烦是什么？",
                 criteria=["具体人群", "可观察的困难"],
+                criterion_ids=[None, "observable_difficulty"]
+                if state.get("guide") == "pitch" and state["current"] == "pitch_1"
+                else None,
             ),
         ), []
     if (state["exercise"] or {}).get("kind") == "dialogue" and t.command == "submit":
@@ -123,6 +126,9 @@ def decide(state, t, profile, attachment):
                 prompt="你只有一分钟介绍练琴助手。评委想知道你的项目解决了谁的真实困难。",
                 items=["你最想服务哪一类人？", "他们在哪个瞬间需要帮助？"],
                 criteria=["说出具体人群", "描述看得见的困难"],
+                criterion_ids=[None, "observable_difficulty"]
+                if state["current"] == "pitch_1"
+                else None,
             ),
         ), []
     if t.resource_node:

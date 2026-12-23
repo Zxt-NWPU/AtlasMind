@@ -3,7 +3,20 @@
 from .domain import Plan, blank, install
 
 
-def course(key, name, avatar, category, topic, goal, style, opening, quiz, lessons):
+def course(
+    key,
+    name,
+    avatar,
+    category,
+    topic,
+    goal,
+    style,
+    opening,
+    quiz,
+    lessons,
+    *,
+    criterion_ids=None,
+):
     nodes = []
     for index, (
         title,
@@ -23,6 +36,7 @@ def course(key, name, avatar, category, topic, goal, style, opening, quiz, lesso
                     objective=objective,
                     steps=steps,
                     criteria=criteria,
+                    criterion_ids=(criterion_ids or {}).get(index),
                     example=example,
                     pitfall=pitfall,
                     minutes=minutes,
@@ -71,7 +85,7 @@ GUIDES = [
                     "选一位具体使用者，写下他上次受阻的瞬间。",
                     "删掉技术名词，把问题压缩成一句话。",
                 ],
-                ["句子包含对象、场景和可观察的困难", "听众能复述问题"],
+                ["描述可观察的困难", "说清具体对象和场景"],
                 "初学者跟着视频能弹，一关视频就接不上下一小节。",
                 "开场罗列框架会挤掉用户的真实处境。",
                 3,
@@ -101,6 +115,7 @@ GUIDES = [
                 6,
             ),
         ],
+        criterion_ids={1: ["observable_difficulty", "target_audience"]},
     ),
     course(
         "uke",
