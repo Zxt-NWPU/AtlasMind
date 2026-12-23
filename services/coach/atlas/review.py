@@ -9,25 +9,38 @@ def day(at):
     return datetime.fromtimestamp(at, BEIJING).date()
 
 
+def attempts(state, node=None):
+    scopes = state.get("scopes", {})
+    return (
+        row
+        for row in state["history"]
+        if row.get("outcome") in ("pass", "retry", "assisted")
+        and row.get("scope")
+        and row["scope"] == scopes.get(row.get("node"))
+        and (node is None or node == row["node"])
+    )
+
+
+def outcome(row):
+    return (
+        "assisted"
+        if row["outcome"] == "pass" and (row.get("helped") or row.get("diagnostic"))
+        else row["outcome"]
+    )
+
+
 def queue(state, now):
     if not state["plan"]:
         return []
-    scopes = state.get("scopes", {})
     nodes = {n["id"]: n["title"] for n in state["plan"]["nodes"]}
     progress = {}
-    for event in state["history"]:
+    for event in attempts(state):
         key = event.get("node")
-        if (
-            not event.get("outcome")
-            or not event.get("at")
-            or key not in nodes
-            or not event.get("scope")
-            or event["scope"] != scopes.get(key)
-        ):
+        if not event.get("at") or key not in nodes:
             continue
         last, streak, _ = progress.get(key, (None, 0, None))
         date = day(event["at"])
-        result = event["outcome"]
+        result = outcome(event)
         if result != "pass":
             streak = 0
         elif date != last or not streak:

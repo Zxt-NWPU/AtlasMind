@@ -3,14 +3,14 @@
 import asyncio
 import re
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, time as clock_time, timedelta
 import json
 import logging
 import sqlite3
 import time
 from uuid import uuid4
-from .review import BEIJING, day
-from . import session_plan
+from .review import BEIJING, attempts, day, outcome
+from . import adjustments, session_plan
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS appointments(coach TEXT PRIMARY KEY, due REAL NOT NULL);
@@ -34,59 +34,82 @@ def following(routine, now):
     raise ValueError("需要选择星期")
 
 
-def cancel(con, cid):
+def cancel(con, cid, *, purge=False):
     con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
-    con.execute("DELETE FROM letters WHERE coach=?", (cid,))
+    if purge:
+        con.execute("DELETE FROM letters WHERE coach=?", (cid,))
+    else:
+        con.execute("UPDATE letters SET opened=2 WHERE coach=?", (cid,))
+
+
+def close_review(state):
+    if (state.get("exercise") or {}).get("letter"):
+        state["exercise"] = None
 
 
 def change(con, cid, routine, now):
     # Preserve today's uniqueness key, even when the agreement is changed twice.
-    con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
-    con.execute("UPDATE letters SET opened=2 WHERE coach=?", (cid,))
+    cancel(con, cid)
     if routine:
         con.execute(
             "INSERT INTO appointments VALUES(?,?)", (cid, following(routine, now))
         )
 
 
+def due_on(offer):
+    return datetime.combine(
+        date.fromisoformat(offer["ends_on"]),
+        clock_time.fromisoformat(offer["clock"]),
+        BEIJING,
+    ).timestamp()
+
+
+def set_due(con, cid, state, now):
+    offer = adjustments.active(state, now).get("reminder")
+    due = due_on(offer) if offer else following(state["routine"], now)
+    con.execute(
+        "INSERT INTO appointments VALUES(?,?) ON CONFLICT(coach) DO UPDATE SET due=excluded.due",
+        (cid, due),
+    )
+
+
 def compose(state, now):
     if any(
-        row.get("outcome") == "pass"
-        and row.get("at")
-        and day(row["at"]) == day(now)
-        and row.get("scope")
-        and row["scope"] == state.get("scopes", {}).get(row.get("node"))
-        for row in reversed(state["history"])
+        outcome(row) == "pass" and row.get("at") and day(row["at"]) == day(now)
+        for row in attempts(state)
     ):
         return None
     budget = state["routine"]["minutes"]
+    time_limit = adjustments.active(state, now).get("minutes")
+    if time_limit:
+        budget = min(budget, time_limit["minutes"])
     candidates = session_plan.options(state, now)
     if not candidates:
         return
     # Keep a short warm-up on an urgent weak point ahead of an unrelated easy task.
-    top = max(candidates, key=lambda item: item["value"])
-    task = session_plan.choose([[top]], budget)[0]
+    task = session_plan.choose([candidates], budget, single=True)[0]
     title = "「" + task["title"] + "」"
+    scoped = list(attempts(state, task["node"]))
+    source = task["basis"].get("source")
     previous = next(
-        (
-            r
-            for r in reversed(state["history"])
-            if r.get("outcome")
-            and r.get("node") == task["node"]
-            and r.get("scope") == state["scopes"][task["node"]]
-        ),
+        (r for r in reversed(scoped) if not source or r.get("id") == source),
         {},
     )
     prompt = (previous.get("adjustment") or {}).get("revisit") or ""
+    original = previous.get("exercise") or {}
     ready = (
         not state["exercise"]
         and not task.get("warmup")
+        and original.get("criteria")
         and len(prompt) >= 5
         and len(re.findall(r"[?？]", prompt)) == 1
         and not re.search(r"(?i)https?:|www\.|\d{7,}|@|[<>]", prompt)
     )
     if ready:
         task["question"] = prompt
+        task["criteria"] = original["criteria"]
+        if original.get("criterion_ids"):
+            task["criterion_ids"] = original["criterion_ids"]
         text = prompt
     elif state["exercise"]:
         if task.get("focus"):
@@ -120,25 +143,16 @@ def compose(state, now):
 
 def latest_attempt(state, key):
     return next(
-        (
-            r.get("id")
-            for r in reversed(state["history"])
-            if r.get("node") == key and r.get("outcome")
-        ),
-        None,
+        (r["id"] for r in reversed(list(attempts(state, key))) if r.get("id")), None
     )
 
 
-def quiet(con, cid, state):
+def quiet(con, cid):
     recent = con.execute(
-        "SELECT opened,body FROM letters WHERE coach=? AND opened!=2 ORDER BY localday DESC LIMIT 3",
+        "SELECT opened FROM letters WHERE coach=? AND opened!=2 ORDER BY localday DESC LIMIT 3",
         (cid,),
     ).fetchall()
-    return (
-        len(recent) == 3
-        and not any(r[0] for r in recent)
-        and current(state, json.loads(recent[0][1]))
-    )
+    return len(recent) == 3 and all(r[0] in (0, 4) for r in recent)
 
 
 def deliver(con, now):
@@ -159,13 +173,16 @@ def deliver(con, now):
             cancel(con, cid)
             continue
         # On restart skip past days but still deliver today's agreed session once.
-        latest = following(
+        ordinary = following(
             routine,
-            datetime.combine(day(now), datetime.min.time(), BEIJING).timestamp() - 1,
+            datetime.combine(day(now), clock_time.min, BEIJING).timestamp() - 1,
         )
+        snooze = adjustments.active(state, now).get("reminder")
+        latest = due_on(snooze) if snooze else ordinary
         if (
-            latest <= now
-            and not quiet(con, cid, state)
+            day(latest) == day(now)
+            and latest <= now
+            and not quiet(con, cid)
             and (body := compose(state, now))
         ):
             con.execute(
@@ -180,7 +197,7 @@ def deliver(con, now):
             )
         con.execute(
             "UPDATE appointments SET due=? WHERE coach=?",
-            (following(routine, now), cid),
+            (latest if snooze and latest > now else following(routine, now), cid),
         )
         con.execute(
             "DELETE FROM letters WHERE coach=? AND localday<?",
@@ -193,30 +210,58 @@ def current(state, body):
     return bool(
         state.get("routine")
         and not state.get("pending")
+        and (not body.get("question") or body.get("criteria"))
         and state.get("scopes", {}).get(key) == body["scope"]
         and (state.get("exercise") or {}).get("id") == body["exercise"]
         and latest_attempt(state, key) == body["attempt"]
-        and (key == state.get("current") or key in state["done"])
+        and (
+            key == state.get("current")
+            or key in state["done"]
+            or (
+                body.get("practice_node") == key
+                and adjustments.focus_target(state, time.time()) == key
+            )
+        )
     )
 
 
-def latest(con, cid, state):
+def latest(con, cid, state, *, with_criteria=False):
     if not state.get("routine"):
         return
-    row = con.execute(
-        "SELECT id,created,opened,body FROM letters WHERE coach=? AND opened!=2 ORDER BY localday DESC LIMIT 1",
-        (cid,),
-    ).fetchone()
-    if row:
+    row = last_visible(con, cid)
+    if row and row[2] in (0, 1):
         body = json.loads(row[3])
         if current(state, body):
             return dict(
                 id=row[0],
                 at=row[1],
                 unread=not row[2],
-                quiet=quiet(con, cid, state),
-                **body,
+                quiet=quiet(con, cid),
+                **{
+                    k: v
+                    for k, v in body.items()
+                    if with_criteria or k not in ("criteria", "criterion_ids")
+                },
             )
+
+
+def last_visible(con, cid):
+    return con.execute(
+        "SELECT id,created,opened,body FROM letters WHERE coach=? AND opened!=2 ORDER BY localday DESC LIMIT 1",
+        (cid,),
+    ).fetchone()
+
+
+def expire(con, cid, state, *, consumed=None):
+    row = last_visible(con, cid)
+    if (
+        row
+        and row[2] in (0, 1)
+        and (row[0] == consumed or not current(state, json.loads(row[3])))
+    ):
+        # Preserve unread status for the ignored-letter streak unless the user answered.
+        status = 3 if row[0] == consumed or row[2] else 4
+        con.execute("UPDATE letters SET opened=? WHERE id=?", (status, row[0]))
 
 
 def tick(db):

@@ -11,6 +11,7 @@ from pydantic import (
     StrictInt,
     PrivateAttr,
     StringConstraints,
+    model_serializer,
     model_validator,
 )
 
@@ -30,6 +31,7 @@ class Lesson(Record):
     objective: str = Field(min_length=4, max_length=180)
     steps: list[Short] = Field(min_length=1, max_length=5)
     criteria: list[Short] = Field(min_length=1, max_length=4)
+    criterion_ids: list[Key] | None = Field(default=None, max_length=4)
     example: str | None = Field(default=None, max_length=300)
     pitfall: str | None = Field(default=None, max_length=160)
     minutes: int = Field(default=5, ge=1, le=120)
@@ -39,7 +41,19 @@ class Lesson(Record):
         descriptions = [self.objective, *self.steps, *self.criteria]
         if len(set(descriptions)) != len(descriptions):
             raise ValueError("目标、练法、标准要分别写清，避免重复")
+        if self.criterion_ids is not None and (
+            len(self.criterion_ids) != len(self.criteria)
+            or len(set(self.criterion_ids)) != len(self.criteria)
+        ):
+            raise ValueError("标准编号必须逐项对应且不能重复")
         return self
+
+    @model_serializer(mode="wrap")
+    def preserve_optional_ids(self, serialize):
+        value = serialize(self)
+        if self.criterion_ids is None:
+            value.pop("criterion_ids", None)
+        return value
 
 
 class Node(Record):
@@ -92,10 +106,18 @@ class Challenge(Record):
     prompt: str = Field(min_length=1, max_length=1800)
     items: list[Short] = Field(default_factory=list, max_length=10)
     criteria: list[Short] = Field(min_length=1, max_length=5)
+    criterion_ids: list[Key | None] | None = Field(default=None, max_length=5)
     answer_key: list[StrictInt] | None = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
     def valid(self):
+        if self.criterion_ids is not None:
+            ids = [key for key in self.criterion_ids if key is not None]
+            check(
+                len(self.criterion_ids) == len(self.criteria)
+                and len(ids) == len(set(ids)),
+                "标准编号必须逐项对应且不能重复",
+            )
         if self.kind in OBJECTIVE_KINDS and (
             len(set(self.items)) != len(self.items) or len(self.items) < 2
         ):
@@ -186,6 +208,8 @@ class Decision(Record):
 
 class Turn(Record):
     letter_id: Key | None = None
+    reply_letter_id: Key | None = None
+    practice_node: Key | None = None
     _invitation: dict | None = PrivateAttr(default=None)
     _recent_letter: dict | None = PrivateAttr(default=None)
     anchor_id: Key | None = None
@@ -287,8 +311,39 @@ def assessment_scope(node):
         node["title"],
         frozenset(node.get("requires", [])),
         lesson.get("objective"),
-        frozenset(lesson.get("criteria", [])),
+        frozenset(criterion_ids(node).items())
+        if lesson.get("criterion_ids")
+        else frozenset(lesson.get("criteria", [])),
     )
+
+
+def criterion_ids(node):
+    lesson = node.get("lesson") or {}
+    return dict(zip(lesson.get("criterion_ids") or [], lesson.get("criteria", [])))
+
+
+def bind_criteria(node, exercise):
+    declared = criterion_ids(node)
+    exact = {title: key for key, title in declared.items()}
+    supplied = exercise.get("criterion_ids") or [None] * len(exercise["criteria"])
+    mapped = [
+        key or exact.get(title) for key, title in zip(supplied, exercise["criteria"])
+    ]
+    ids = [key for key in mapped if key is not None]
+    check(
+        set(ids) <= declared.keys()
+        and len(ids) == len(set(ids))
+        and all(
+            not key or title not in exact or key == exact[title]
+            for key, title in zip(mapped, exercise["criteria"])
+        ),
+        "标准编号必须对应当前教案中的不同标准",
+    )
+    if ids:
+        exercise["criterion_ids"] = mapped
+    else:
+        exercise.pop("criterion_ids", None)
+    return exercise
 
 
 def install(s, plan):
@@ -519,10 +574,20 @@ def apply(s, t, d, profile, media=None):
                     )
             row["outcome"] = outcome
             if row["outcome"] == "pass" and not row["review"]:
-                s["done"].append(s["current"])
-                s["skipped"] = [i for i in s["skipped"] if i != s["current"]]
-                s["previous"] = None
-                locate(s)
+                from .continuity import remaining_required_criterion
+
+                remaining = remaining_required_criterion(s, row)
+                if remaining:
+                    row.update(
+                        review=True,
+                        reply=f"这一项做到了。接下来单独练「{remaining}」。",
+                        suggestions=[],
+                    )
+                else:
+                    s["done"].append(row["node"])
+                    s["skipped"] = [i for i in s["skipped"] if i != row["node"]]
+                    s["previous"] = None
+                    locate(s)
             if row["outcome"] == "retry":
                 s["exercise"] = dict(s["exercise"], id=uuid4().hex)
             else:
@@ -554,12 +619,14 @@ def apply(s, t, d, profile, media=None):
         ):
             target = t.review_node or s["current"]
             check(d.exercise and target, "需要当前任务与练习")
-            s["exercise"] = dict(
+            exercise = dict(
                 **d.exercise.model_dump(exclude_none=True),
                 id=uuid4().hex,
                 node=target,
                 review=bool(t.review_node),
             )
+            node = next(n for n in s["plan"]["nodes"] if n["id"] == target)
+            s["exercise"] = bind_criteria(node, exercise)
             row["issued"] = public_exercise(s["exercise"])
         if s["plan"] and t.command == "talk":
             row["focus"] = (
