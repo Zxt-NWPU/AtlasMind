@@ -178,6 +178,38 @@ def compare_projects(
     )
 
 
+@router.post("/{project}/submissions/{submission}/correction")
+def correct_submission(
+    cid: str,
+    project: Key,
+    submission: Key,
+    data: projects.Correction,
+    user=Depends(api.owner),
+):
+    with api.db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        state = api.read(con, user, cid)
+        item = project_for(state, project)
+        if data.revision != state["revision"] or data.version != item["version"]:
+            raise HTTPException(409, "实战已变化，请刷新")
+        if item["status"] == "archived" or not projects.valid(state, item):
+            raise HTTPException(409, "这项实战已失效")
+        row = next((r for r in item["submissions"] if r["id"] == submission), None)
+        if not row:
+            raise HTTPException(404, "这份作答不存在")
+        if not any(m["criterion"] == data.criterion for m in row["feedback"]["marks"]):
+            raise HTTPException(422, "请选择本稿的一项标准")
+        row.setdefault("corrections", {})[str(data.criterion)] = data.note
+        if row is projects.latest_draft(item):
+            item.update(status="revise", transfer=None, next_review=None)
+        elif row is item["submissions"][-1] and row["kind"] == "transfer":
+            item.update(status="revise", next_review=None)
+        item["version"] += 1
+        api.appointments.expire(con, cid, state)
+        save(con, cid, user, state)
+        return result(state, item)
+
+
 @router.get("/{project}/requests/{request}")
 def project_receipt(cid: str, project: Key, request: Key, user=Depends(api.owner)):
     with api.db() as con:

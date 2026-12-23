@@ -13,7 +13,7 @@ import uvicorn
 from fastapi.responses import FileResponse
 from playwright.sync_api import expect, sync_playwright
 
-from atlas import model
+from atlas import api, model, projects
 from atlas.web import app
 
 
@@ -74,6 +74,31 @@ def verify(base):
             page.evaluate("args => mount(...args)", [token, target])
             page.get_by_role("button", name="重新读取").click()
             expect(page.locator("#prompt")).to_have_text(original["prompt"])
+            page.get_by_role("button", name="暂停小课").click()
+            expect(page.locator("#status")).to_have_text("paused")
+            page.reload()
+            page.evaluate("args => mount(...args)", [token, target])
+            page.get_by_role("button", name="继续小课").click()
+            expect(page.locator("#status")).to_have_text("active")
+            expect(page.locator("#prompt")).to_have_text(original["prompt"])
+            assert (
+                client.get(path + "/resume").json()["exercise"]["id"] == original["id"]
+            )
+            project_route = seed_project(client)
+            page.evaluate(
+                "route => { projectRoute = route; }",
+                project_route.removeprefix("/api/"),
+            )
+            page.get_by_role("button", name="准备复验题").click()
+            expect(page.locator("#status")).to_have_text("ready")
+            project = client.get(project_route).json()["project"]
+            expect(page.locator("#prompt")).to_have_text(
+                project["transfer"]["question"]
+            )
+            assert (
+                project["transfer"]["parent"] == "original_draft"
+                and project["version"] == 2
+            )
             browser.close()
         launches = [
             json.loads(body)
@@ -89,15 +114,45 @@ def verify(base):
             sum(
                 url.endswith("/turn") for url, method, _ in requests if method == "POST"
             )
-            == 1
+            == 3
         )
         reloaded = client.get(path).json()
         assert reloaded["exercise"]["id"] == original["id"]
-        assert reloaded["history"][-1]["command"] == "warmup"
+        assert sum(row["command"] == "warmup" for row in reloaded["history"]) == 1
         assert (
             client.get(path + "/turns/" + launches[1]["request_id"]).json()["status"]
             == "completed"
         )
+
+
+def seed_project(client):
+    coach = client.post("/api/coaches", json={"guide": "pitch"}).json()["id"]
+    path = "/api/coaches/" + coach
+    offered = client.post(
+        path + "/turn",
+        json=dict(text="我想试一次完整答辩", revision=0, request_id="offer"),
+    )
+    assert offered.is_success
+    with api.db() as con:
+        state = api.read(con, "integration_demo", coach)
+        state.update(done=state["route"][:1], current=state["route"][1])
+        con.execute("UPDATE coaches SET state=? WHERE id=?", (api.packed(state), coach))
+    result = client.post(
+        path + "/projects", json=dict(revision=1, request_id="project", offer="offer")
+    ).json()
+    url = path + "/projects/" + result["project"]["id"]
+    before = client.post(
+        url,
+        json=dict(
+            revision=2,
+            version=0,
+            action="submit",
+            request_id="original_draft",
+            text="借书新生找不到入口",
+        ),
+    )
+    assert before.json()["project"]["transfer_state"] == "needs_question"
+    return url
 
 
 if __name__ == "__main__":
@@ -105,7 +160,14 @@ if __name__ == "__main__":
     def unexpected(*_):
         raise AssertionError("The one-minute flow is local")
 
-    model.decide = unexpected
+    model.decide = model.project_question = unexpected
+    model.grade_project = lambda *_: projects.Feedback(
+        marks=[
+            dict(criterion=i, result="met", quote="借书新生", note="核对原稿")
+            for i in range(2)
+        ],
+        next_step="换一个场景",
+    )
     with tempfile.TemporaryDirectory() as work, socket.socket() as sock:
         os.environ["ATLAS_DB"] = work + "/practice.db"
         sock.bind(("127.0.0.1", 0))
@@ -119,7 +181,7 @@ if __name__ == "__main__":
             time.sleep(0.05)
         try:
             verify("http://127.0.0.1:" + str(sock.getsockname()[1]))
-            print("One-minute browser integration passed")
+            print("Warm-up, lesson recovery and project browser integration passed")
         finally:
             server.should_exit = True
             thread.join(10)

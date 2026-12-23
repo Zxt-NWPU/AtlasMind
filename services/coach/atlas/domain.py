@@ -231,6 +231,8 @@ class Rehearsal(Record):
 
 
 class Turn(Record):
+    lesson_action: Literal["start", "pause", "resume", "stop"] | None = None
+    lesson_criterion: Annotated[StrictInt, Field(ge=0, le=4)] | None = None
     planned: dict | None = None
     _planned_node: str | None = PrivateAttr(default=None)
     letter_id: Key | None = None
@@ -279,6 +281,22 @@ class Turn(Record):
 
     @model_validator(mode="after")
     def validate_turn(self):
+        if self.lesson_action and (
+            self.command != "talk"
+            or self.uploads
+            or self.quote_id
+            or self.letter_id
+            or self.reply_letter_id
+            or self.review_node
+            or self.resource_node
+            or self.extend_route
+            or self.text
+            or self.exercise_id
+            or self.planned
+        ):
+            raise ValueError("请单独操作小课")
+        if self.lesson_criterion is not None and self.lesson_action != "start":
+            raise ValueError("只在开始小课时选择标准")
         if self.responses and (self.command != "submit" or self.picks or self.text):
             raise ValueError("请在每一问下分别作答")
         if self.file and self.files:
@@ -462,7 +480,11 @@ def answer(s, t, has_media=False):
 def public_exercise(exercise):
     if exercise is None:
         return None
-    return {k: v for k, v in exercise.items() if k not in ("answer_key", "suspended")}
+    return {
+        k: v
+        for k, v in exercise.items()
+        if k not in ("answer_key", "suspended", "_original_id")
+    }
 
 
 def practice_id(exercise):

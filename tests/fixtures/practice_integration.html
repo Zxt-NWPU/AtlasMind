@@ -11,10 +11,12 @@
   <label>作答 <textarea id="answer"></textarea></label>
   <button id="save">记录动作</button>
   <button id="refresh">重新读取</button>
+  <button id="pause">暂停小课</button><button id="resume">继续小课</button>
+  <button id="prepare">准备复验题</button>
   <p id="prompt"></p><output id="status"></output>
 </main>
 <script>
-let ownerToken, coach, state, ticket;
+let ownerToken, coach, state, ticket, projectRoute;
 const field = (id) => document.getElementById(id);
 const requestId = () => crypto.randomUUID().replaceAll("-", "");
 const path = () => "coaches/" + coach;
@@ -89,10 +91,30 @@ field("save").onclick = () => guarded(async () => {
   }
 });
 field("refresh").onclick = () => guarded(async () => {
-  state = await call(path());
-  render();
-  field("prompt").textContent = state.exercise?.prompt || "";
-  show("已重新读取");
+  const recovered = await call(path() + "/resume");
+  field("prompt").textContent = recovered.exercise?.prompt || "";
+  show(recovered.lesson_session?.status || "已重新读取");
+});
+for (const action of ["pause", "resume"]) {
+  field(action).onclick = () => guarded(async () => {
+    state = await call(path() + "/turn", {
+      revision: (await call(path() + "/resume")).revision,
+      request_id: requestId(), lesson_action: action
+    });
+    field("prompt").textContent = state.exercise?.prompt || "";
+    show(state.lesson_session?.status || "没有活动小课");
+  });
+}
+
+field("prepare").onclick = () => guarded(async () => {
+  const before = await call(projectRoute);
+  const parent = before.project.submissions.findLast((row) => row.kind === "draft");
+  const ready = await call(projectRoute, {
+    revision: before.revision, version: before.project.version, parent: parent.id,
+    action: "prepare_transfer", request_id: requestId()
+  });
+  field("prompt").textContent = ready.project.transfer?.question || "";
+  show(ready.project.transfer_state);
 });
 </script>
 </body>
