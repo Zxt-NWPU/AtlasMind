@@ -534,30 +534,43 @@ def week(minutes: int = 10, user=Depends(owner)):
 @app.get("/api/device-reminders")
 def device_reminders(user=Depends(owner)):
     now = time.time()
+    local_day = day(now)
     items = []
+    late = []
     with db() as con:
         con.execute("BEGIN")
         rows = con.execute(
-            "SELECT c.id,c.state,a.due FROM coaches c JOIN appointments a ON a.coach=c.id "
-            "WHERE c.owner=? AND a.due>? ORDER BY a.due,c.id LIMIT 100",
-            (user, now),
+            "SELECT c.id,c.state,a.due FROM coaches c LEFT JOIN appointments a ON a.coach=c.id "
+            "WHERE c.owner=? AND (a.due IS NOT NULL OR json_type(c.state, '$._adjustments.reminder')='object') "
+            "ORDER BY a.due IS NULL,a.due,c.id LIMIT 100",
+            (user,),
         )
         for cid, raw, due in rows:
             state = json.loads(raw)
             temporary = adjustments.active(state, now).get("reminder")
-            if (
-                state.get("pending")
-                or appointments.quiet(con, cid)
-                or not (state.get("routine") or temporary)
-            ):
+            if state.get("pending") or appointments.quiet(con, cid):
                 continue
-            result = dict(
-                coach=cid,
-                due=int(due * 1000),
-                version=f"{state.get('_routine_revision', 0)}-{(temporary or {}).get('id', 'routine')}",
+            version = state.get("_routine_revision", 0)
+            temporary_due = adjustments.due_at(temporary) if temporary else None
+            routine = state.get("routine")
+            label = temporary["id"] if temporary else "routine"
+            passed = (
+                temporary_due if temporary else appointments.on_day(routine, local_day)
             )
-            items.append(result)
-    return {"account": digest("device reminder:" + user), "items": items}
+            if passed and passed <= now and day(passed) == local_day:
+                late.append(
+                    dict(
+                        coach=cid, due=int(passed * 1000), version=f"{version}-{label}"
+                    )
+                )
+            if due and due > now and (state.get("routine") or due == temporary_due):
+                offer_id = temporary["id"] if due == temporary_due else "routine"
+                items.append(
+                    dict(
+                        coach=cid, due=int(due * 1000), version=f"{version}-{offer_id}"
+                    )
+                )
+    return {"account": digest("device reminder:" + user), "items": items, "late": late}
 
 
 @app.get("/api/journal")
