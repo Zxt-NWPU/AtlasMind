@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import ConfigDict, Field, model_validator
 
 from .domain import Key, Record, Short, check
+from .evidence import unavailable_sources
 from .review import day
 
 
@@ -51,7 +52,7 @@ class Write(Record):
     revision: int = Field(ge=0)
     version: int = Field(ge=0)
     request_id: Key
-    action: Literal["draft", "submit", "transfer", "archive"]
+    action: Literal["draft", "submit", "transfer", "prepare_transfer", "archive"]
     parent: Key | None = None
     text: str | None = Field(default=None, min_length=1, max_length=12000)
     helped: bool = False
@@ -59,11 +60,27 @@ class Write(Record):
 
     @model_validator(mode="after")
     def content(self):
+        if self.action == "prepare_transfer":
+            check(
+                self.parent
+                and self.text is None
+                and not self.helped
+                and not self.materials,
+                "补题仅绑定原稿",
+            )
+            return self
         check(
             self.action == "archive" or (self.text and self.text.strip()),
             "需要保存或提交的作品",
         )
         return self
+
+
+class Correction(Record):
+    revision: int = Field(ge=0)
+    version: int = Field(ge=0)
+    criterion: int = Field(ge=0, le=3)
+    note: str = Field(min_length=1, max_length=280)
 
 
 class Mark(Record):
@@ -79,6 +96,91 @@ class Feedback(Record):
     next_step: str = Field(min_length=2, max_length=220)
     transfer_question: str | None = Field(default=None, min_length=3, max_length=240)
     transfer_criterion: int | None = Field(default=None, ge=0, le=3)
+
+
+class TransferPrompt(Record):
+    question: str = Field(min_length=6, max_length=240)
+    criterion: int = Field(ge=0, le=3)
+
+
+def latest_draft(project):
+    return next(
+        (r for r in reversed(project["submissions"]) if r["kind"] == "draft"), None
+    )
+
+
+def qualifying(state, project):
+    original = latest_draft(project)
+    if not original or not original.get("independent") or original.get("corrections"):
+        return None
+    hidden = unavailable_sources(state)
+    if any(item["turn"] in hidden for item in original.get("materials", [])):
+        return None
+    return original
+
+
+def transfer_state(state, project):
+    if project["status"] == "archived":
+        return "archived"
+    if not valid(state, project):
+        return "stale"
+    if project["status"] == "complete":
+        return "complete" if qualifying(state, project) else "needs_revision"
+    if not (original := qualifying(state, project)):
+        return "needs_revision" if project["submissions"] else "awaiting_draft"
+    transfer = project.get("transfer")
+    return (
+        "ready"
+        if transfer and transfer.get("parent") == original["id"]
+        else "needs_question"
+    )
+
+
+def valid_question(project, original, candidate):
+    standard = candidate.criterion
+    question = candidate.question.strip()
+    stem = re.sub(r"[\W_]+", "", question.casefold())
+    source = re.sub(r"[\W_]+", "", original["text"].casefold())
+    scenario = re.sub(r"[\W_]+", "", project["spec"]["scenario"].casefold())
+    quotes = [
+        re.sub(r"[\W_]+", "", (m.get("quote") or "").casefold())
+        for m in (original.get("feedback") or {}).get("marks", [])
+    ]
+    if (
+        standard >= len(project["spec"]["criteria"])
+        or len(stem) < 6
+        or not question.endswith(("？", "?"))
+        or len(re.findall(r"[?？]", question)) != 1
+        or re.search(r"https?:|www\.|[<>@\n]|(?:参考|正确|标准)答案", question)
+        or stem in source
+        or stem in scenario
+        or any(len(q) >= 8 and q in stem for q in quotes)
+    ):
+        return None
+    return dict(parent=original["id"], criterion=standard, question=question)
+
+
+def prepared_question(state, project):
+    """Use an authored scenario only when its guide and frozen criteria still match."""
+    cases = {
+        "pitch": (
+            "我想试一次完整答辩",
+            "社区图书馆的评委质疑一个借阅工具，你会怎样说明哪一类读者在哪一步遇到什么困难？",
+        ),
+        "paper": (
+            "我想试一次完整读图",
+            "一张新图显示周末登记人数从40增至50，复核这条结论时你会怎样交代基数及时间范围？",
+        ),
+        "uke": (
+            "我想试一次空弦和换弦对照",
+            "换成三拍一组的空弦练习，试两组后你会怎样记录自己接上第一拍的动作？",
+        ),
+    }
+    if entry := cases.get(state.get("guide")):
+        seed = explicit(state, entry[0])
+        if seed and project["spec"] == seed.model_dump():
+            return TransferPrompt(question=entry[1], criterion=0)
+    return None
 
 
 def scope(state, spec):
@@ -164,14 +266,22 @@ def view(state, project, *, full=False):
         if k not in ("submissions", "_requests", "draft", "_start")
     }
     meta.update(
-        valid=valid(state, project), prerequisites=blockers(state, project["spec"])
+        valid=valid(state, project),
+        prerequisites=blockers(state, project["spec"]),
+        transfer_state=transfer_state(state, project),
     )
+    if meta["transfer_state"] not in ("ready", "complete", "archived"):
+        meta["transfer"] = None
     if full:
         meta["draft"] = project.get("draft")
         meta["submissions"] = project["submissions"]
     else:
         meta["submissions"] = [
-            {k: v for k, v in row.items() if k not in ("text", "feedback")}
+            {
+                k: v
+                for k, v in row.items()
+                if k not in ("text", "feedback", "corrections")
+            }
             for row in project["submissions"]
         ]
     return meta
@@ -185,18 +295,19 @@ def prepare(state, project, request):
         or (valid(state, project) and not blockers(state, project["spec"])),
         "路线已变化或先修未完成",
     )
-    main = next(
-        (row for row in reversed(project["submissions"]) if row["kind"] == "draft"),
-        None,
-    )
+    main = latest_draft(project)
     if request.action == "archive":
         return None
     check(request.parent == (main["id"] if main else None), "请选择当前原稿作为父版本")
+    if request.action == "prepare_transfer":
+        check(qualifying(state, project), "当前原稿须独立达标")
+        return None
     if request.action == "transfer":
+        check(qualifying(state, project), "当前原稿须独立达标")
         transfer = project.get("transfer")
         check(
             transfer and transfer["parent"] == request.parent,
-            "先独立完成原情境的小实战",
+            "需先为已达标原稿准备复验题",
         )
         check(not request.helped, "换情境复验请独立尝试")
         check(
@@ -247,18 +358,10 @@ def assessed(project, request, grading, expected, now, materials=()):
         project["transfer"] = None
         project["next_review"] = None
         if met and grading.transfer_question and grading.transfer_criterion in expected:
-            question = grading.transfer_question
-            if (
-                len(re.findall(r"[?？]", question)) == 1
-                and not re.search(r"https?:|www\.|[<>@]", question)
-                and question not in request.text
-                and question not in project["spec"]["scenario"]
-            ):
-                project["transfer"] = dict(
-                    parent=row["id"],
-                    criterion=grading.transfer_criterion,
-                    question=question,
-                )
+            q = TransferPrompt.model_construct(
+                question=grading.transfer_question, criterion=grading.transfer_criterion
+            )
+            project["transfer"] = valid_question(project, row, q)
     return row
 
 

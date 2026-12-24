@@ -7,9 +7,10 @@ import httpx
 from atlas import api, model
 from atlas.domain import Decision
 from test_api import core as core
-from test_coach_continuity import clock
+from test_coach_continuity import change, clock
 from test_discovery import add, other_client
-from test_rhythm import monday, schedule
+from test_rhythm import due, monday, schedule, tick
+from test_adaptive import turn
 
 
 def test_week_and_device_use_private_schedule(core, monkeypatch):
@@ -75,3 +76,45 @@ os._exit(0)
     assert c.get(path + "/turns/new").json() == {"status": "completed", "revision": 1}
     with api.db() as con:
         assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_expired_single_reminder_can_finish_an_already_scheduled_native_alarm(
+    core, monkeypatch
+):
+    client, _ = core
+    path = add(client, "uke")
+    reading = clock(monkeypatch, monday - 60)
+    suggestion = turn(client, path, 0, "talk", text="明晚八点再提醒我")
+    offer = suggestion["history"][-1]["adjustment_offers"][0]
+    change(client, path, 1, offer=offer["id"])
+    before = client.get("/api/device-reminders").json()
+    assert len(before["items"]) == 1 and before["late"] == []
+    reading.now = due() + 120
+    tick(reading.now)
+    after = client.get("/api/device-reminders").json()
+    assert after["items"] == [] and after["late"] == before["items"]
+    assert other_client().get("/api/device-reminders").json()["late"] == []
+    reading.now += 86400
+    assert client.get("/api/device-reminders").json()["late"] == []
+
+
+def test_regular_reminder_remains_authorized_during_and_after_rollover(
+    core, monkeypatch
+):
+    client, _ = core
+    path = add(client, "uke")
+    reading = clock(monkeypatch, monday - 60)
+    schedule(client, path)
+    before = client.get("/api/device-reminders").json()
+    assert len(before["items"]) == 1 and not before["late"]
+    reading.now = due() + 120
+    crossing = client.get("/api/device-reminders").json()
+    assert crossing["late"] == before["items"] and not crossing["items"]
+    tick(reading.now)
+    after = client.get("/api/device-reminders").json()
+    assert (
+        after["late"] == before["items"]
+        and after["items"][0]["due"] > before["items"][0]["due"]
+    )
+    schedule(client, path, 1, None)
+    assert client.get("/api/device-reminders").json()["late"] == []

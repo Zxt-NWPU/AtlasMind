@@ -29,6 +29,8 @@ from . import (
     evidence,
     projects,
     receipts,
+    coaching,
+    study_session,
 )
 from . import media as files
 from . import model
@@ -182,21 +184,32 @@ def coach_view(state):
             ],
         }
     now = time.time()
-    offers = adjustments.view_offers(state, now)
-    public["history"] = []
-    for row in state["history"]:
-        item = {k: v for k, v in row.items() if not k.startswith("_")}
-        if row.get("adjustment_offer"):
-            keys = [entry["id"] for entry in row.get("_offers", [{"id": row["id"]}])]
-            item["adjustment_offers"] = [offers[key] for key in keys]
-        public["history"].append(item)
+    public["history"] = history_view(state, state["history"], now)
+    if lesson := study_session.view(state):
+        public["lesson_session"] = lesson
     current = adjustments.active(state, time.time())
     if current:
         public["adjustments"] = current
     public["exercise"] = public_exercise(state["exercise"])
     public["learning"] = continuity.observations(state)
+    public["mastery"] = evidence.mastery(state)
     public["reviews"] = continuity.reviews(state, now, public["learning"])
     return public
+
+
+def history_view(state, rows, now):
+    offers = adjustments.view_offers(state, now)
+    hidden = evidence.unavailable_sources(state)
+    result = []
+    for row in rows:
+        item = {k: v for k, v in row.items() if not k.startswith("_")}
+        if row.get("id") and row.get("outcome"):
+            item["reference"] = evidence.reference(state, row, hidden)
+        if row.get("adjustment_offer"):
+            keys = [entry["id"] for entry in row.get("_offers", [{"id": row["id"]}])]
+            item["adjustment_offers"] = [offers[key] for key in keys]
+        result.append(item)
+    return result
 
 
 @app.get("/api/coaches")
@@ -325,6 +338,8 @@ def manage(cid: str, data: Manage, user=Depends(owner)):
                 appointments.cancel(con, cid, purge=action == "purge")
                 appointments.close_review(s)
                 s["_project_epoch"] = s.get("_project_epoch", 0) + 1
+                if s.get("_lesson_session"):
+                    s["_lesson_session"]["status"] = "stale"
                 adjustments.invalidate(s, all_offers=True)
                 s.pop("routine", None)
                 s.pop("_adjustments", None)
@@ -492,17 +507,14 @@ def week(minutes: int = 10, user=Depends(owner)):
         dict(
             coach=cid,
             project=item["id"],
-            date=item["next_review"],
+            date=item.get("next_review") or today.isoformat(),
             title=item["spec"]["title"],
             criterion=item["transfer"]["criterion"],
         )
         for cid, state in states
         for item in state.get("_projects", {}).values()
-        if item.get("next_review")
-        and item["next_review"] <= end
-        and item.get("transfer")
-        and item["status"] != "archived"
-        and projects.valid(state, item)
+        if projects.transfer_state(state, item) == "ready"
+        and (item.get("next_review") or today.isoformat()) <= end
     ]
     return dict(
         starts_on=today.isoformat(),
@@ -511,36 +523,54 @@ def week(minutes: int = 10, user=Depends(owner)):
         known=calendar,
         deferred=deferred,
         project_reviews=transfer_reviews,
+        project_practice=[
+            advice | {"coach": cid}
+            for cid, state in states
+            if (advice := coaching.project_practice(state))
+        ],
     )
 
 
 @app.get("/api/device-reminders")
 def device_reminders(user=Depends(owner)):
     now = time.time()
+    local_day = day(now)
     items = []
+    late = []
     with db() as con:
         con.execute("BEGIN")
         rows = con.execute(
-            "SELECT c.id,c.state,a.due FROM coaches c JOIN appointments a ON a.coach=c.id "
-            "WHERE c.owner=? AND a.due>? ORDER BY a.due,c.id LIMIT 100",
-            (user, now),
+            "SELECT c.id,c.state,a.due FROM coaches c LEFT JOIN appointments a ON a.coach=c.id "
+            "WHERE c.owner=? AND (a.due IS NOT NULL OR json_type(c.state, '$._adjustments.reminder')='object') "
+            "ORDER BY a.due IS NULL,a.due,c.id LIMIT 100",
+            (user,),
         )
         for cid, raw, due in rows:
             state = json.loads(raw)
             temporary = adjustments.active(state, now).get("reminder")
-            if (
-                state.get("pending")
-                or appointments.quiet(con, cid)
-                or not (state.get("routine") or temporary)
-            ):
+            if state.get("pending") or appointments.quiet(con, cid):
                 continue
-            result = dict(
-                coach=cid,
-                due=int(due * 1000),
-                version=f"{state.get('_routine_revision', 0)}-{(temporary or {}).get('id', 'routine')}",
+            version = state.get("_routine_revision", 0)
+            temporary_due = adjustments.due_at(temporary) if temporary else None
+            routine = state.get("routine")
+            label = temporary["id"] if temporary else "routine"
+            passed = (
+                temporary_due if temporary else appointments.on_day(routine, local_day)
             )
-            items.append(result)
-    return {"account": digest("device reminder:" + user), "items": items}
+            if passed and passed <= now and day(passed) == local_day:
+                late.append(
+                    dict(
+                        coach=cid, due=int(passed * 1000), version=f"{version}-{label}"
+                    )
+                )
+            if due and due > now and (state.get("routine") or due == temporary_due):
+                offer_id = temporary["id"] if due == temporary_due else "routine"
+                items.append(
+                    dict(
+                        coach=cid, due=int(due * 1000), version=f"{version}-{offer_id}"
+                    )
+                )
+    return {"account": digest("device reminder:" + user), "items": items, "late": late}
 
 
 @app.get("/api/journal")
@@ -859,6 +889,38 @@ def get(cid: str, user=Depends(owner)):
         return result
 
 
+@app.get("/api/coaches/{cid}/resume")
+def recover_session(cid: str, user=Depends(owner)):
+    with db() as con:
+        con.execute("BEGIN")
+        state = read(con, user, cid)
+        node = (state.get("exercise") or {}).get("node") or state["current"]
+        result = study_session.recovery(state, coaching.next_practice(state, node))
+        if letter := appointments.latest(con, cid, state):
+            result["letter"] = letter
+        return result
+
+
+@app.get("/api/coaches/{cid}/history")
+def history_page(
+    cid: str,
+    before: int | None = Query(default=None, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    user=Depends(owner),
+):
+    with db() as con:
+        state = read(con, user, cid)
+    total = len(state["history"])
+    stop = total if before is None else min(before, total)
+    start = max(0, stop - limit)
+    return {
+        "revision": state["revision"],
+        "total": total,
+        "before": start or None,
+        "items": history_view(state, state["history"][start:stop], time.time()),
+    }
+
+
 class Agreement(Record):
     revision: int = Field(ge=0)
     routine: Routine | None
@@ -873,6 +935,7 @@ class TemporaryChange(Record):
     revision: int = Field(ge=0)
     offer: Key | None = None
     undo: Key | None = None
+    request_id: Key | None = None
 
 
 @app.post("/api/coaches/{cid}/adjustment")
@@ -882,6 +945,21 @@ def set_adjustment(cid: str, data: TemporaryChange, user=Depends(owner)):
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
         state = read(con, user, cid)
+        fingerprint = digest(data.model_dump_json())
+        if data.request_id:
+            previous = state.get("_adjustment_requests", {}).get(data.request_id)
+            if previous:
+                if previous != fingerprint:
+                    raise HTTPException(
+                        409, {"code": "request_conflict", "message": "请求编号冲突"}
+                    )
+                return coach_view(state)
+            if any(
+                r["id"] == data.request_id for r in state["history"]
+            ) or receipts.get(con, cid, data.request_id, time.time()):
+                raise HTTPException(
+                    409, {"code": "request_conflict", "message": "请求编号冲突"}
+                )
         if state["revision"] != data.revision:
             raise HTTPException(409, "对话已更新，请刷新")
         now = time.time()
@@ -920,6 +998,8 @@ def set_adjustment(cid: str, data: TemporaryChange, user=Depends(owner)):
                 appointments.cancel(con, cid)
             appointments.set_due(con, cid, state, now)
         state["revision"] += 1
+        if data.request_id:
+            state.setdefault("_adjustment_requests", {})[data.request_id] = fingerprint
         con.execute(
             "UPDATE coaches SET state=? WHERE id=? AND owner=?",
             (packed(state), cid, user),
@@ -1066,7 +1146,9 @@ def resolved_launch(con, user, cid, state, choice, now):
                 break
             if item["launch"] | {"origin": choice.origin} == raw:
                 return item
-    raise HTTPException(409, "练习安排已变化，请刷新")
+    raise HTTPException(
+        409, {"code": "launch_stale", "message": "练习安排已变化，请刷新"}
+    )
 
 
 @app.post("/api/coaches/{cid}/launch")
@@ -1075,7 +1157,7 @@ def start_launch(cid: str, data: launch.Request, user=Depends(owner)):
     if choice.kind in ("practice", "review", "letter"):
         if data.response:
             raise HTTPException(422, "请打开原题后再作答")
-        return turn(
+        result = turn(
             cid,
             Turn(
                 command="interview",
@@ -1086,24 +1168,40 @@ def start_launch(cid: str, data: launch.Request, user=Depends(owner)):
             ),
             user,
         )
+        return result | {"response_type": "coach", "launch_kind": choice.kind}
     with db() as con:
         con.execute("BEGIN IMMEDIATE" if data.response else "BEGIN")
         state = read(con, user, cid)
+        if data.request_id in state.get("_adjustment_requests", {}) or receipts.get(
+            con, cid, data.request_id, time.time()
+        ):
+            raise HTTPException(
+                409, {"code": "request_conflict", "message": "请求编号冲突"}
+            )
         fingerprint = digest(data.model_dump_json())
         for row in state["history"]:
             if row["id"] == data.request_id:
                 if row.get("fingerprint") != fingerprint:
-                    raise HTTPException(409, "请求编号冲突")
+                    raise HTTPException(
+                        409, {"code": "request_conflict", "message": "请求编号冲突"}
+                    )
                 return {
+                    "response_type": "action",
                     "revision": state["revision"],
                     "kind": "warmup",
                     "record": row["id"],
+                    "node": row["focus"],
+                    "minutes": row["minutes"],
+                    "prompt": row["question"],
                 }
         if data.revision != state["revision"]:
-            raise HTTPException(409, "练习安排已变化，请刷新")
+            raise HTTPException(
+                409, {"code": "launch_stale", "message": "练习安排已变化，请刷新"}
+            )
         now = time.time()
         item = resolved_launch(con, user, cid, state, choice, now)
         result = dict(
+            response_type="action",
             kind=choice.kind,
             node=item["node"],
             minutes=item["minutes"],
@@ -1113,6 +1211,14 @@ def start_launch(cid: str, data: launch.Request, user=Depends(owner)):
             raise HTTPException(422, "请在原题作答")
         if choice.kind == "resume":
             result["exercise"] = public_exercise(state["exercise"])
+        elif choice.kind == "lesson":
+            target = next(n for n in state["plan"]["nodes"] if n["id"] == choice.node)
+            lesson = target.get("lesson")
+            result["lesson"] = (
+                {k: v for k, v in lesson.items() if k != "criterion_ids"}
+                if lesson
+                else None
+            )
         elif choice.kind == "warmup":
             result["prompt"] = launch.prompt(state, item)
             if data.response:
@@ -1157,7 +1263,76 @@ def evidence_detail(cid: str, source: Key, user=Depends(owner)):
         state = read(con, user, cid)
     if not (row := evidence.assessment(state, source)):
         raise HTTPException(404, "作答不存在")
-    return evidence.detail(state, row)
+    return evidence.detail(state, row) | {
+        "reference": evidence.reference(state, row, evidence.unavailable_sources(state))
+    }
+
+
+@app.get("/api/coaches/{cid}/evidence/{source}/reference")
+def evidence_reference(
+    cid: str,
+    source: Key,
+    node: Key,
+    scope: str,
+    revision: int,
+    criterion: str | None = None,
+    criterion_index: int | None = Query(default=None, ge=0, le=4),
+    user=Depends(owner),
+):
+    with db() as con:
+        state = read(con, user, cid)
+    row = evidence.assessment(state, source)
+    if state["revision"] != revision:
+        raise HTTPException(409, "练习依据已更新，请刷新")
+    reference = (
+        evidence.reference(state, row, evidence.unavailable_sources(state))
+        if row
+        else {}
+    )
+    if (
+        not row
+        or row["node"] != node
+        or row.get("scope") != scope
+        or (
+            not reference["quotable"]
+            and (reference["status"] != "limited" or criterion_index is None)
+        )
+        or (
+            criterion is not None
+            and not any(
+                title == criterion and mark["result"] != "met"
+                for _, title, mark in continuity.marked_criteria(
+                    row, next(n for n in state["plan"]["nodes"] if n["id"] == node)
+                )
+            )
+        )
+    ):
+        raise HTTPException(404, "练习依据已失效")
+    if criterion_index is not None:
+        marks = row.get("marks", [])
+        if criterion_index >= len(marks) or str(criterion_index) in evidence.decisions(
+            state, source
+        ):
+            raise HTTPException(404, "练习依据已失效")
+        if not reference["quotable"]:
+            return dict(
+                source=source,
+                node=node,
+                scope=scope,
+                criterion_index=criterion_index,
+                mark={k: marks[criterion_index][k] for k in ("title", "result")},
+                reference=reference,
+            )
+    return dict(
+        source=source,
+        node=node,
+        criterion_index=criterion_index,
+        scope=scope,
+        criterion=criterion,
+        excerpt=(row.get("user") or (row.get("media") or {}).get("transcript") or "")[
+            :240
+        ],
+    )
 
 
 @app.post("/api/coaches/{cid}/evidence/{source}")
@@ -1181,15 +1356,21 @@ def change_evidence(cid: str, source: Key, data: evidence.Change, user=Depends(o
             action=data.action, note=data.note, criterion=data.criterion, at=time.time()
         )
         state["revision"] += 1
-        appointments.invalidate_node(con, cid, row["node"])
+        hidden = evidence.unavailable_sources(state)
+        for node in {
+            r.get("node")
+            for r in state["history"]
+            if r.get("id") in hidden and r.get("node")
+        }:
+            appointments.invalidate_node(con, cid, node)
+        ex = state.get("exercise") or {}
+        if ex.get("based_on") in hidden:
+            state["exercise"] = ex.get("suspended")
         profile = json.loads(
             con.execute("SELECT profile FROM users WHERE name=?", (user,)).fetchone()[0]
         )
-        profile["evidence"] = [
-            item
-            for item in profile.get("evidence", [])
-            if not (item.get("coach") == cid and item.get("source") == source)
-        ]
+        if state["plan"]:
+            reconcile_evidence(profile, cid, state)
         con.execute(
             "UPDATE users SET profile=?,epoch=epoch+1 WHERE name=?",
             (packed(profile), user),
@@ -1205,12 +1386,13 @@ def reconcile_evidence(profile, cid, state):
     """Only count independent submissions still valid for this coach's current map."""
     nodes = {n["id"]: n for n in state["plan"]["nodes"]}
     valid = {}
+    hidden = evidence.unavailable_sources(state)
     for row in state["history"]:
         key = row.get("node")
         if (
             key in state["done"]
             and row.get("outcome") == "pass"
-            and not evidence.is_affected(state, row["id"])
+            and row["id"] not in hidden
             and not row.get("review")
             and row.get("scope")
             and row.get("scope") == state.get("scopes", {}).get(key)
@@ -1287,7 +1469,9 @@ def turn_receipt(cid: str, rid: Key, user=Depends(owner)):
     with db() as con:
         con.execute("BEGIN")
         state = read(con, user, cid)
-        if any(row["id"] == rid for row in state["history"]):
+        if rid in state.get("_adjustment_requests", {}) or any(
+            row["id"] == rid for row in state["history"]
+        ):
             return {"status": "completed", "revision": state["revision"]}
         ticket = receipts.get(con, cid, rid, time.time())
     return {
@@ -1319,6 +1503,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
     }
     if not t.quote_id:
         exclude.add("quote_id")
+    if t.lesson_action is None:
+        exclude.add("lesson_action")
+    if t.lesson_criterion is None:
+        exclude.add("lesson_criterion")
     if t.thinking:
         exclude.add("thinking")
     planned = None
@@ -1348,6 +1536,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
     try:
         with db() as con:
             s = read(con, user, cid)
+            if t.request_id in s.get("_adjustment_requests", {}):
+                raise HTTPException(
+                    409, {"code": "request_conflict", "message": "请求编号冲突"}
+                )
             row = con.execute(
                 "SELECT profile,epoch FROM users WHERE name=?", (user,)
             ).fetchone()
@@ -1428,7 +1620,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 raise HTTPException(422, str(exc))
         if t.quote_id and (
             t.command != "talk"
-            or evidence.is_affected(s, t.quote_id)
+            or t.quote_id in evidence.unavailable_sources(s)
             or not any(r["id"] == t.quote_id for r in s["history"])
         ):
             raise HTTPException(422, "引用的消息不存在")
@@ -1470,6 +1662,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         offers = []
         project_offer = None
         clarification = None
+        lesson_action = None
+        previous_exercise = s["exercise"]
         try:
             if t.uploads:
                 report("正在阅读材料")
@@ -1498,7 +1692,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     )
                 )
             )
-            if plain:
+            lesson_action = study_session.requested(t, plain)
+            if plain and not lesson_action:
                 offers = adjustments.proposals(s, t.text, time.time())
                 if not offers:
                     clarification = adjustments.clarification(s, t.text)
@@ -1508,7 +1703,15 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     and (proposal := projects.explicit(s, t.text))
                 ):
                     project_offer = projects.make_offer(s, proposal)
-            if offers:
+            if lesson_action:
+                try:
+                    reply = study_session.control(
+                        s, lesson_action, time.time(), t.lesson_criterion
+                    )
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc)) from None
+                decision, refs = Decision(action="teach", reply=reply), []
+            elif offers:
                 decision, refs = (
                     Decision(
                         action="teach",
@@ -1569,6 +1772,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         event = s["history"][-1]
+        if lesson_action:
+            event["lesson_action"] = lesson_action
+        else:
+            study_session.advance(s, previous_exercise, t.command, event)
         if offers:
             event["adjustment_offer"] = offers[0]
             event["_offers"] = [

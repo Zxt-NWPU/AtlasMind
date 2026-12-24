@@ -306,11 +306,14 @@ def test_stop_nagging_until_read(core):
     c, _ = core
     p = add(c)
     schedule(c, p)
+    assert len(c.get("/api/device-reminders").json()["items"]) == 1
     for _ in range(5):
         tick(due())
     s = c.get(p).json()
     assert len(s["mail"]) == 3 and s["letter"]["quiet"]
+    assert c.get("/api/device-reminders").json()["items"] == []
     assert c.post(p + "/letters/" + s["letter"]["id"] + "/read").is_success
+    assert len(c.get("/api/device-reminders").json()["items"]) == 1
     tick(due())
     assert len(c.get(p).json()["mail"]) == 4
 

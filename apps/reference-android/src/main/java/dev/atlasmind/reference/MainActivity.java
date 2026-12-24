@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String reminderAccount;
     private String reminderCoach;
+    private boolean remindersSynced;
     private final Runnable pollReminders = new Runnable() {
         @Override public void run() {
             refreshReminders();
@@ -122,7 +123,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void sync(String data) {
             runOnUiThread(() -> {
                 if (page == null || !HOME.equals(page.getUrl()) || data == null || data.length() > 30000) return;
-                PracticeReminder.replace(MainActivity.this, data);
+                PracticeReminder.replace(MainActivity.this, data, !remindersSynced);
+                remindersSynced = true;
                 if (reminderCoach == null) return;
                 try {
                     String account = new JSONObject(data).optString("account");

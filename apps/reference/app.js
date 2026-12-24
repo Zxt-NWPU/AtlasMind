@@ -72,9 +72,11 @@ async function api(path, data, blob = false) {
       login();
     }
     let m = await response.json().catch(() => ({}));
-    const error = new Error(
-      typeof m.detail === "string" ? m.detail : "连接失败，请稍后重试",
-    );
+    const detail = m.detail;
+    const error = new Error(typeof detail === "string" ? detail :
+      detail?.message || "连接失败，请稍后重试");
+    error.code = detail?.code;
+    error.prerequisites = detail?.prerequisites;
     error.status = response.status;
     throw error;
   }

@@ -158,8 +158,14 @@ def run(page, base):
     assert page.evaluate("""() => {
       const t = {node:'a', source:'r1', focus:'节奏'};
       const d = {scopes:{a:'v1'}, history:[{id:'r1', node:'a', scope:'v1',
-        outcome:'retry', user:'原回答', marks:[{title:'节奏',result:'partial'}]}]};
+        outcome:'retry', user:'原回答', reference:{quotable:true}, marks:[{title:'节奏',result:'partial'}]}]};
       if (agendaProof(t,d)?.answer !== '原回答') return false;
+      delete t.source;
+      if (agendaProof(t,d)) return false;
+      t.source = 'r1';
+      d.history[0].reference.quotable = false;
+      if (agendaProof(t,d)) return false;
+      d.history[0].reference.quotable = true;
       d.history[0].scope = 'old';
       if (agendaProof(t,d)) return false;
       d.history[0].scope = 'v1'; d.history[0].exercise = {rehearsal:true};
@@ -167,7 +173,12 @@ def run(page, base):
     }""")
 
     # Explicit review sends one bound request; a failed POST is never replayed.
-    review = {**tasks[0], "review": True, "targeted": False, "warmup": False}
+    review = {
+        **{k: v for k, v in tasks[0].items() if k != "launch"},
+        "review": True,
+        "targeted": False,
+        "warmup": False,
+    }
     page.evaluate("void loadAgenda(10)")
     wait_held(10)
     held[9].fulfill(json=[review])
@@ -196,8 +207,7 @@ def run(page, base):
     assert posts[0]["revision"] == state["revision"]
     assert page.get_by_label("消息", exact=True).input_value() == "保留草稿"
 
-    # The existing /today payload carries focus but not source. Match the
-    # matching gap through the coach detail without fabricating an answer.
+    # Legacy launch fallback can use a source when the coach explicitly authorizes it.
     key = review["node"]
     criterion = "换弦时节拍不断"
     detail = {
@@ -211,6 +221,7 @@ def run(page, base):
                 "scope": state["scopes"][key],
                 "user": "在第三拍停了一下",
                 "outcome": "retry",
+                "reference": {"status": "active", "quotable": True},
                 "marks": [
                     {"title": criterion, "result": "partial", "reason": "有停顿"}
                 ],
@@ -223,7 +234,9 @@ def run(page, base):
     page.route(path, lambda route: route.fulfill(json=detail))
     page.evaluate("void growth()")
     wait_held(11)
-    held[10].fulfill(json=[{**review, "targeted": True, "focus": criterion}])
+    held[10].fulfill(
+        json=[{**review, "targeted": True, "focus": criterion, "source": "r2"}]
+    )
     page.locator(".agendaBasis summary").click()
     page.locator(".agendaEvidence").get_by_text(
         "在第三拍停了一下", exact=False
@@ -237,7 +250,7 @@ def run(page, base):
     assert page.evaluate("""() => {
       const t = {node:'a', basis:{criterion:'节奏',source:'r2',reason:'repeat_gap'}};
       const d = {scopes:{a:'v1'},history:[{id:'r2', node:'a', scope:'v1', user:'原作',
-        outcome:'retry',marks:[{title:'节奏',result:'missing'}]}]};
+        outcome:'retry',reference:{quotable:true},marks:[{title:'节奏',result:'missing'}]}]};
       if (agendaProof(t,d)?.answer !== '原作') return false;
       t.basis.source = 'stale';
       return !agendaProof(t,d);

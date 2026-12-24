@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>练习联调</title></head>
+<body>
+<main>
+  <h1>练习联调</h1>
+  <label>消息 <input id="message"></label><button id="send">发送</button>
+  <section id="offers" aria-label="待确认"></section>
+  <button id="agenda">查看今日安排</button>
+  <button id="launch">开始练习</button>
+  <label>作答 <textarea id="answer"></textarea></label>
+  <button id="save">记录动作</button>
+  <button id="refresh">重新读取</button>
+  <button id="pause">暂停小课</button><button id="resume">继续小课</button>
+  <button id="prepare">准备复验题</button>
+  <p id="prompt"></p><output id="status"></output>
+</main>
+<script>
+let ownerToken, coach, state, ticket, projectRoute;
+const field = (id) => document.getElementById(id);
+const requestId = () => crypto.randomUUID().replaceAll("-", "");
+const path = () => "coaches/" + coach;
+const show = (text) => field("status").textContent = text;
+
+async function call(route, payload) {
+  const response = await fetch("/api/" + route, {
+    method: payload ? "POST" : "GET",
+    headers: {Authorization: "Bearer " + ownerToken, "Content-Type": "application/json"},
+    body: payload && JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.detail?.message || result.detail);
+  return result;
+}
+
+function render() {
+  const offers = state.history.flatMap((row) => row.adjustment_offers || []);
+  field("offers").replaceChildren();
+  for (const offer of offers.filter((item) => ["confirmed", "confirmable"].includes(item.status))) {
+    const button = document.createElement("button");
+    const operation = offer.status === "confirmed" ? "undo" : "offer";
+    button.textContent = (operation === "undo" ? "撤销" : "确认") + (offer.kind === "minutes" ? "限时" : "重点");
+    button.onclick = async () => guarded(async () => {
+      state = await call(path() + "/adjustment", {
+        revision: state.revision, request_id: requestId(), [operation]: offer.id
+      });
+      render();
+    });
+    field("offers").append(button);
+  }
+}
+
+async function guarded(run) {
+  try { await run(); } catch (error) { show(error.message); }
+}
+async function mount(token, target) {
+  ownerToken = token;
+  coach = target;
+  state = await call(path());
+  render();
+  show("已连接");
+}
+
+field("send").onclick = () => guarded(async () => {
+  state = await call(path() + "/turn", {
+    revision: state.revision, request_id: requestId(), text: field("message").value
+  });
+  render();
+});
+field("agenda").onclick = () => guarded(async () => {
+  ticket = (await call("today?minutes=30")).find((item) => item.coach === coach);
+  show(ticket ? ticket.minutes + " 分钟" : "今天无新安排");
+});
+field("launch").onclick = () => guarded(async () => {
+  const response = await call(path() + "/launch", {
+    revision: ticket.revision, launch: ticket.launch, request_id: requestId()
+  });
+  field("prompt").textContent = response.prompt || response.exercise?.prompt || "";
+  show(response.kind || response.launch_kind);
+});
+field("save").onclick = () => guarded(async () => {
+  const id = requestId();
+  try {
+    const recorded = await call(path() + "/launch", {
+      revision: ticket.revision, launch: ticket.launch, request_id: id, response: field("answer").value
+    });
+    show(recorded.record ? "已记录" : "作答待核对");
+  } catch (err) {
+    // Re-read the original request. This path never resubmits.
+    try { show((await call(path() + "/turns/" + id)).status); } catch { show("作答待核对"); }
+  }
+});
+field("refresh").onclick = () => guarded(async () => {
+  const recovered = await call(path() + "/resume");
+  field("prompt").textContent = recovered.exercise?.prompt || "";
+  show(recovered.lesson_session?.status || "已重新读取");
+});
+for (const action of ["pause", "resume"]) {
+  field(action).onclick = () => guarded(async () => {
+    state = await call(path() + "/turn", {
+      revision: (await call(path() + "/resume")).revision,
+      request_id: requestId(), lesson_action: action
+    });
+    field("prompt").textContent = state.exercise?.prompt || "";
+    show(state.lesson_session?.status || "没有活动小课");
+  });
+}
+
+field("prepare").onclick = () => guarded(async () => {
+  const before = await call(projectRoute);
+  const parent = before.project.submissions.findLast((row) => row.kind === "draft");
+  const ready = await call(projectRoute, {
+    revision: before.revision, version: before.project.version, parent: parent.id,
+    action: "prepare_transfer", request_id: requestId()
+  });
+  field("prompt").textContent = ready.project.transfer?.question || "";
+  show(ready.project.transfer_state);
+});
+</script>
+</body>
+</html>

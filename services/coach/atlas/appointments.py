@@ -10,7 +10,7 @@ import sqlite3
 import time
 from uuid import uuid4
 from .review import BEIJING, attempts, day, outcome
-from . import adjustments, session_plan
+from . import adjustments, coaching, session_plan
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS appointments(coach TEXT PRIMARY KEY, due REAL NOT NULL);
@@ -32,6 +32,14 @@ def following(routine, now):
         if d.isoweekday() in routine["days"] and d.timestamp() > now:
             return d.timestamp()
     raise ValueError("需要选择星期")
+
+
+def on_day(routine, local_day):
+    if routine and local_day.isoweekday() in routine["days"]:
+        return datetime.combine(
+            local_day, clock_time.fromisoformat(routine["clock"]), BEIJING
+        ).timestamp()
+    return None
 
 
 def cancel(con, cid, *, purge=False):
@@ -131,6 +139,11 @@ def compose(state, now, minutes=None):
             if task["task"] != task["title"]
             else "今天来练" + title + "吧。"
         )
+    project = None
+    if not ready and not state["exercise"] and not task.get("warmup"):
+        project = coaching.project_practice(state, task["node"])
+        if project:
+            text = "上次作品里，先核对「" + project["standard"] + "」这一项。"
     if task.get("warmup") and not state["exercise"]:
         text = f"今天先用 {budget} 分钟热身。" + text
     return dict(
@@ -139,6 +152,15 @@ def compose(state, now, minutes=None):
         scope=state["scopes"][task["node"]],
         exercise=(state["exercise"] or {}).get("id"),
         attempt=latest_attempt(state, task["node"]),
+        **(
+            {
+                "project_practice": {
+                    k: project[k] for k in ("project", "version", "source", "criterion")
+                }
+            }
+            if project
+            else {}
+        ),
     )
 
 
@@ -178,16 +200,9 @@ def deliver(con, now):
             con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
             continue
         # On restart skip past days but still deliver today's agreed session once.
-        ordinary = (
-            following(
-                routine,
-                datetime.combine(day(now), clock_time.min, BEIJING).timestamp() - 1,
-            )
-            if routine
-            else None
-        )
+        ordinary = on_day(routine, day(now))
         latest = adjustments.due_at(snooze) if snooze else ordinary
-        if day(latest) == day(now) and latest <= now and not quiet(con, cid):
+        if latest and day(latest) == day(now) and latest <= now and not quiet(con, cid):
             if owner not in accounts:
                 accounts[owner] = [
                     (key, json.loads(stored))
@@ -223,6 +238,11 @@ def deliver(con, now):
 
 def current(state, body, now=None):
     key = body["node"]
+    project = body.get("project_practice")
+    if project:
+        advice = coaching.project_practice(state, key)
+        if not advice or any(advice[k] != value for k, value in project.items()):
+            return False
     return bool(
         (
             state.get("routine")

@@ -1,0 +1,270 @@
+{
+  "lesson": {
+    "request": {
+      "launch": {
+        "kind": "lesson",
+        "node": "pitch_1",
+        "minutes": 3,
+        "budget": 30,
+        "day": "2026-12-21",
+        "origin": "today"
+      },
+      "revision": 0,
+      "request_id": "sample_lesson"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "action",
+      "kind": "lesson",
+      "revision": 0,
+      "minutes": 3,
+      "node": "pitch_1",
+      "lesson": {
+        "objective": "让不了解项目的人听懂谁在什么场景遇到了什么困难。",
+        "steps": [
+          "选一位具体使用者，写下他上次受阻的瞬间。",
+          "删掉技术名词，把问题压缩成一句话。"
+        ],
+        "criteria": [
+          "描述可观察的困难",
+          "说清具体对象和场景"
+        ],
+        "example": "初学者跟着视频能弹，一关视频就接不上下一小节。",
+        "pitfall": "开场罗列框架会挤掉用户的真实处境。",
+        "minutes": 3
+      }
+    }
+  },
+  "resume": {
+    "request": {
+      "launch": {
+        "kind": "resume",
+        "node": "pitch_1",
+        "minutes": 3,
+        "budget": 30,
+        "day": "2026-12-21",
+        "origin": "today"
+      },
+      "revision": 1,
+      "request_id": "sample_resume"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "action",
+      "kind": "resume",
+      "revision": 1,
+      "minutes": 3,
+      "node": "pitch_1",
+      "exercise": {
+        "title": "答辩",
+        "prompt": "你服务谁？",
+        "criteria": [
+          "描述可观察的困难",
+          "说清具体对象和场景"
+        ],
+        "kind": "dialogue",
+        "items": [],
+        "id": "08ae3c7e459d4994bab707426945c53e",
+        "node": "pitch_1",
+        "review": false,
+        "path": [],
+        "criterion_ids": [
+          "observable_difficulty",
+          "target_audience"
+        ]
+      }
+    }
+  },
+  "offers": [
+    {
+      "kind": "minutes",
+      "minutes": 1,
+      "starts_on": "2026-12-21",
+      "ends_on": "2026-12-21",
+      "id": "r1",
+      "status": "confirmable",
+      "applies_to": "account_today"
+    }
+  ],
+  "warmup": {
+    "request": {
+      "launch": {
+        "kind": "warmup",
+        "node": "pitch_1",
+        "minutes": 1,
+        "budget": 30,
+        "day": "2026-12-21",
+        "origin": "today"
+      },
+      "revision": 3,
+      "request_id": "sample_warmup"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "action",
+      "kind": "warmup",
+      "revision": 3,
+      "minutes": 1,
+      "node": "pitch_1",
+      "prompt": "保留原题。只写下准备先做的第一步，或指出卡住的位置。"
+    }
+  },
+  "warmup_write": {
+    "request": {
+      "launch": {
+        "kind": "warmup",
+        "node": "pitch_1",
+        "minutes": 1,
+        "budget": 30,
+        "day": "2026-12-21",
+        "origin": "today"
+      },
+      "revision": 3,
+      "request_id": "sample_warmup_write",
+      "response": "先确定一个使用者"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "action",
+      "kind": "warmup",
+      "revision": 4,
+      "minutes": 1,
+      "node": "pitch_1",
+      "prompt": "保留原题。只写下准备先做的第一步，或指出卡住的位置。",
+      "record": "sample_warmup_write"
+    }
+  },
+  "expired": {
+    "request": {
+      "launch": {
+        "kind": "warmup",
+        "node": "pitch_1",
+        "minutes": 1,
+        "budget": 30,
+        "day": "2026-12-21",
+        "origin": "today"
+      },
+      "revision": 4,
+      "request_id": "sample_expired"
+    },
+    "status": 409,
+    "response": {
+      "detail": {
+        "code": "launch_stale",
+        "message": "练习安排已变化，请刷新"
+      }
+    }
+  },
+  "letter": {
+    "request": {
+      "launch": {
+        "kind": "letter",
+        "node": "pitch_1",
+        "minutes": 3,
+        "budget": 10,
+        "day": "2026-12-30",
+        "origin": "letter",
+        "letter_id": "2378937227114dc890d01b7542d63277"
+      },
+      "revision": 6,
+      "request_id": "sample_letter"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "coach",
+      "launch_kind": "letter",
+      "revision": 7,
+      "exercise": {
+        "title": "一句话说清痛点",
+        "prompt": "换成社区图书馆，你能指出谁在哪里卡住了吗？",
+        "criteria": [
+          "描述可观察的困难",
+          "说清具体对象和场景"
+        ],
+        "kind": "dialogue",
+        "items": [],
+        "criterion_ids": [
+          "observable_difficulty",
+          "target_audience"
+        ],
+        "id": "2b4079323b2449dd9563221780c4e381",
+        "node": "pitch_1",
+        "review": true,
+        "path": [],
+        "letter": "2378937227114dc890d01b7542d63277"
+      }
+    }
+  },
+  "review": {
+    "request": {
+      "launch": {
+        "kind": "review",
+        "node": "pitch_1",
+        "minutes": 3,
+        "budget": 30,
+        "day": "2026-12-30",
+        "origin": "today"
+      },
+      "revision": 7,
+      "request_id": "sample_review"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "coach",
+      "launch_kind": "review",
+      "revision": 8,
+      "exercise": {
+        "title": "答辩",
+        "prompt": "你服务谁？",
+        "criteria": [
+          "描述可观察的困难",
+          "说清具体对象和场景"
+        ],
+        "kind": "dialogue",
+        "items": [],
+        "id": "a55419e9d5a9462fbd891d4d2f21c4c0",
+        "node": "pitch_1",
+        "review": true,
+        "path": [],
+        "criterion_ids": [
+          "observable_difficulty",
+          "target_audience"
+        ]
+      }
+    }
+  },
+  "practice": {
+    "request": {
+      "launch": {
+        "kind": "practice",
+        "node": "uke_2",
+        "minutes": 5,
+        "budget": 30,
+        "day": "2026-12-30",
+        "origin": "today"
+      },
+      "revision": 2,
+      "request_id": "sample_practice"
+    },
+    "status": 200,
+    "response": {
+      "response_type": "coach",
+      "launch_kind": "practice",
+      "revision": 3,
+      "exercise": {
+        "title": "答辩",
+        "prompt": "你服务谁？",
+        "criteria": [
+          "七次换弦至少六次在第一拍按响",
+          "右手持续下扫"
+        ],
+        "kind": "dialogue",
+        "items": [],
+        "id": "100078953c4540b0983997be2bba099a",
+        "node": "uke_2",
+        "review": false,
+        "path": []
+      }
+    }
+  }
+}

@@ -61,14 +61,9 @@ function agendaProof(t, data) {
   const scope = data.scopes?.[t.node];
   if (!scope || (t.scope && t.scope !== scope)) return null;
   const criterion = t.basis?.criterion || t.focus;
-  const record = data.learning?.[t.node];
-  const gap = record?.gaps?.find(g => g.title === criterion);
-  const review = data.reviews?.find(r => r.node === t.node && r.focus === criterion);
-  // The current today endpoint omits source. Resolve it from the same scope,
-  // but never substitute another answer for a supplied, stale reference.
-  const source = t.basis?.source || t.source ||
-    (criterion ? gap?.source || review?.source : record?.source);
-  const row = data.history?.findLast(r => (!source || r.id === source) &&
+  const source = t.basis?.source || t.source;
+  if (!source) return null;
+  const row = data.history?.findLast(r => r.id === source && r.reference?.quotable === true &&
     r.node === t.node && r.scope === scope && r.outcome && !r.exercise?.rehearsal &&
     (!criterion || r.marks?.some(m => m.title === criterion &&
       ["missing", "partial"].includes(m.result))));

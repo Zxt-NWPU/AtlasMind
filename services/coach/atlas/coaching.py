@@ -1,5 +1,6 @@
 """Focus the teaching prompt on scoped practice without inferring mastery from chat."""
 
+from . import evidence, projects
 from .continuity import recall
 from .review import attempts as scoped_attempts, outcome
 
@@ -44,7 +45,7 @@ def guidance(state, node):
         (
             r
             for r in scoped_attempts(state, newest_first=True)
-            if (r.get("bridge") or {}).get("id") == node
+            if (r.get("bridge") or {}).get("id") == node and r.get("adjustment")
         ),
         None,
     )
@@ -55,6 +56,7 @@ def guidance(state, node):
         recent_first=rows,
         suggested_strategy=suggestion,
         memory=memory,
+        next_practice=next_practice(state, node),
     )
 
 
@@ -83,3 +85,79 @@ def observation(state, node):
         ),
         None,
     )
+
+
+def project_practice(state, node=None):
+    if state.get("pending"):
+        return None
+    hidden = evidence.unavailable_sources(state)
+    choices = []
+    for item in state.get("_projects", {}).values():
+        if item["status"] in ("archived", "complete") or not projects.valid(
+            state, item
+        ):
+            continue
+        if not item["submissions"]:
+            continue
+        row = item["submissions"][-1]
+        if any(ref["turn"] in hidden for ref in row.get("materials", [])):
+            continue
+        for mark in row["feedback"]["marks"]:
+            criterion = mark["criterion"]
+            standard = item["spec"]["criteria"][criterion]
+            if node is not None and standard["node"] != node:
+                continue
+            correction = row.get("corrections", {}).get(str(criterion))
+            if mark["result"] == "met" and not correction and not row["helped"]:
+                continue
+            value = dict(
+                kind="project",
+                project=item["id"],
+                version=item["version"],
+                source=row["id"],
+                node=standard["node"],
+                criterion=criterion,
+                standard=standard["text"],
+                strategy="clarify"
+                if correction
+                else "independent_retry"
+                if row["helped"]
+                else "contrast",
+            )
+            if correction:
+                value["user_correction"] = correction
+            elif quote := mark.get("quote"):
+                ref = mark.get("material")
+                location = row.get("materials", [])[ref] if ref is not None else None
+                if location:
+                    value["evidence"] = dict(quote=quote, material=location)
+                elif (offset := row["text"].find(quote)) >= 0:
+                    value["evidence"] = dict(quote=quote, offset=offset)
+            choices.append((row["at"], value))
+            break
+    return max(choices, key=lambda x: x[0])[1] if choices else None
+
+
+def next_practice(state, node):
+    if not node or state.get("pending"):
+        return None
+    prior = next(scoped_attempts(state, node, newest_first=True), None)
+    if suggestion := project_practice(state, node):
+        return suggestion
+    if not prior or not prior.get("id"):
+        return {"kind": "observe", "node": node}
+    result = outcome(prior)
+    marks = prior.get("marks", [])
+    missing = next(
+        ((i, mark) for i, mark in enumerate(marks) if mark["result"] != "met"), None
+    )
+    strategy = {
+        "pass": "new_context",
+        "assisted": "independent_retry",
+        "retry": "contrast",
+    }[result]
+    info = dict(kind="practice", source=prior["id"], node=node, strategy=strategy)
+    if missing:
+        i, mark = missing
+        info.update(criterion=mark.get("_criterion_index", i), standard=mark["title"])
+    return info

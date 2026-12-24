@@ -200,6 +200,7 @@ def run(page):
     page.evaluate(
         """() => attach([new File(['内容'], '附件.txt', {type:'text/plain'})])"""
     )
+    page.locator(".letter .letterMore summary").first.click()
     link = page.locator(".letter .mapEntry").first
     link.scroll_into_view_if_needed()
     top = page.locator("main").evaluate("el => el.scrollTop")

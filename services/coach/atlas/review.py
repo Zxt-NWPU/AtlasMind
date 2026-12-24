@@ -1,7 +1,7 @@
 """Node-scoped practice intervals. A repeat on the same Beijing day is not a new day."""
 
 from datetime import datetime, timedelta, timezone
-from .evidence import filtered_attempt
+from .evidence import decisions, dependencies, filtered_attempt, unavailable_sources
 
 BEIJING = timezone(timedelta(hours=8))
 
@@ -12,6 +12,7 @@ def day(at):
 
 def attempts(state, node=None, *, newest_first=False):
     scopes = state.get("scopes", {})
+    hidden = unavailable_sources(state)
     rows = reversed(state["history"]) if newest_first else state["history"]
     return (
         kept
@@ -20,6 +21,8 @@ def attempts(state, node=None, *, newest_first=False):
         and row.get("scope")
         and row["scope"] == scopes.get(row.get("node"))
         and (node is None or node == row["node"])
+        and not any(dep in hidden for dep in dependencies(row))
+        and (row.get("id") not in hidden or decisions(state, row.get("id")))
         and (kept := filtered_attempt(state, row)) is not None
     )
 
