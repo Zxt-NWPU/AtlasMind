@@ -57,34 +57,55 @@ function toast(text) {
   $("#notice").hidden = false;
   timer = setTimeout(() => ($("#notice").hidden = true), 4000);
 }
+const apiRequests = new Set();
 async function api(path, data, blob = false) {
-  const response = await fetch("/api/" + path, {
-    method: data ? "POST" : "GET",
-    headers: {
-      Authorization: "Bearer " + (token || ""),
-      "Content-Type": "application/json",
-    },
-    body: data ? JSON.stringify(data) : undefined,
-  });
-  if (!response.ok) {
-    if (response.status === 401 && token) {
-      clearSession();
-      login();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), data ? 180000 : 20000);
+  apiRequests.add(controller);
+  try {
+    const response = await fetch("/api/" + path, {
+      method: data ? "POST" : "GET",
+      headers: {
+        Authorization: "Bearer " + (token || ""),
+        "Content-Type": "application/json",
+      },
+      body: data ? JSON.stringify(data) : undefined,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      if (response.status === 401 && token) {
+        clearSession(true);
+        login();
+      }
+      let m = await response.json().catch(() => ({}));
+      const detail = m.detail;
+      const error = new Error(typeof detail === "string" ? detail :
+        detail?.message || "连接失败，请稍后重试");
+      error.code = detail?.code;
+      error.prerequisites = detail?.prerequisites;
+      error.status = response.status;
+      throw error;
     }
-    let m = await response.json().catch(() => ({}));
-    const detail = m.detail;
-    const error = new Error(typeof detail === "string" ? detail :
-      detail?.message || "连接失败，请稍后重试");
-    error.code = detail?.code;
-    error.prerequisites = detail?.prerequisites;
-    error.status = response.status;
+    return await (blob ? response.blob() : response.json());
+  } catch (error) {
+    if (error.name === "AbortError") {
+      const interrupted = new Error("连接中断或超时，请核对请求结果后重试。");
+      interrupted.code = "request_timeout";
+      throw interrupted;
+    }
     throw error;
+  } finally {
+    clearTimeout(timeout);
+    apiRequests.delete(controller);
   }
-  return blob ? response.blob() : response.json();
 }
-function clearSession() {
+function clearSession(preserveRequests = false) {
+  apiRequests.forEach(controller => controller.abort());
+  apiRequests.clear();
+  if (!preserveRequests && typeof historyClearRequests === "function") historyClearRequests();
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith("practice:") || key.startsWith("draft:"))
+    if (key.startsWith("practice:") || key.startsWith("draft:") ||
+      (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
   online = deep = true;
@@ -93,6 +114,7 @@ function clearSession() {
   removed = [];
   delete localStorage.atlasToken;
   token = null;
+  busy = false;
   account = null;
   cid = null;
   s = null;
@@ -203,6 +225,7 @@ async function enter(id) {
   cid = id;
   attempt = {};
   attachment = [];
+  if (typeof historyStart === "function") historyStart(true);
 
   chat();
 }
@@ -269,7 +292,7 @@ function replyTools(r, i) {
   </div>`;
 }
 function chatReplyMenu(i) {
-  return `<button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" onclick="messageOptions(${i})">${icon("more", 18)}</button>`;
+  return `<button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${esc(s.history[i].id)}" onclick="messageOptions(this.dataset.turn)">${icon("more", 18)}</button>`;
 }
 function bindMessageMenus() {
   const conversation = $(".conversation");
@@ -281,7 +304,7 @@ function bindMessageMenus() {
     if (!reply || event.target.closest("a,button,input,textarea")) return;
     event.preventDefault();
     cancel();
-    messageOptions(Number(reply.dataset.messageIndex));
+    messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex));
   };
   conversation.onpointerdown = (event) => {
     cancel();
@@ -291,7 +314,7 @@ function bindMessageMenus() {
     start = { x: event.clientX, y: event.clientY };
     hold = setTimeout(() => {
       if (!reply.isConnected || busy) return;
-      messageOptions(Number(reply.dataset.messageIndex));
+      messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex));
       const menu = $(".sheet");
       // The release can hit either the new backdrop or a menu item underneath
       // the held finger. Consume that touch click before it triggers an action.
@@ -309,22 +332,51 @@ function bindMessageMenus() {
   conversation.onpointerup = conversation.onpointercancel = cancel;
   conversation.addEventListener("scroll", cancel, { passive: true });
 }
-function messageOptions(i) {
+function messageOptions(turn) {
   if (busy) return;
+  const i = typeof turn === "string" ? historyIndex(turn) : turn;
   const r = s.history[i];
   if (!r) return;
+  const id = r.id;
   closeSheet();
-  sheet("消息操作", `<div class="chatMenu">
-    <button class="chatMenuRow messageSpeech" onclick="speak(${i},this)">${icon("speaker", 18)}朗读</button>
-    <button class="chatMenuRow" onclick="closeSheet();copyReply(${i})">${icon("copy", 18)}复制</button>
-    ${!s.pending ? `<button class="chatMenuRow" onclick="closeSheet();setQuote(${i})">${icon("quote", 18)}引用</button>` : ""}
-    <button class="chatMenuRow" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 18)}<span data-save-label>${saved(r) ? "取消收藏" : "收藏"}</span></button>
-    ${r.sources?.length ? `<button class="chatMenuRow" onclick="closeSheet();sources(${i})">${icon("book", 18)}查看参考资料（${r.sources.length}）</button>` : ""}
-    ${trace(r, i)}
-    ${r.outcome ? `<button class="chatMenuRow" onclick="practiceDetail(${i})">${icon("book", 18)}练习详情</button>` : ""}
-    ${r.command === "hint" && r.question ? `<details class="messageTask"><summary>查看原题</summary><p>${esc(r.question)}</p></details>` : ""}
-  </div>`);
-  whenClosed($(".sheet"), stopAudio);
+  sheet("消息操作", '<div class="chatMenu">' +
+    '<button class="chatMenuRow messageSpeech" data-msg-action="speak">' + icon("speaker", 18) + '朗读</button>' +
+    '<button class="chatMenuRow" data-msg-action="copy">' + icon("copy", 18) + '复制</button>' +
+    (!s.pending ? '<button class="chatMenuRow" data-msg-action="quote">' + icon("quote", 18) + '引用</button>' : "") +
+    '<button class="chatMenuRow" data-msg-action="save" aria-pressed="' + !!saved(r) + '">' +
+      icon("save", 18) + '<span data-save-label>' + (saved(r) ? "取消收藏" : "收藏") + '</span></button>' +
+    (r.sources?.length ? '<button class="chatMenuRow" data-msg-action="sources">' + icon("book", 18) +
+      '查看参考资料（' + r.sources.length + '）</button>' : "") +
+    trace(r, i) +
+    (r.outcome ? '<button class="chatMenuRow" data-msg-action="practice">' + icon("book", 18) + '练习详情</button>' : "") +
+    (typeof evidenceMenuItem === "function" ? evidenceMenuItem(i) : "") +
+    (r.command === "hint" && r.question ? '<details class="messageTask"><summary>查看原题</summary><p>' +
+      esc(r.question) + '</p></details>' : "") + '</div>');
+  const panel = $(".sheet");
+  panel.addEventListener("click", event => {
+    // Some detail hooks still accept full-history indices. Resolve the turn again
+    // if a refresh changed the list while this menu was open.
+    if (historyIndex(id) === i) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (historyIndex(id) < 0) toast("原消息已变化，请重新查看");
+    else messageOptions(id);
+  }, { capture: true });
+  panel.querySelectorAll("[data-msg-action]").forEach(button => {
+    button.onclick = () => {
+      const index = historyIndex(id);
+      if (index < 0) return toast("原消息已变化，请重新查看");
+      const action = button.dataset.msgAction;
+      if (action === "speak") return speak(index, button);
+      if (action === "save") return toggleSave(index, button);
+      closeSheet();
+      if (action === "copy") return copyReply(index);
+      if (action === "quote") return setQuote(index);
+      if (action === "sources") return sources(index);
+      if (action === "practice") return practiceDetail(index);
+    };
+  });
+  whenClosed(panel, stopAudio);
 }
 function lesson(r, i, inChat = false) {
   const quoted = r.quote_id && s.history.find((x) => x.id === r.quote_id);
@@ -356,9 +408,9 @@ function lesson(r, i, inChat = false) {
     ? `<div class="level">${outcome}</div>`
     : "";
   const reply = inChat
-    ? `<article class="response" data-message-index="${i}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div>${chatReplyMenu(i)}</article>`
+    ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div>${chatReplyMenu(i)}${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
     : `<article class="response">${header}${details}<div class="reply">${withRefs(r, i)}</div>
-      ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${replyTools(r, i)}</article>`;
+      ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${historyFixedActions(r)}${replyTools(r, i)}</article>`;
   const artifact = r.artifact
       ? `<button class="file" onclick="showDoc(${i})">${icon("book")}<span>${esc(r.artifact.title)}</span>${icon("next", 18)}</button>`
       : "";
@@ -383,6 +435,7 @@ function sources(i, focus) {
   $(".refList .highlight")?.scrollIntoView({ block: "nearest" });
 }
 function chat() {
+  if (typeof historyStart === "function") historyStart();
   closeSheet();
   stopAudio();
   const ex = s.exercise,
@@ -416,7 +469,7 @@ function chat() {
       extra += nextStage();
   }
   page(
-    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${adjustmentLink()}${planOffer(last)}${extra}</main>`,
+    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
     s.pending ? "" : composer(),
   );
   bindMessageMenus();
@@ -509,7 +562,9 @@ function toolsMenu() {
     `<button type="button" class="chatMenuRow" onclick="${action}">${icon(symbol, 19)}${esc(label)}</button>`;
   const practice = [
     s.current && !ex ? row("chat", "临场对练", "startLive(false)") : "",
-    s.plan ? row("target", "反复练习", "rehearsalMenu()") : "",
+    s.plan ? row("target", "反复练习", "historyRehearsalMenu()") : "",
+    typeof studySessionEntry === "function" ? studySessionEntry() : "",
+    typeof projectEntry === "function" ? projectEntry() : "",
     canChallenge ? row("flag", "挑战这一关", "quick(0)") : "",
     s.current && !ex?.review ? row("lamp", "我卡住了", "closeSheet();coachHelp()") : "",
   ].join("");
@@ -542,6 +597,10 @@ async function act(
   options = {},
 ) {
   if (busy) return toast("请等待上一轮完成");
+  if (historyPending(cid).length) {
+    if (command === "talk" && text === undefined) return historyTryComposerRetry();
+    return historyOpenPending();
+  }
   const submit = command === "submit",
     v = view,
     old = cid;
@@ -621,12 +680,18 @@ async function act(
   );
   frozen.forEach((el) => (el.disabled = true));
   const stopProgress = liveProgress(command, data.request_id, v, old);
+  const recoveryContext = {
+    command, input, typing: !!typing, exerciseId: submit ? data.exercise_id : null,
+    exercise: submit ? { id: s.exercise?.id, title: s.exercise?.title,
+      prompt: s.exercise?.prompt, items: s.exercise?.items } : null,
+    attempt: submit ? { ...attempt } : null
+  };
   try {
     if (pendingFiles.length) {
       data.files = await Promise.all(pendingFiles.map(encodeUpload));
       if (v !== view || cid !== old) return;
     }
-    const result = await api("coaches/" + old + "/turn", data);
+    const result = await postRecoverable(old, "turn", data, recoveryContext);
     if (
       command !== "hint" &&
       (data.exercise_id ||
@@ -651,7 +716,8 @@ async function act(
     if (data.files && !submit) attachment = [];
 
     if (attempt.id !== s.exercise?.id) attempt = {};
-    if (command === "hint" || command === "rehearse") {
+    if (s.exercise && ((command === "hint" && s.exercise.id === data.exercise_id) ||
+        (command === "rehearse" && s.revision === data.revision + 1))) {
       exercise();
       if (command === "hint") $("#questionHints")?.focus();
     } else if (
@@ -665,7 +731,28 @@ async function act(
       typing.value = input;
       draftText(typing);
     }
-    toast(e.message);
+    if (v === view && old === cid && e.recovery) {
+      if (typing && e.status >= 500 && e.recovery.status === "absent" && e.recovery.state) {
+        historyInlinePending();
+        toast(e.message);
+      } else showRequestRecovery(e.recovery.entry, e.recovery);
+    } else if (v === view && old === cid && submit && e.latest &&
+        e.latest.exercise?.id !== data.exercise_id) {
+      const entry = await recoverySave(old, data, { ...recoveryContext, suffix: "turn", rejected: true });
+      if (v === view && old === cid) {
+        if (e.latest.revision >= s.revision) s = e.latest;
+        chat();
+        historyDetachedDraft(entry, s);
+      }
+    } else {
+      if (v === view && old === cid && e.latest && e.latest.revision >= s.revision) {
+        const same = s.exercise?.id === e.latest.exercise?.id;
+        s = e.latest;
+        if ($(".conversation")) chat();
+        else if (!same && $(".livePage, .exercisePage, .trialPage")) chat();
+      }
+      historyShowError(e, old);
+    }
   } finally {
     busy = false;
     stopProgress();

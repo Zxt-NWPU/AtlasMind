@@ -21,7 +21,7 @@ function practiceRecords() {
     }) : "";
     return `<button class="practiceRecordRow" onclick="practiceDetail(${index})">
       <span><strong>${esc(title)}</strong><small>${esc(date)}</small></span>
-      <em>${esc(attemptVerdict(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
+      <em>${esc(row.reference && row.reference.status !== "active" ? "历史点评已变化" : attemptVerdict(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
   }).join("");
   sheet("练习记录", `<div class="practiceRecordList">${list || "<p>完成一次练习后，可以在这里查看原题、点评和历史作答。</p>"}</div>`);
 }
@@ -31,12 +31,24 @@ function practiceDetail(i) {
   closeSheet();
   sheet("练习详情", `<div class="practiceDetail">
     <button class="practiceRecordBack" onclick="practiceRecords()">${icon("back", 16)}全部练习记录</button>
+    ${row.reference && row.reference.status !== "active" ? '<p role="status">此记录的依据已变化，原作仅供历史回看。</p>' : ""}
+    <div class="nodeActions"><button class="lite" onclick="openEvidenceFromPractice(${i})">查看作答依据</button>
+    ${row.project_offer ? `<button class="lite" onclick="openPracticeProject(${i})">查看实战提议</button>` : ""}</div>
     ${lesson(row, i)}
   </div>`);
   whenClosed($(".sheet"), stopAudio);
 }
+function openEvidenceFromPractice(i) {
+  const row = s?.history?.[i];
+  if (row?.outcome && row.id) openEvidence(cid, row.id, () => practiceDetail(i));
+}
+function openPracticeProject(i) {
+  const row = s?.history?.[i];
+  if (row?.project_offer && row.id) openProjects(cid, row.id, () => practiceDetail(i));
+}
 function repeatable(r) {
-  return r.outcome && r.exercise && r.exercise.kind !== "dialogue";
+  return r?.outcome && r.exercise && r.exercise.kind !== "dialogue" &&
+    (!r.reference || r.reference.status === "active");
 }
 function practiceActions(r, i) {
   if (!repeatable(r)) return "";
@@ -102,6 +114,7 @@ function saveRehearsal(event) {
 function repeatPractice(i) {
   if (busy) return toast("请等待上一轮完成");
   const r = s.history[i];
+  if (!repeatable(r)) return toast("此题依据已变化，请查看当前练习");
   if (s.exercise) {
     if (practiceId(s.exercise) === practiceId(r.exercise)) return exercise();
     return toast("请先完成或结束手上的练习");
@@ -140,7 +153,8 @@ function nodeLesson(id) {
  ${before.length ? `<div class="reqLine">先修 ${before.map((k) => `<button onclick="nodeLesson('${k}')">${esc(node(k).title)}</button>`).join("")}</div>` : ""}
  ${!$(".atlasMap") ? practiceMapLink(id) : ""}
  ${(s.learning?.[id]?.gaps || []).map((gap, i) =>
-   `<button class="mapGap" onclick="recallSource(s.learning['${id}'].gaps[${i}].source)">${icon("book", 16)}待巩固 · ${esc(gap.title)}${icon("next", 15)}</button>`
+   gap.source ? `<button class="mapGap" onclick="nodeGapEvidence('${id}',${i})">${icon("book", 16)}待巩固 · ${esc(gap.title)}${icon("next", 15)}</button>` :
+     `<p class="mapGap">待巩固 · ${esc(gap.title)}</p>`
  ).join("")}
  ${s.guide === "uke" && id === "uke_2" && /\bC\b/.test(n.title) && /\bAm\b/.test(n.title) ? `<button class="chordLink" onclick="closeSheet();beatLab(true)">${sticker(1, 43)}C 和 Am 换弦跟练 ${icon("next", 16)}</button>` : ""}
  ${s.guide && s.guide !== "uke" ? workshopLink(s.guide) : ""}
@@ -150,6 +164,10 @@ function nodeLesson(id) {
  ${$(".atlasMap") ? `<div class="nodeActions"><button class="lite" onclick="askNode('${id}')">问私教</button>${focus && !s.pending && !s.exercise ? `<button class="lite" onclick="confirmMapSkip('${id}')">暂跳</button>` : ""}</div>` : ""}
  ${s.pending ? "" : `<div class="nodeActions"><button class="lite" onclick="lab()">训练室</button><button class="primary" onclick="workNode('${id}')">${main}</button></div>`}</div>`,
   );
+}
+function nodeGapEvidence(id, index) {
+  const gap = s?.learning?.[id]?.gaps?.[index], coach = cid, scope = s?.scopes?.[id];
+  if (gap?.source && scope) openNodeEvidence(coach, gap.source, id, scope, s.revision, () => nodeLesson(id));
 }
 async function enrichNode(id, b) {
   if (busy) return;
@@ -178,9 +196,12 @@ async function enrichNode(id, b) {
   }
 }
 function visitTurn(i) {
+  const id = s?.history?.[i]?.id;
+  if (!id) return toast("原记录已不可用");
+  if (typeof historyReveal === "function") historyReveal(id);
   closeSheet();
   chat();
-  const target = $("main").querySelectorAll(".response")[i];
+  const target = $("main").querySelector('[data-message-index="' + i + '"]');
   if (target) {
     (target.closest(".chatMessage") || target).scrollIntoView({ block: "center" });
     target.classList.add("litReply");

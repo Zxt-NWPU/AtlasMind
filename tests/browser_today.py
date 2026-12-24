@@ -172,7 +172,8 @@ def run(page, base):
       return !agendaProof(t,d);
     }""")
 
-    # Explicit review sends one bound request; a failed POST is never replayed.
+    # Explicit review sends one bound request. A stalled recovery GET must time
+    # out, release busy and leave the request and draft available for inspection.
     review = {
         **{k: v for k, v in tasks[0].items() if k != "launch"},
         "review": True,
@@ -190,6 +191,13 @@ def run(page, base):
         posts.append(json.loads(route.request.post_data))
         route.abort()
 
+    def wait_posts(n):
+        for _ in range(200):
+            if len(posts) >= n:
+                return
+            page.wait_for_timeout(30)
+        raise AssertionError(f"Expected {n} posts, got {len(posts)}")
+
     page.route("**/api/coaches/" + coach + "/turn", reject_turn)
     page.evaluate("id => sessionStorage.setItem('draft:' + id, '保留草稿')", coach)
     page.locator(".agendaItem").first.click()
@@ -201,11 +209,23 @@ def run(page, base):
     assert len(opening) == 1
     opening[0].fulfill(json={**state, "done": [review["node"]]})
     page.locator(".chat").wait_for()
-    page.wait_for_function("!busy")
+    wait_posts(1)
+    for _ in range(200):
+        if len(opening) >= 2:
+            break
+        page.wait_for_timeout(30)
+    assert len(opening) == 2
+    page.wait_for_function("!busy", timeout=16000)
     assert len(posts) == 1
     assert posts[0]["review_node"] == review["node"] and posts[0]["request_id"]
     assert posts[0]["revision"] == state["revision"]
     assert page.get_by_label("消息", exact=True).input_value() == "保留草稿"
+    receipt = request.get(base + "/api/coaches/" + coach + "/turns/" + posts[0]["request_id"], headers=headers)
+    assert receipt.json()["status"] == "absent"
+    page.unroute(path)
+    page.get_by_text("重新检查", exact=True).click()
+    page.get_by_text("恢复草稿", exact=True).click()
+    assert len(posts) == 1 and page.get_by_label("消息", exact=True).input_value() == "保留草稿"
 
     # Legacy launch fallback can use a source when the coach explicitly authorizes it.
     key = review["node"]
@@ -230,7 +250,6 @@ def run(page, base):
             }
         ],
     }
-    page.unroute(path)
     page.route(path, lambda route: route.fulfill(json=detail))
     page.evaluate("void growth()")
     wait_held(11)
@@ -244,9 +263,58 @@ def run(page, base):
     assert len(posts) == 1
     page.locator(".agendaItem").first.click()
     page.locator(".chat").wait_for()
+    wait_posts(2)
     page.wait_for_function("!busy")
     assert len(posts) == 2 and criterion in posts[-1]["text"]
     assert posts[-1]["review_node"] == key
+    assert posts[-1]["request_id"] != posts[0]["request_id"]
+    page.get_by_text("恢复草稿", exact=True).click()
+    assert len(posts) == 2
+
+    # A server that accepts a connection but never responds must also release
+    # busy. Shorten only the production POST timeout for this browser check.
+    page.evaluate("""() => {
+      const timeout = window.setTimeout;
+      window.todayTestTimeout = timeout;
+      window.setTimeout = (fn, ms, ...args) => timeout(fn, ms === 120000 ? 500 : ms, ...args);
+    }""")
+    stalled = []
+    def hold_turn(route):
+        stalled.append(json.loads(route.request.post_data))
+    page.route("**/api/coaches/" + coach + "/turn", hold_turn)
+    page.evaluate("void growth()")
+    wait_held(12)
+    held[11].fulfill(json=[review])
+    page.locator(".agendaItem").first.click()
+    for _ in range(100):
+        if stalled:
+            break
+        page.wait_for_timeout(30)
+    assert len(stalled) == 1
+    page.wait_for_function("!busy", timeout=8000)
+    page.get_by_text("恢复草稿", exact=True).wait_for()
+    assert len(stalled) == 1
+    receipt = request.get(base + "/api/coaches/" + coach + "/turns/" + stalled[0]["request_id"], headers=headers)
+    assert receipt.json()["status"] == "absent"
+    page.get_by_text("恢复草稿", exact=True).click()
+    assert len(stalled) == 1
+
+    # Leaving the page also cancels the wait without resending the request.
+    page.evaluate("window.setTimeout = window.todayTestTimeout")
+    page.evaluate("void growth()")
+    wait_held(13)
+    held[12].fulfill(json=[review])
+    page.locator(".agendaItem").first.click()
+    for _ in range(100):
+        if len(stalled) == 2:
+            break
+        page.wait_for_timeout(30)
+    assert len(stalled) == 2
+    page.get_by_label("返回私教", exact=True).click()
+    page.wait_for_function("!busy", timeout=4000)
+    assert len(stalled) == 2
+    assert request.get(base + "/api/coaches/" + coach + "/turns/" + stalled[1]["request_id"],
+                       headers=headers).json()["status"] == "absent"
     assert page.evaluate("""() => {
       const t = {node:'a', basis:{criterion:'节奏',source:'r2',reason:'repeat_gap'}};
       const d = {scopes:{a:'v1'},history:[{id:'r2', node:'a', scope:'v1', user:'原作',

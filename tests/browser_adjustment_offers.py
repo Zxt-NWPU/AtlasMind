@@ -7,7 +7,10 @@ import time
 import uuid
 
 import uvicorn
-from atlas import model
+from atlas import api, model
+from types import SimpleNamespace
+
+clock = [time.time()]
 from atlas.web import app
 from playwright.sync_api import sync_playwright
 
@@ -43,10 +46,6 @@ def run(page, base):
     }})
     exercise = state["exercise"]
     target = state["plan"]["nodes"][0]["title"]
-    state = turn(state["revision"], "talk",
-        text="今天只有一分钟，这周先练" + target + "，明晚八点再提醒我")
-    offers = state["history"][-1]["adjustment_offers"]
-    assert [o["kind"] for o in offers] == ["minutes", "focus", "reminder"], offers
     page.goto(base)
     page.evaluate("t => localStorage.setItem('atlasToken', t)", auth["token"])
     page.evaluate("localStorage.setItem('daily:调整测试', '30')")
@@ -54,8 +53,27 @@ def run(page, base):
     page.get_by_role("button", name="成长", exact=True).click()
     page.locator('[data-budget="30"]').click()
     assert page.evaluate("localStorage.getItem('daily:调整测试')") == "30"
-    page.evaluate("id => enter(id)", coach)
-    page.get_by_text("查看调整", exact=True).click()
+    def enter_coach(name):
+        if page.get_by_label("返回私教").count():
+            page.get_by_label("返回私教").click()
+        elif not page.locator("main.inbox").count():
+            page.get_by_role("button", name="私教", exact=True).click()
+        page.locator("main.inbox").wait_for()
+        page.locator(".thread .row").filter(has_text=name).first.click()
+        page.locator("#text").wait_for()
+
+    def source_link(row_id):
+        return page.locator('.response[data-message-id="' + row_id + '"] .adjustmentLink')
+
+    enter_coach(state["name"])
+    page.locator("#text").fill("今天只有一分钟，这周先练" + target + "，明晚八点再提醒我")
+    page.locator("#text").press("Control+Enter")
+    page.wait_for_function("!busy && !document.querySelector('#text').value")
+    state = get(path)
+    offers = state["history"][-1]["adjustment_offers"]
+    source = state["history"][-1]["id"]
+    assert [o["kind"] for o in offers] == ["minutes", "focus", "reminder"], offers
+    source_link(source).click()
     assert page.locator(".adjustmentEntry").count() == 3
     assert page.locator(".adjustmentEntry small").filter(has_text="账号今日安排").is_visible()
     for width in (320, 360, 390, 432):
@@ -71,24 +89,52 @@ def run(page, base):
     posts = []
     page.on("request", lambda r: posts.append(r.post_data_json) if
         r.method == "POST" and r.url.endswith("/adjustment") else None)
-    # A second click in the same event loop must not send a second request.
-    entry("今日时限").get_by_text("确认此项").evaluate("b => {b.click(); b.click()}")
+    # The server commits, but the browser loses the response. Read the same ID.
+    def commit_then_disconnect(route):
+        result = route.fetch()
+        assert result.ok
+        route.abort()
+
+    page.route("**/api/coaches/" + coach + "/adjustment", commit_then_disconnect, times=1)
+    entry("今日时限").get_by_text("确认限时").click()
     entry("今日时限").get_by_text("已生效").wait_for()
     assert len(posts) == 1 and posts[0]["offer"] == offers[0]["id"]
-    entry("周内重点").get_by_text("确认此项").click()
+    assert get(path + "/turns/" + posts[0]["request_id"])["status"] == "completed"
+    assert posts[0]["revision"] == state["revision"]
+    entry("周内重点").get_by_text("确认重点").click()
     entry("周内重点").get_by_text("已生效").wait_for()
     assert posts[-1]["offer"] == offers[1]["id"]
-    entry("单次来信").get_by_text("确认此项").click()
+    assert posts[-1]["revision"] == posts[0]["revision"] + 1
+    entry("单次来信").get_by_text("确认来信").click()
     entry("单次来信").get_by_text("已生效").wait_for()
     item = get("today?minutes=30")[0]
     assert item["minutes"] == 1 and item["launch"]["budget"] == 30
-    launch = {"revision": item["revision"], "request_id": uuid.uuid4().hex,
-        "launch": item["launch"]}
-    ready = post(path + "/launch", launch)
-    assert ready.ok, ready.text()
-    done = post(path + "/launch", {**launch, "response": "第一拍停了"})
-    assert done.ok, done.text()
+    launch_posts = []
+    page.on("request", lambda r: launch_posts.append(r.post_data_json) if
+        r.method == "POST" and r.url.endswith("/launch") else None)
+    page.get_by_text("返回原消息", exact=True).click()
+    assert page.locator('.litReply').get_attribute('data-message-id') == source
+    page.get_by_label("返回私教").click()
+    page.get_by_role("button", name="成长", exact=True).click()
+    page.locator('[data-budget="30"]').click()
+    page.get_by_text("开始热身", exact=True).click()
+    page.locator(".launchWarmup textarea").fill("第一拍停了")
+    page.get_by_role("button", name="记录试做").click()
+    page.get_by_text("开始热身", exact=True).wait_for()
+    assert len(launch_posts) == 2, launch_posts
+    assert all(p["launch"] == item["launch"] for p in launch_posts)
+    assert launch_posts[-1]["response"] == "第一拍停了"
+    # A second coach's limit participates in the account-wide minimum.
+    other_path = "coaches/" + other
+    other_state = get(other_path)
+    proposed = post(other_path + "/turn", dict(revision=other_state["revision"],
+        request_id=uuid.uuid4().hex, text="今天只有五分钟")).json()
+    other_offer = proposed["history"][-1]["adjustment_offers"][0]["id"]
+    assert post(other_path + "/adjustment", dict(revision=proposed["revision"],
+        request_id=uuid.uuid4().hex, offer=other_offer)).ok
     # A different client changes the revision before undo.
+    enter_coach(state["name"])
+    source_link(source).click()
     latest = get(path)
     assert post(path + "/remember", {"revision": latest["revision"], "remember": "周末练"}).ok
     page.locator("#text").fill("保留这份草稿")
@@ -101,6 +147,7 @@ def run(page, base):
     assert get(path)["done"] == state["done"]
     assert page.evaluate("localStorage.getItem('daily:调整测试')") == "30"
     assert get("today?minutes=30")[0]["launch"]["budget"] == 30
+    assert get("today?minutes=30")[0]["minutes"] <= 5
     assert not post("coaches/" + other + "/adjustment", {
         "revision": get("coaches/" + other)["revision"], "undo": offers[1]["id"]
     }).ok
@@ -115,25 +162,54 @@ def run(page, base):
     latest_id = second["history"][-1]["adjustment_offers"][0]["id"]
     assert second["history"][-2]["adjustment_offers"][0]["status"] == "expired"
     page.get_by_label("关闭", exact=True).click()
-    page.evaluate("id => enter(id)", coach)
-    page.get_by_text("查看调整", exact=True).click()
+    enter_coach(state["name"])
+    source_link(second["history"][-2]["id"]).click()
     assert page.get_by_text("已过期", exact=True).count() >= 1
+    page.get_by_label("关闭", exact=True).click()
+    source_link(second["history"][-1]["id"]).click()
     active = page.locator(".adjustmentEntry").filter(
         has=page.get_by_text("10 分钟", exact=True)).first
-    # An uncertain POST and failed reread must not show success or retry a write.
+    # An absent request is only retried after an explicit choice.
     page.route("**/api/coaches/" + coach + "/adjustment", lambda r: r.abort(), times=1)
     page.route("**/api/coaches/" + coach, lambda r: r.abort(), times=1)
-    active.get_by_text("确认此项").click()
-    page.get_by_text("无法核对最新状态，请重新读取。", exact=False).wait_for()
-    page.get_by_text("重新读取", exact=True).click()
-    page.get_by_text("已重新读取，请重新选择。", exact=True).wait_for()
+    active.get_by_text("确认限时").click()
+    page.get_by_text("尚未执行，可手动恢复草稿或重试", exact=True).wait_for()
+    count = len(posts)
+    page.get_by_text("重新检查", exact=True).click()
+    page.get_by_text("手动重试", exact=True).wait_for()
+    assert len(posts) == count
     assert get(path)["history"][-1]["adjustment_offers"][0]["status"] == "confirmable"
-    assert get(path)["history"][-1]["adjustment_offers"][0]["id"] == latest_id
     page.get_by_label("关闭", exact=True).click()
-    page.evaluate("id => enter(id)", other)
+    assert get(path)["history"][-1]["adjustment_offers"][0]["id"] == latest_id
+    enter_coach(other_state["name"])
     page.get_by_label("私教记忆", exact=True).click()
     page.get_by_text("学习调整", exact=True).click()
-    assert page.get_by_text("暂无学习调整。", exact=True).is_visible()
+    assert page.get_by_text("已生效", exact=True).is_visible()
+    page.get_by_label("关闭", exact=True).click()
+    # The same confirmed limit expires on the next Beijing calendar day.
+    clock[0] += 86400
+    after = get(other_path)
+    assert after["history"][-1]["adjustment_offers"][0]["status"] == "expired"
+    assert not after.get("adjustments", {}).get("minutes")
+    assert get("today?minutes=30")[0]["launch"]["budget"] == 30
+    stale = post(path + "/launch", {"revision": item["revision"],
+        "request_id": uuid.uuid4().hex, "launch": item["launch"]})
+    assert stale.status == 409
+    for text, minutes in (("今天有120分钟", 120), ("今天没空", 0)):
+        r = post(other_path + "/turn", dict(revision=after["revision"],
+            request_id=uuid.uuid4().hex, text=text))
+        assert r.ok, r.text()
+        after = r.json()
+        candidate = after["history"][-1]["adjustment_offers"][0]
+        assert candidate["minutes"] == minutes
+        r = post(other_path + "/adjustment", dict(revision=after["revision"],
+            request_id=uuid.uuid4().hex, offer=candidate["id"]))
+        assert r.ok, r.text()
+        after = r.json()
+    assert get("today?minutes=30") == []
+    assert post(other_path + "/adjustment", dict(revision=after["revision"],
+        request_id=uuid.uuid4().hex, undo=candidate["id"])).ok
+    assert get("today?minutes=30")[0]["launch"]["budget"] == 30
     assert not errors, errors
 
 
@@ -142,6 +218,7 @@ if __name__ == "__main__":
         raise AssertionError("Unexpected paid model call")
 
     model.decide = scripted
+    api.time = SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic)
     with tempfile.TemporaryDirectory() as work, socket.socket() as sock:
         os.environ["ATLAS_DB"] = work + "/adjustments.db"
         sock.bind(("127.0.0.1", 0))

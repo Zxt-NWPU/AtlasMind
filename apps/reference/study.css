@@ -1,0 +1,33 @@
+.studyPanel, .studyPanel fieldset, .studyPanel label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studyPanel {
+  display: grid;
+  gap: 12px;
+}
+.studyPanel p { margin: 0; }
+.studyPanel fieldset {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--fine);
+  border-radius: 12px;
+}
+.studyPanel label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+}
+.studyPanel input { flex: 0 0 auto; }
+.studyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.studyPanel button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

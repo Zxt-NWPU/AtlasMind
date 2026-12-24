@@ -80,6 +80,11 @@ function mapLink(coach, key, revision, scope) {
 function practiceMapLink(key) {
   return s?.scopes?.[key] ? mapLink(cid, key, s.revision, s.scopes[key]) : "";
 }
+function mapPrerequisiteLink(coach, key, revision) {
+  return mapLink(coach, key, revision, null).replace(
+    'class="mapEntry"', 'class="mapEntry" data-map-current="true"'
+  );
+}
 async function openMapEntry(button) {
   if (busy || mapOrigin) return;
   const { mapCoach: coach, mapNode: key, mapScope: scope } = button.dataset;

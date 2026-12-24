@@ -523,6 +523,11 @@ def week(minutes: int = 10, user=Depends(owner)):
         known=calendar,
         deferred=deferred,
         project_reviews=transfer_reviews,
+        project_pending=[
+            item
+            for cid, state in states
+            for item in projects.pending_transfers(cid, state)
+        ],
         project_practice=[
             advice | {"coach": cid}
             for cid, state in states
@@ -896,6 +901,7 @@ def recover_session(cid: str, user=Depends(owner)):
         state = read(con, user, cid)
         node = (state.get("exercise") or {}).get("node") or state["current"]
         result = study_session.recovery(state, coaching.next_practice(state, node))
+        result["project_pending"] = projects.pending_transfers(cid, state)
         if letter := appointments.latest(con, cid, state):
             result["letter"] = letter
         return result

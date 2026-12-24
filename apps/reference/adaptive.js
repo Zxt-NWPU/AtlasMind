@@ -157,10 +157,17 @@ function adjustmentOffers(state) {
   }
   return result.reverse();
 }
-function adjustmentLink() {
-  const pending = adjustmentOffers(s).find(o => o.status === "confirmable");
-  return pending && !s.pending ? '<button type="button" class="adjustmentLink" onclick="openAdjustments()">' +
+function adjustmentLink(row) {
+  const hasOffers = row?.id && adjustmentOffers(s).some(o => adjustmentSource(o.id) === row.id);
+  return hasOffers ? '<button type="button" class="adjustmentLink" data-turn="' + esc(row.id) +
+    '" onclick="openAdjustments(undefined,this.dataset.turn)">' +
     icon("clock", 16) + '查看调整</button>' : "";
+}
+function adjustmentSource(id) {
+  return [...(s?.history || [])].reverse().find(row =>
+    (row.adjustment_offers || []).some(o => o.id === id) ||
+    (!row.adjustment_offers && row.adjustment_offer &&
+      (row.adjustment_offer.id || row.id) === id))?.id;
 }
 function adjustmentDescription(o) {
   const names = { minutes: "今日时限", focus: "周内重点", reminder: "单次来信" };
@@ -177,53 +184,74 @@ function adjustmentDescription(o) {
     '</small>';
 }
 let adjustmentSending = false;
-function openAdjustments(notice = "") {
+function openAdjustments(notice = "", source = null) {
   if (!cid || !s) return;
   closeSheet();
   const coach = cid, version = view;
-  const offers = adjustmentOffers(s);
+  const offers = adjustmentOffers(s).filter(o => !source || adjustmentSource(o.id) === source);
+  const confirmLabels = { minutes: "确认限时", focus: "确认重点", reminder: "确认来信" };
   const labels = { confirmable: "待确认", confirmed: "已生效", expired: "已过期", revoked: "已撤销" };
   sheet("学习调整", '<div class="adjustmentSheet"><p>' + esc(s.name) +
     ' · 各项调整分别确认。限时影响账号今日安排，重点和来信仅影响此私教。</p>' +
     (notice ? '<p role="status">' + esc(notice) + '</p>' : "") +
     (offers.length ? offers.map((o, i) => '<section class="adjustmentEntry">' +
       adjustmentDescription(o) + '<span class="adjustmentStatus">' + esc(labels[o.status] || "状态未知") + '</span>' +
-      (o.status === "confirmable" && !s.pending ? '<button type="button" class="primary" data-change="' + i + '">确认此项</button>' :
+      (adjustmentSource(o.id) ? '<button type="button" data-adjustment-source="' + i + '">查看原消息</button>' : "") +
+      (o.status === "confirmable" && !s.pending ? '<button type="button" class="primary" data-change="' + i + '">' +
+       esc(confirmLabels[o.kind] || "确认此项") + '</button>' :
        o.status === "confirmed" ? '<button type="button" data-change="' + i + '">撤销此项</button>' : "") +
       '</section>').join("") : '<p>暂无学习调整。</p>') +
+    (source ? '<button type="button" data-adjustment-back>返回原消息</button>' : "") +
     '<div class="adjustmentError" role="alert"></div></div>');
   const panel = $(".sheet");
   const current = () => cid === coach && view === version;
+  const back = panel.querySelector("[data-adjustment-back]");
+  if (back) back.onclick = () => historyVisit(source);
+  panel.querySelectorAll("[data-adjustment-source]").forEach(button => {
+    button.onclick = () => {
+      const id = adjustmentSource(offers[Number(button.dataset.adjustmentSource)].id);
+      const index = historyIndex(id);
+      if (index < 0) return toast("原消息已不可用");
+      historyVisit(id);
+    };
+  });
   panel.querySelectorAll("[data-change]").forEach(button => {
     button.onclick = async () => {
       if (adjustmentSending || busy || !current()) return;
+      if (historyPending(coach).length) return historyOpenPending();
       const offer = offers[Number(button.dataset.change)];
       if (!offer || !["confirmable", "confirmed"].includes(offer.status)) return;
       adjustmentSending = true;
       busy = true;
       panel.querySelectorAll("[data-change]").forEach(b => b.disabled = true);
       const revision = s.revision;
-      const payload = offer.status === "confirmable" ? { revision, offer: offer.id } :
-        { revision, undo: offer.id };
+      const request_id = crypto.randomUUID().replaceAll("-", "");
+      const payload = offer.status === "confirmable" ? { revision, request_id, offer: offer.id } :
+        { revision, request_id, undo: offer.id };
       try {
-        const result = await api("coaches/" + coach + "/adjustment", payload);
+        const result = await postRecoverable(coach, "adjustment", payload, { command: "adjustment", source });
         if (!current()) return;
         applyAdjustmentState(result);
-        const visible = panel.isConnected;
-        if ($(".conversation")) chat();
-        if (visible) openAdjustments(offer.status === "confirmable" ? "已确认此项。" : "已撤销此项。");
+        const visible = panel.isConnected, anchor = historyAnchor();
+        if ($(".conversation")) { chat(); historyRestoreAnchor(anchor); }
+        if (visible) openAdjustments(offer.status === "confirmable" ? "已确认此项。" : "已撤销此项。", source);
         refreshAdjustmentSummary();
       } catch (e) {
         if (!current()) return;
+        if (e.recovery) {
+          showRequestRecovery(e.recovery.entry, e.recovery);
+          return;
+        }
         // A conflict or an uncertain network result needs a read before another action.
         try {
-          const latest = await api("coaches/" + coach);
+          const latest = e.latest || await api("coaches/" + coach);
           if (!current()) return;
           applyAdjustmentState(latest);
-          const visible = panel.isConnected;
-          if ($(".conversation")) chat();
-          if (visible) openAdjustments(e.status === 409 ? "状态已变化，请重新选择。" :
-            "操作结果需要核对，请查看最新状态后再决定。");
+          const visible = panel.isConnected, anchor = historyAnchor();
+          if ($(".conversation")) { chat(); historyRestoreAnchor(anchor); }
+          if (visible) openAdjustments(e.code === "request_conflict" ? "请求编号冲突，请重新选择。" :
+            e.status === 409 ? "状态已变化，请重新选择。" :
+            "操作结果需要核对，请查看最新状态后再决定。", source);
           refreshAdjustmentSummary();
         } catch {
           if (current() && panel.isConnected) {

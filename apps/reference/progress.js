@@ -8,7 +8,7 @@ async function loadAgenda(minutes) {
   const box = $("#agenda");
   if (!box) return;
   if (![5, 10, 20, 30].includes(minutes)) minutes = 10;
-  const owner = account.name, request = ++agendaRequest;
+  const owner = account.name, request = ++agendaRequest, v = view;
   localStorage.setItem("daily:" + owner, minutes);
   box.parentElement
     .querySelectorAll("[data-budget]")
@@ -16,7 +16,7 @@ async function loadAgenda(minutes) {
       b.setAttribute("aria-pressed", Number(b.dataset.budget) === minutes),
     );
   box.textContent = "正在安排…";
-  const current = () => request === agendaRequest && box.isConnected && account?.name === owner;
+  const current = (expectedView = v) => request === agendaRequest && view === expectedView && box.isConnected && account?.name === owner;
   try {
     const items = await api("today?minutes=" + minutes);
     if (!current()) return;
@@ -42,7 +42,7 @@ async function loadAgenda(minutes) {
  ${t.task && t.task !== t.title ? `<p>${esc(t.task)}</p>` : ""}
  <details class="agendaBasis"><summary>为什么安排这项</summary><p>${esc(t.reason || (t.basis?.reason === "repeat_gap" ? "同一标准多次未满足" : "按当前路线安排"))}</p>
  ${(t.basis?.criterion || t.focus) && (t.basis?.criterion || t.focus) !== t.task ? `<p>练习标准：${esc(t.basis?.criterion || t.focus)}</p>` : ""}<div class="agendaEvidence"></div></details>
- <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.launch ? ({resume:"继续练习", warmup:"开始短热身", review:"开始复习", practice:"开始练习", lesson:"查看练法", letter:"回答原题"}[t.launch.kind] || "查看练习") : t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
+ <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.launch ? ({resume:"继续练习", warmup:"开始热身", review:"开始复习", practice:"开始练习", lesson:"查看练法", letter:"回答原题"}[t.launch.kind] || "查看练习") : t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
     box.innerHTML = card(tasks[0], true) + (tasks.length > 1 ?
       `<details class="agendaMore"><summary>其他任务 · ${tasks.length - 1}</summary>${tasks.slice(1).map(t => card(t, false)).join("")}</details>` : "");
     box.querySelectorAll(".agendaTask").forEach((el, i) => {
@@ -57,17 +57,25 @@ async function loadAgenda(minutes) {
     if (current()) agendaRefresh(box, "暂时无法读取安排。");
   }
 }
-function agendaProof(t, data) {
+function agendaProof(t, data, authorized = null) {
   const scope = data.scopes?.[t.node];
   if (!scope || (t.scope && t.scope !== scope)) return null;
   const criterion = t.basis?.criterion || t.focus;
   const source = t.basis?.source || t.source;
   if (!source) return null;
-  const row = data.history?.findLast(r => r.id === source && r.reference?.quotable === true &&
+  // The reference endpoint omits the permission object for an allowed excerpt.
+  // A limited reference contains only a mark and never exposes the answer.
+  if (authorized) {
+    if (authorized.source !== source || authorized.node !== t.node || authorized.scope !== scope ||
+        (criterion && authorized.criterion && authorized.criterion !== criterion)) return null;
+    return { criterion: authorized.mark?.title || authorized.criterion || criterion,
+      answer: authorized.reference ? "" : authorized.excerpt || "" };
+  }
+  const row = data.history?.findLast(r => r.id === source &&
     r.node === t.node && r.scope === scope && r.outcome && !r.exercise?.rehearsal &&
     (!criterion || r.marks?.some(m => m.title === criterion &&
       ["missing", "partial"].includes(m.result))));
-  if (!row) return null;
+  if (!row || t.launch || row.reference?.quotable !== true) return null;
   return { criterion, answer: row.user || row.media?.transcript || "" };
 }
 async function agendaEvidence(t, el, current) {
@@ -80,7 +88,23 @@ async function agendaEvidence(t, el, current) {
       el.textContent = "路线已更新，请重新安排。";
       return;
     }
-    const proof = agendaProof(t, data);
+    let reference = null;
+    const source = t.basis?.source || t.source, scope = data.scopes?.[t.node];
+    if (t.launch && source && scope) {
+      const query = new URLSearchParams({ node: t.node, scope, revision: t.revision });
+      const criterion = t.basis?.criterion || t.focus;
+      if (criterion) query.set("criterion", criterion);
+      if (criterion) {
+        const detail = await api("coaches/" + encodeURIComponent(t.coach) + "/evidence/" + encodeURIComponent(source));
+        if (!current() || !el.isConnected) return;
+        const mark = detail.criteria?.find(c => c.title === criterion && c.status === "active");
+        if (mark) query.set("criterion_index", mark.index);
+      }
+      reference = await api("coaches/" + encodeURIComponent(t.coach) + "/evidence/" +
+        encodeURIComponent(source) + "/reference?" + query);
+      if (!current() || !el.isConnected) return;
+    }
+    const proof = agendaProof(t, data, reference);
     el.textContent = proof?.answer ? "上次回答：" + proof.answer : "";
     el.dataset.loaded = "1";
   } catch {
@@ -120,6 +144,78 @@ async function refreshDayPlan(button) {
     button.disabled = false;
   }
 }
+// Legacy daily actions still use /turn. Bound their network waits so a stalled
+// connection cannot keep the shared busy flag set indefinitely.
+async function agendaFetch(path, data, current = null) {
+  if (current && !current()) throw new DOMException("页面已变化", "AbortError");
+  const owner = token;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), data ? 120000 : 10000);
+  const watch = current ? setInterval(() => { if (!current()) controller.abort(); }, 250) : null;
+  try {
+    const response = await fetch("/api/" + path, {
+      method: data ? "POST" : "GET", signal: controller.signal,
+      headers: { Authorization: "Bearer " + (owner || ""), "Content-Type": "application/json" },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    const body = await response.json().catch(error => {
+      if (response.ok) throw error;
+      return {};
+    });
+    if (!response.ok) {
+      if (response.status === 401 && owner && token === owner) { clearSession(); login(); }
+      const detail = body.detail;
+      const error = new Error(typeof detail === "string" ? detail : detail?.message || "连接失败，请稍后重试");
+      error.status = response.status;
+      error.code = detail?.code;
+      error.prerequisites = detail?.prerequisites;
+      throw error;
+    }
+    return body;
+  } finally { clearTimeout(timer); if (watch !== null) clearInterval(watch); }
+}
+async function agendaLegacyTalk(coach, revision, text, reviewNode, v) {
+  const owner = token, current = () => token === owner && cid === coach && view === v;
+  if (busy || !current()) return;
+  const payload = { command: "talk", text, revision, request_id: launchId(),
+    search: online ? null : false, thinking: deep };
+  if (reviewNode) payload.review_node = reviewNode;
+  let entry, acquired = false, stopProgress = () => {};
+  try {
+    entry = await recoverySave(coach, payload, { command: "talk", input: text, typing: false, suffix: "turn" });
+    if (!current() || busy) { recoveryRemove(entry.key); return; }
+    busy = acquired = true;
+    stopProgress = liveProgress("talk", payload.request_id, v, coach);
+    let fresh;
+    try {
+      fresh = await agendaFetch("coaches/" + encodeURIComponent(coach) + "/turn", payload, current);
+      if (!Number.isInteger(fresh?.revision)) throw new Error("练习响应不完整");
+    }
+    catch (error) {
+      if (!current()) return;
+      const base = "coaches/" + encodeURIComponent(coach);
+      const [receipt, state] = await Promise.allSettled([
+        agendaFetch(base + "/turns/" + payload.request_id, null, current), agendaFetch(base, null, current)
+      ]);
+      if (!current()) return;
+      const check = { status: receipt.status === "fulfilled" ? receipt.value.status : "unknown",
+        state: state.status === "fulfilled" ? state.value : null };
+      if (error.status && error.status < 500) {
+        recoveryRemove(entry.key);
+        if (check.state && check.state.revision >= s.revision) { s = check.state; chat(); }
+        historyShowError(error, coach);
+      } else if (check.status === "completed" && check.state) {
+        recoveryRemove(entry.key);
+        historyApplyRecovered(entry, check.state);
+      } else await showRequestRecovery(entry, check);
+      return;
+    }
+    recoveryRemove(entry.key);
+    if (current()) { s = fresh; chat(); }
+  } catch (error) {
+    if (current()) toast(error.message || "连接失败，请稍后重试");
+  } finally { stopProgress(); if (acquired) busy = false; }
+}
 async function openAgendaTask(t, box, current) {
   if (busy || box.dataset.opening || !current()) return;
   box.dataset.opening = "1";
@@ -133,8 +229,8 @@ async function openAgendaTask(t, box, current) {
   }
   const v = ++view, owner = account.name;
   try {
-    const data = await api("coaches/" + encodeURIComponent(t.coach));
-    if (v !== view || !current() || account?.name !== owner) return;
+    const data = await agendaFetch("coaches/" + encodeURIComponent(t.coach), null, () => view === v && current(v));
+    if (v !== view || !current(v) || account?.name !== owner) return;
     const target = data.plan?.nodes?.find(n => n.id === t.node);
     const valid = data.revision === t.revision &&
       (t.reason !== "接着完成" || !!data.exercise) && (t.resume ?
@@ -157,16 +253,16 @@ async function openAgendaTask(t, box, current) {
     if (data.pending) return;
     if (data.exercise) return exercise();
     if (!t.node) return;
-    if ((t.targeted || t.basis?.reason === "repeat_gap") && proof?.criterion) return await act("talk",
+    if ((t.targeted || t.basis?.reason === "repeat_gap") && proof?.criterion) return await agendaLegacyTalk(t.coach, data.revision,
       `这次只练「${proof.criterion}」，给我一道${t.minutes}分钟以内的短题。`,
-      t.review ? t.node : null);
-    if (t.review) return await act("talk",
-      `请用一个新情境带我复习「${t.title}」，控制在${t.minutes}分钟。`, t.node);
-    if (t.warmup) return await act("talk",
-      `我只有${t.minutes}分钟，围绕「${t.title}」给我一个短热身。`);
+      t.review ? t.node : null, v);
+    if (t.review) return await agendaLegacyTalk(t.coach, data.revision,
+      `请用一个新情境带我复习「${t.title}」，控制在${t.minutes}分钟。`, t.node, v);
+    if (t.warmup) return await agendaLegacyTalk(t.coach, data.revision,
+      `我只有${t.minutes}分钟，围绕「${t.title}」给我一个短热身。`, null, v);
     nodeLesson(t.node);
   } catch (e) {
-    if (v === view && current()) agendaRefresh(box, "连接失败，请重新查看。");
+    if (v === view && current(v)) agendaRefresh(box, "连接失败，请重新查看。");
   } finally {
     delete box.dataset.opening;
   }
@@ -262,7 +358,39 @@ function comparisonSummary(old, recent) {
     ${old.helped || old.outcome === "assisted" ? "<p>上次使用了提示。</p>" : ""}
   </section>`;
 }
-function showComparison(indexes, title, back, fixed = false) {
+async function showComparison(indexes, title, back, fixed = false) {
+  const state = s, coach = cid, owner = token, v = view;
+  const rows = indexes.map(i => state.history[i]);
+  try {
+    let ready = rows.every(r => r?.id && r.reference?.status === "active");
+    if (ready && fixed) {
+      const fresh = await api("coaches/" + encodeURIComponent(coach));
+      ready = fresh.revision === state.revision && rows.every(r =>
+        fresh.history.some(x => x.id === r.id && x.node === r.node && x.scope === r.scope &&
+          x.reference?.status === "active"));
+    }
+    const allowed = ready ? await Promise.all(rows.map(async row => {
+      // A fixed rehearsal can be compared as a historical exercise only.
+      if (fixed && row.reference.quotable !== true) return true;
+      return !!(await authorizedEvidence(coach, { ...row, source: row.id }, state.revision));
+    })) : [];
+    if (cid !== coach || token !== owner || view !== v) return;
+    if (s.revision !== state.revision || indexes.some((index, i) => s.history[index]?.id !== rows[i]?.id)) {
+      return toast("记录已变化，请重新查看");
+    }
+    if (ready && allowed.every(Boolean)) return renderComparison(indexes, title, back, fixed);
+    page(head("前后对照", back) + '<main class="comparisons"><p>部分依据已更正、撤回或过期，不能作为改善证明。</p>' +
+      rows.map((r, i) => '<button class="lite" data-old-source="' + i + '">查看历史记录 ' + (i + 1) + '</button>').join("") + '</main>');
+    document.querySelectorAll("[data-old-source]").forEach(b => b.onclick = () => {
+      const r = rows[Number(b.dataset.oldSource)];
+      if (r?.id) openEvidence(coach, r.id, () => showComparison(indexes, title, back, fixed));
+    });
+  } catch {
+    if (cid === coach && token === owner && view === v)
+      toast("无法核对依据，请重新读取后对照");
+  }
+}
+function renderComparison(indexes, title, back, fixed = false) {
   function originalTask(ex) {
     const items = ex.kind === "scenario" ? [] : ex.items || [];
     return `<details class="${fixed ? "sameTask" : ""}"><summary>原题与练习标准</summary>
@@ -316,22 +444,35 @@ function milestones() {
   const days = new Set(
     events.filter((e) => e.at).map((e) => dayKey(new Date(e.at * 1000))),
   ).size;
-  const improved = pairs().filter((group) =>
-    group.some(
-      (e, i) =>
-        e.outcome === "pass" &&
-        group.slice(i + 1).some((x) => x.outcome !== "pass"),
-    ),
-  ).length;
+  const groups = pairs(), owner = token, v = view;
+  // Journal rows do not carry evidence permissions. Check the coach snapshots
+  // before awarding a badge for a change in performance.
+  if (groups.length) queueMicrotask(async () => {
+    const coaches = [...new Set(groups.map(g => g[0].coach))];
+    const states = await Promise.all(coaches.map(c => api("coaches/" + encodeURIComponent(c)).catch(() => null)));
+    if (token !== owner || view !== v) return;
+    const byCoach = new Map(coaches.map((c, i) => [c, states[i]]));
+    const improved = groups.filter(group => {
+      const data = byCoach.get(group[0].coach);
+      const valid = group.filter(e => data?.history.some(r => r.id === e.turn && r.node === e.node &&
+        r.scope === e.scope && r.reference?.quotable === true));
+      return valid.some((e, i) => e.outcome === "pass" && valid.slice(i + 1).some(x => x.outcome !== "pass"));
+    }).length;
+    const badge = $("[data-verified-badge]");
+    if (badge && improved) {
+      badge.classList.add("earned");
+      badge.onclick = () => showBadge(1, improved, 1);
+    }
+  });
   const count = events.filter((e) => e.work).length;
   return `<section class="milestones">${[
     [7, days, "首次启程", 1],
-    [4, improved, "突破难关", 1],
+    [4, 0, "突破难关", 1],
     [3, count, "作品成册", 3],
   ]
     .map(
       ([i, n, label, goal], j) =>
-        `<button class="${n >= goal ? "earned" : ""}" onclick="showBadge(${j},${n},${goal})">${sticker(i, 56)}<small>${label}</small></button>`,
+        `<button ${j === 1 ? "data-verified-badge" : ""} class="${n >= goal ? "earned" : ""}" onclick="showBadge(${j},${n},${goal})">${sticker(i, 56)}<small>${label}</small></button>`,
     )
     .join("")}</section>`;
 }

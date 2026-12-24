@@ -1,0 +1,35 @@
+#app .historyControl, #app .historyPending {
+  text-align: center;
+  padding: 8px 0;
+}
+#app .historyControl[hidden] { display: none; }
+#app .historyControl button, #app .historyPending button {
+  color: var(--pine, #226851);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--leaf, #e4efe7);
+}
+#app .historyRecovery, #app .historyRecoveryActions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app .historyRecoveryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#app .historyRecoveryActions button { padding: 9px 12px; }
+#app .practiceDetail:has(.historyFixedActions) > p[role="status"] { display: none; }
+#app .historyFixedActions small { flex-basis: 100%; }
+#app .conversation .response > .chatMenuRow {
+  display: inline-flex;
+  width: auto;
+  min-height: 0;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-radius: 12px;
+  color: var(--pine);
+  background: var(--leaf);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

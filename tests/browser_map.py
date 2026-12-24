@@ -194,14 +194,23 @@ def run(page):
     page.set_viewport_size({"width": 390, "height": 820})
 
     # Letter -> map -> Android bridge. Keep the actual selected File and draft.
-    enter("map12")
+    with page.expect_response(lambda response:
+            response.request.method == "GET" and
+            response.url.endswith("/api/coaches/map12/letters")) as letter_history:
+        enter("map12")
+    assert letter_history.value.ok
+    # The initial coach view has summary-only letters. Wait for the background
+    # history request to hydrate this state before using its rebuilt controls.
+    page.wait_for_function("""() => cid === 'map12' && s.mail?.some(letter =>
+      letter.id === 'letter12' && typeof letter.replyable === 'boolean' &&
+      typeof letter.answerable === 'boolean')""")
     field = page.get_by_label("消息", exact=True)
     field.fill("保留消息草稿")
     page.evaluate(
         """() => attach([new File(['内容'], '附件.txt', {type:'text/plain'})])"""
     )
-    page.locator(".letter .letterMore summary").first.click()
-    link = page.locator(".letter .mapEntry").first
+    page.locator('.letter[data-letter="letter12"] .letterMore summary').click()
+    link = page.locator('.letter[data-letter="letter12"] .mapEntry')
     link.scroll_into_view_if_needed()
     top = page.locator("main").evaluate("el => el.scrollTop")
     link.click()

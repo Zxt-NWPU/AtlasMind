@@ -273,17 +273,25 @@ async function openEntry(i) {
   const data = await api("coaches/" + item.coach);
   if (v !== view) return;
   lastEntry = i;
+  const sameCoach = cid === item.coach;
   cid = item.coach;
   s = data;
-  quoteId = null;
-  attempt = {};
-  attachment = [];
+  if (!sameCoach) {
+    quoteId = null;
+    attempt = {};
+    attachment = [];
+  }
   const idx = s.history.findIndex((r) => r.id === item.turn);
   if (idx < 0) return returnArchive();
   const row = s.history[idx];
   page(
     head(archives[archiveMode], "returnArchive()") +
-      `<main class="chat journalPost">${lesson(row, idx)}${mapLink(cid, row.node, null, row.scope)}<button class="primary" onclick="chat()">回到对话</button></main>`,
+      `<main class="chat journalPost">
+        ${row.reference && row.reference.status !== "active" ? '<p role="status">依据已变化，原作仅供历史回看。</p>' : ""}
+        ${lesson(row, idx)}
+        ${row.outcome ? `<button class="lite" onclick="openEvidence(cid,'${row.id}',()=>openEntry(${i}))">查看作答依据</button>` : ""}
+        ${row.project_offer ? `<button class="lite" onclick="openProjectOffer('${row.id}',()=>openEntry(${i}))">查看实战提议</button>` : ""}
+        ${mapLink(cid, row.node, null, row.scope)}<button class="primary" onclick="chat()">回到对话</button></main>`,
   );
 }
 function settings(origin) {

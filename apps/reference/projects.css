@@ -1,0 +1,82 @@
+.portfolioPane {
+  display: grid;
+  gap: .7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portfolioPane :is(h3, p, ul, ol) { margin-block: .15rem; }
+.portfolioPane :is(button, textarea, input, summary) { min-width: 0; max-width: 100%; }
+.portfolioPane button { white-space: normal; overflow-wrap: anywhere; }
+.portfolioPane button[hidden], .portfolioPane [hidden] { display: none; }
+.portfolioPane .portfolioRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .7rem;
+  width: 100%;
+  padding: .7rem .8rem;
+  text-align: left;
+  color: var(--char);
+  background: white;
+  border: 1px solid var(--fine);
+  border-radius: .8rem;
+}
+.portfolioRow b { flex: 1 1 9rem; }
+.portfolioRow small, .portfolioMark p { color: var(--char); }
+.portfolioMark, .portfolioError {
+  padding: .65rem .8rem;
+  border: 1px solid var(--fine);
+  border-radius: .75rem;
+}
+.portfolioError { border-color: var(--danger, #a74739); }
+.portfolioForm, .portfolioForm label, .portfolioPane [data-transfer] {
+  display: grid;
+  gap: .55rem;
+}
+.portfolioPane :is(.portfolioForm, [data-transfer]) textarea {
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  padding: .7rem;
+  border: 1px solid var(--fine);
+  border-radius: .7rem;
+  color: var(--char);
+  background: white;
+  font: inherit;
+  max-height: none;
+  resize: vertical;
+}
+.portfolioForm label:has(input[type="checkbox"]), .portfolioPane [data-transfer] label {
+  display: flex;
+  align-items: start;
+  gap: .5rem;
+}
+.portfolioActions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.portfolioActions > * { flex: 1 1 7rem; }
+.portfolioText { white-space: pre-wrap; }
+.portfolioPane summary { cursor: pointer; padding-block: .4rem; }
+.portfolioPane :is([data-rows], [data-marks], [data-criteria], [data-evidence-rows], [data-actions], [data-recovery]) {
+  display: grid;
+  gap: .5rem;
+}
+.portfolioPending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .7rem;
+  padding: .6rem 0;
+  color: var(--char);
+  overflow-wrap: anywhere;
+}
+.portfolioPending b { flex: 1 1 9rem; }
+#app .portfolioMessageLink {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  max-width: 100%;
+  padding: .35rem .45rem;
+  color: var(--pine);
+  background: transparent;
+  white-space: normal;
+  text-align: left;
+}

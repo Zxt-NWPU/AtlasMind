@@ -131,7 +131,8 @@ def run(page):
         con.execute("UPDATE coaches SET state=? WHERE id='conflict'", (json.dumps(state),))
     n = len(posts)
     page.locator('.letter[data-letter="conflictnew"] .letterMain').click()
-    page.get_by_text("安排已变化，请重新选择。", exact=False).wait_for()
+    page.get_by_text("安排已变化，草稿已保留，请重新选择。", exact=False).wait_for()
+    page.wait_for_function("cid === 'conflict' && s.revision === 8")
     assert len(posts) == n + 1
     page.evaluate("enter('held')")
     page.locator('.letter[data-letter="heldnew"] .letterMain').click()

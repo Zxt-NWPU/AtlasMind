@@ -160,3 +160,97 @@ def test_history_cursor_keeps_oldest_answer_across_append(core):
             "SELECT state FROM coaches WHERE id=?", (path.split("/")[-1],)
         ).fetchone()
         assert json.loads(row[0])["history"][-1]["id"] == "latest"
+
+
+def test_pausing_new_question_after_stopping_another(core, monkeypatch):
+    client, _ = core
+    path = add(client, "uke")
+
+    def no_model(*_):
+        raise AssertionError("暂停、续练和小禾起步题都走本地")
+
+    monkeypatch.setattr(model, "decide", no_model)
+    first = turn(client, path, 0)["exercise"]
+    assert (
+        turn(client, path, 1, "talk", text="今天先到这里")["lesson_session"]["status"]
+        == "paused"
+    )
+    turn(client, path, 2, "talk", lesson_action="resume")
+    turn(client, path, 3, "end_dialogue", exercise_id=first["id"])
+    second = turn(client, path, 4)["exercise"]
+    assert second["id"] != first["id"]
+    turn(client, path, 5, "talk", text="今天先到这里")
+    recovered = client.get(path + "/resume").json()
+    assert recovered["exercise"] == second
+    assert recovered["lesson_session"]["status"] == "paused"
+    assert recovered["lesson_session"]["task"] == second["id"]
+
+
+def test_pending_transfer_tracks_only_the_current_qualifying_draft(core, monkeypatch):
+    client, _ = core
+    path = add(client, "pitch")
+    url, saved = accepted_without_question(client, path, monkeypatch)
+    project = saved["project"]
+    expected = {
+        "coach": path.split("/")[-1],
+        "project": project["id"],
+        "parent": "draft1",
+        "revision": saved["revision"],
+        "version": project["version"],
+        "title": project["spec"]["title"],
+        "status": "needs_question",
+        "action": "prepare_transfer",
+    }
+    assert client.get("/api/week").json()["project_pending"] == [expected]
+    assert client.get(path + "/resume").json()["project_pending"] == [expected]
+
+    def fail(*_):
+        raise AssertionError("读取待办和使用本地备题不需要模型")
+
+    monkeypatch.setattr(model, "grade_project", fail)
+    monkeypatch.setattr(model, "project_question", fail)
+    request = {k: expected[k] for k in ("parent", "revision", "version", "action")}
+    request["request_id"] = "prepare"
+    result = client.post(url, json=request)
+    assert result.is_success, result.text
+    after = client.get("/api/week").json()
+    assert (
+        not after["project_pending"]
+        and after["project_reviews"][0]["project"] == project["id"]
+    )
+    assert not client.get(path + "/resume").json()["project_pending"]
+    assert result.json()["project"]["submissions"] == project["submissions"]
+    assert client.post(url, json=request).json()["project"] == result.json()["project"]
+
+
+def test_natural_variants_use_current_exercise_and_old_revision_cannot_pause(
+    core, monkeypatch
+):
+    client, _ = core
+    path = add(client, "uke")
+    reading = clock(monkeypatch)
+    ex = turn(client, path, 0)["exercise"]
+    paused = turn(client, path, 1, "talk", text="剩下的明天再练！")
+    assert paused["lesson_session"]["status"] == "paused"
+    reading.now += 86400
+    assert (
+        turn(client, path, 2, "talk", text="接着上回那题")["exercise"]["id"] == ex["id"]
+    )
+    turn(client, path, 3, "talk", lesson_action="stop")
+    stopped = turn(client, path, 4, "talk", text="接着上回那题")
+    assert stopped["lesson_session"]["status"] == "stopped"
+    turn(client, path, 5, "end_dialogue", exercise_id=ex["id"])
+    second = turn(client, path, 6)["exercise"]
+    response = client.post(
+        path + "/turn",
+        json={
+            "revision": 4,
+            "request_id": "other_device",
+            "command": "talk",
+            "text": "今天就到这儿",
+        },
+    )
+    assert response.status_code == 409
+    assert client.get(path + "/resume").json()["lesson_session"] is None
+    state = turn(client, path, 7, "talk", text="今天就到这儿")
+    assert state["lesson_session"]["exercise"] == second["id"]

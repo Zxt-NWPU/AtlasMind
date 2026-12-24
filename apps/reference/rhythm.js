@@ -209,9 +209,16 @@ function mailbox(letter) {
 }
 function threadBody() {
   const mail = [...(s.mail || [])];
-  if (s.letter && !mail.some((l) => l.id === s.letter.id)) mail.push(s.letter);
+  if (s.letter && !mail.some(l => l.id === s.letter.id)) mail.push(s.letter);
+  const rows = typeof historyVisibleRows === "function" ? historyVisibleRows() :
+    s.history.map((r, i) => ({ r, i }));
   let body = s.history.length ? "" : welcomeCoach();
-  s.history.forEach((r, i) => {
+  if (rows.length && rows[0].i > 0) {
+    const first = rows[0].r.at;
+    if (first) while (mail.length && mail[0].at < first) mail.shift();
+  }
+  if (typeof historyControl === "function") body += historyControl();
+  rows.forEach(({ r, i }) => {
     while (mail.length && mail[0].at <= r.at) body += mailbox(mail.shift());
     body += lesson(r, i, true);
   });
