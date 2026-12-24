@@ -88,6 +88,15 @@
 
 每批运行 Ruff、pytest 及 `browser_flow.py`、`browser_today.py`、`browser_map.py`。新增契约只使用合成账号、临时 SQLite 与预设模型响应。
 
+## 第十一轮
+
+- [x] A，wmlqq。小课按原题身份恢复，新题可暂停。复验待办复用原稿和请求回执。
+- [ ] B，Zxt-NWPU 跟进 #9，wmlqq 负责接口、必要的兼容入口与三条正式页验收。保留地图、固定练习和两级提示。
+- [ ] C，wmlqq。正式页验收通过后接入自带材料、阶段回看和跨日教学回放。
+- [ ] wmlqq 核对最终合并版本、旧版数据及本机设备验收。
+
+每批使用隔离 SQLite 运行 `ruff check services tests` 和 `python -m pytest -q`。设置 `$env:PYTHONPATH='services/coach'` 后运行 `tests/browser_flow.py`、`tests/browser_today.py`、`tests/browser_map.py`、`tests/browser_integration.py` 及 `tests/browser_real_journey.py`。
+
 ## 后续设备与质量验收
 
 - [ ] OPPO 真机验证通知、后台恢复、系统分享、录音质量和权限

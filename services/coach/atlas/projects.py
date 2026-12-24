@@ -136,6 +136,30 @@ def transfer_state(state, project):
     )
 
 
+def pending_transfers(cid, state):
+    if state.get("pending"):
+        return []
+    pending = []
+    for project in state.get("_projects", {}).values():
+        if transfer_state(state, project) != "needs_question" or blockers(
+            state, project["spec"]
+        ):
+            continue
+        pending.append(
+            dict(
+                coach=cid,
+                project=project["id"],
+                parent=latest_draft(project)["id"],
+                revision=state["revision"],
+                version=project["version"],
+                title=project["spec"]["title"],
+                status="needs_question",
+                action="prepare_transfer",
+            )
+        )
+    return pending
+
+
 def valid_question(project, original, candidate):
     standard = candidate.criterion
     question = candidate.question.strip()

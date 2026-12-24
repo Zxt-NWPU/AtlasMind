@@ -92,3 +92,16 @@
 - `GET /api/coaches/{cid}/history?limit=20` 按时间顺序返回最新一页。上翻时提交原响应中的 `before`，每页 1–100 条。续页不会因新增消息而偏移。单条答卷继续用 `/evidence/{source}`。
 - 作品下一步可从续练结果和本周 `project_practice` 读取，带稿件编号、标准、原文摘录及稿内位置或材料号。来信只带定位所需字段。作品当事人可向 `/projects/{project}/submissions/{submission}/correction` 提交 `revision`、`version`、`criterion`、`note`。原评语随历史保留，相应依据和复验资格重新计算。
 - 分项引用可传 `criterion_index`。若同一答卷的另一项已更正，已核对的标准与判断仍可读，原句隐藏。
+
+
+## 第十一轮联调契约
+
+`GET /api/week` 和 `GET /api/coaches/{cid}/resume` 的 `project_pending` 只列当前独立达标、仍缺复验题的作品。旧客户端可忽略该字段。
+
+```json
+{"coach":"c1","project":"p1","parent":"draft1","revision":7,"version":1,"title":"三分钟答辩","status":"needs_question","action":"prepare_transfer"}
+```
+
+打开作品或周计划只读。用户点击「准备复验题」后，用上面的 `parent`、`revision`、`version` 和新请求编号调用现有项目接口。成功后从缺题待办移到复验入口。读取同编号回执可以核对提交结果。
+
+续练以原题为单位，逐问产生的新 `exercise.id` 仍属于同一题。结束旧题后，可对新题说「今天就到这儿」或「剩下的明天再练」。独立的「接着上回那题」继续当前可续原题。跨端冲突应先重新读取 `/resume`，待用户确认后操作。

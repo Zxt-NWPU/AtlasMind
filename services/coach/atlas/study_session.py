@@ -5,7 +5,13 @@ from .evidence import unavailable_sources
 
 ACTIONS = {
     "今天先到这里": "pause",
+    "今天就到这儿": "pause",
+    "今天就到这里": "pause",
+    "剩下的明天再练": "pause",
     "继续昨天那一步": "resume",
+    "接着上回那题": "resume",
+    "继续上次那题": "resume",
+    "结束这节小课": "stop",
 }
 REPLIES = {
     "start": "先按原题试一次，这次只观察一个标准。",
@@ -19,7 +25,10 @@ def requested(turn, plain):
     if turn.lesson_action:
         return turn.lesson_action
     if plain:
-        return ACTIONS.get(turn.text.strip().rstrip("。！!"))
+        text = turn.text.strip().rstrip("。！!")
+        if text in ("要不今天先到这里", "剩下的要不要明天再练", "接着练吗"):
+            return "clarify"
+        return ACTIONS.get(text)
 
 
 def original(exercise):
@@ -44,6 +53,8 @@ def bind(state, exercise, now, criterion=None):
     if not 0 <= chosen < len(exercise["criteria"]):
         raise ValueError("请选择原题的一项标准")
     source = exercise.get("based_on")
+    if source and source in unavailable_sources(state):
+        return None
     return dict(
         node=node,
         scope=scope,
@@ -63,6 +74,8 @@ def current(state):
     if not lesson:
         return None
     exercise = state.get("exercise")
+    if exercise and original(exercise) != lesson["task"]:
+        return None
     if lesson["status"] in ("complete", "stopped", "stale"):
         return lesson
     if (
@@ -70,21 +83,26 @@ def current(state):
         or state.get("pending")
         or state.get("_trash")
         or state["scopes"].get(lesson["node"]) != lesson["scope"]
-        or exercise["id"] != lesson["exercise"]
         or (lesson.get("source") and lesson["source"] in unavailable_sources(state))
     ):
         return lesson | {"status": "stale"}
-    return lesson
+    return lesson | {"exercise": exercise["id"]}
 
 
 def control(state, action, now, criterion=None):
+    if action == "clarify":
+        return "要暂停当前练习，还是继续做这一步？"
     lesson = current(state)
-    if action == "start" or (action == "pause" and not lesson):
+    if action == "start" or lesson is None:
         lesson = bind(state, state.get("exercise"), now, criterion)
-        if not lesson:
-            return "当前没有可续的小课，请先打开一个练习。"
     if not lesson or lesson["status"] in ("complete", "stopped", "stale"):
-        return "当前没有可续的小课，请先打开一个练习。"
+        if state.get("exercise"):
+            return "这节小课已结束。可打开原题，或主动开始一节新小课。"
+        if state.get("_projects"):
+            return "当前没有活动题。可到成长页查看待处理作品或今日练习。"
+        if state.get("current"):
+            return "当前没有活动题。可从成长页打开今日练习。"
+        return "当前没有活动题。可先在私教会话里确定学习目标。"
     lesson = lesson | {
         "status": {"pause": "paused", "stop": "stopped"}.get(action, "active"),
         "updated_at": now,
@@ -97,14 +115,14 @@ def advance(state, before, command, row):
     lesson = state.get("_lesson_session")
     if not lesson or lesson["status"] not in ("active", "paused") or not before:
         return
-    if before["id"] != lesson["exercise"]:
+    if original(before) != lesson["task"]:
         return
     after = state.get("exercise")
     if command in ("submit", "hint"):
         if (
             after
+            and original(after) == lesson["task"]
             and after["node"] == lesson["node"]
-            and (after["id"] == before["id"] or row.get("follow"))
         ):
             lesson.update(exercise=after["id"], status="active", step=row["id"])
         elif row.get("outcome"):
@@ -112,7 +130,8 @@ def advance(state, before, command, row):
     elif command == "end_dialogue":
         lesson["status"] = "stopped"
     else:
-        lesson["status"] = current(state)["status"]
+        binding = current(state)
+        lesson["status"] = binding["status"] if binding else "stale"
 
 
 def view(state):
