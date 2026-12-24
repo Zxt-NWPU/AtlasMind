@@ -222,6 +222,7 @@ def run(page, base):
     assert page.get_by_label("消息", exact=True).input_value() == "保留草稿"
     receipt = request.get(base + "/api/coaches/" + coach + "/turns/" + posts[0]["request_id"], headers=headers)
     assert receipt.json()["status"] == "absent"
+    opening[1].abort()
     page.unroute(path)
     page.get_by_text("重新检查", exact=True).click()
     page.get_by_text("恢复草稿", exact=True).click()
@@ -279,7 +280,9 @@ def run(page, base):
       window.setTimeout = (fn, ms, ...args) => timeout(fn, ms === 120000 ? 500 : ms, ...args);
     }""")
     stalled = []
+    stalled_routes = []
     def hold_turn(route):
+        stalled_routes.append(route)
         stalled.append(json.loads(route.request.post_data))
     page.route("**/api/coaches/" + coach + "/turn", hold_turn)
     page.evaluate("void growth()")
@@ -323,6 +326,9 @@ def run(page, base):
       t.basis.source = 'stale';
       return !agendaProof(t,d);
     }""")
+    # Resolve the two intentionally stalled routes before closing Chrome.
+    for route in stalled_routes:
+        route.abort()
     assert not errors, errors
 
 

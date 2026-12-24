@@ -172,7 +172,7 @@ async function home() {
   const rows = account.coaches
     .map(
       (p, i) =>
-        `<div class="thread ${p.letter?.unread ? "unread" : ""} ${p.pinned ? "fixedThread" : ""}" oncontextmenu="event.preventDefault();manageSheet(${i})"><button class="row" onclick="openCoach(${i})">${portraitOf(p, 57)}<span class="txt"><span class="line">${p.pinned ? icon("pin", 15) : ""}<strong>${esc(p.name || "创建中")}</strong><small>${esc(p.goal || "探索目标")}</small><time>${new Date(p.updated * 1000).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}</time></span><span class="msg">${esc(p.last)}</span></span></button>${ic("more", "管理私教", "manageSheet(" + i + ")")}</div>`,
+        `<div class="thread ${p.letter?.unread ? "unread" : ""} ${p.pinned ? "fixedThread" : ""}" oncontextmenu="event.preventDefault();manageSheet(${i})"><button class="row" onclick="openCoach(${i})">${portraitOf(p, 57)}<span class="txt"><span class="line">${p.pinned ? icon("pin", 15) : ""}<strong>${esc(p.name || "创建中")}</strong><time>${new Date(p.updated * 1000).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}</time></span><span class="msg">${esc(p.last)}</span></span></button>${ic("more", "管理私教", "manageSheet(" + i + ")")}</div>`,
     )
     .join("");
   page(
@@ -274,11 +274,7 @@ function withRefs(r, i) {
 function chatMessage(content, own = false) {
   if (!content) return "";
   const name = own ? account?.name || "我" : s.name || "私教";
-  const avatar = own
-    ? `<span class="senderInitial" aria-hidden="true">${esc(Array.from(name.trim())[0] || "我")}</span>`
-    : portraitOf(s, 25);
-  return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}">
-    <div class="messageSender">${avatar}<span class="senderName">${esc(name)}</span></div>
+  return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}" role="group" aria-label="${esc(name)}">
     <div class="messageBody">${content}</div>
   </div>`;
 }
@@ -292,7 +288,12 @@ function replyTools(r, i) {
   </div>`;
 }
 function chatReplyMenu(i) {
-  return `<button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${esc(s.history[i].id)}" onclick="messageOptions(this.dataset.turn)">${icon("more", 18)}</button>`;
+  const id = esc(s.history[i].id);
+  return `<div class="replyActions">
+    <button type="button" aria-label="朗读回复" data-turn="${id}" onclick="speak(historyIndex(this.dataset.turn),this)">${icon("speaker",19)}</button>
+    <button type="button" aria-label="复制回复" data-turn="${id}" onclick="copyReply(historyIndex(this.dataset.turn))">${icon("copy",18)}</button>
+    <button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${id}" onclick="messageOptions(this.dataset.turn)">${icon("more",19)}</button>
+  </div>`;
 }
 function bindMessageMenus() {
   const conversation = $(".conversation");
@@ -389,7 +390,7 @@ function lesson(r, i, inChat = false) {
   const materials = (r.materials || (r.media ? [r.media] : []))
     .map(
       (f, j) =>
-        `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
+        `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${inChat ? readingButton(f, i, j) : ""}${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
     )
     .join("");
   const question = r.question && !(inChat && r.command === "hint")
@@ -441,8 +442,10 @@ function chat() {
   const ex = s.exercise,
     last = s.history.at(-1),
     done = s.done.length;
+  const location = s.plan ? esc(node()?.title || "阶段完成") + "，" + done + "/" + s.route.length : "";
   const top = s.plan
-    ? `<div class="conversationBar"><button class="stage" onclick="openCurrentMap()">${icon("map", 17)}<span>${esc(node()?.title || "阶段完成")}</span>${done} / ${s.route.length}${icon("next", 16)}</button><button class="practiceRecordsLink" onclick="practiceRecords()">${icon("book", 17)}练习记录</button></div>`
+    ? `<button class="ic stage" aria-label="知识地图 · ${location}" title="${location}" onclick="openCurrentMap()">${icon("map",22)}</button>
+       <button class="ic practiceRecordsLink" aria-label="练习记录" onclick="practiceRecords()">${icon("history",23)}</button>`
     : "";
   let extra = "";
   if (s.pending)
@@ -469,7 +472,7 @@ function chat() {
       extra += nextStage();
   }
   page(
-    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
+    `<header class="chatTop">${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 32) : ""}<b>${esc(s.name || "创建私教")}</b>${top}${ic("more", "私教记忆", "memory()")}</header><main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
     s.pending ? "" : composer(),
   );
   bindMessageMenus();
@@ -559,7 +562,7 @@ function toolsMenu() {
     last.scope === s.scopes?.[last.node] && (!ex || last.outcome === "retry");
   const challengeNames = ["挑战这一关", "步骤重排", "情境对练", "翻卡自测", "提交作品", "找错挑战", "逐题挑战"];
   const row = (symbol, label, action) =>
-    `<button type="button" class="chatMenuRow" onclick="${action}">${icon(symbol, 19)}${esc(label)}</button>`;
+    `<button type="button" class="chatMenuRow" aria-label="${esc(label)}" onclick="${action}">${icon(symbol, 21)}${esc(label)}</button>`;
   const practice = [
     s.current && !ex ? row("chat", "临场对练", "startLive(false)") : "",
     s.plan ? row("target", "反复练习", "historyRehearsalMenu()") : "",
@@ -572,15 +575,15 @@ function toolsMenu() {
   sheet(
     "更多工具",
     `<div class="chatMenu">
-      <section><h3>发送附件</h3>${uploadTools(false)}</section>
-      <section><h3>练习</h3><div class="chatMenuGrid">${practice}</div>
-        <details><summary>更多练法</summary>
+      <section aria-label="发送附件">${uploadTools(false)}</section>
+      <section aria-label="练习"><div class="chatMenuGrid">${practice}</div>
+        <details><summary>${icon("folder",20)}更多练法</summary>
           ${followUp ? row("chat", last.outcome === "assisted" ? "换个情境独立试" : "围绕这次回答追问", "startLive(true)") : ""}
           ${canChallenge ? challengeNames.slice(1).map((label, i) => row("flag", label, `quick(${i + 1})`)).join("") : ""}
           ${!ex ? (last?.suggestions || []).map((label, i) => row("chat", label, `closeSheet();suggest(${i})`)).join("") : ""}
           ${workshopLink(s.guide)}${row("clock", "训练室", "closeSheet();lab()")}
         </details></section>
-      <details><summary>对话设置</summary>
+      <details><summary>${icon("tune",20)}对话设置</summary>
         <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span></span></button>
         <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span></span></button>
         ${s.previous && !ex?.review && ex?.kind !== "dialogue" ? row("back", "撤销路线调整", "closeSheet();act('undo')") : ""}

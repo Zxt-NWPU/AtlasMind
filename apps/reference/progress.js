@@ -1,6 +1,6 @@
 let agendaRequest = 0;
 function dayPlan() {
-  return `<h2 class="dayHeading">今天练什么<button type="button" onclick="refreshDayPlan(this)">刷新安排</button></h2><section class="schedule">
+  return `<h2 class="dayHeading">今天练什么<button class="ic" type="button" aria-label="刷新安排" onclick="refreshDayPlan(this)">${icon("refresh",19)}</button></h2><section class="schedule">
  <div class="durationList" aria-label="可用时间">${[5, 10, 20, 30].map((n) => `<button onclick="loadAgenda(${n})" data-budget="${n}">${n} 分钟</button>`).join("")}</div>
  <div id="agenda" aria-live="polite"></div></section>`;
 }

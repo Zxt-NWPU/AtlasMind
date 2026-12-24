@@ -221,7 +221,7 @@ def run(page):
         page.locator(".sheet").get_by_text(section, exact=True).click()
 
     def latest_practice():
-        hit("练习记录")
+        label("练习记录")
         page.locator(".practiceRecordRow").first.click()
         page.locator(".practiceDetail").wait_for()
 
@@ -243,7 +243,7 @@ def run(page):
     page.locator("#agenda").get_by_text("创建第一位私教", exact=True).wait_for()
     assert page.locator(".agendaBasis").count() == 0
     hit("私教")
-    hit("创建我的第一位私教")
+    label("创建我的第一位私教")
     page.locator(".newIntro").wait_for()
     snap("chatstart")
     field = page.get_by_label("消息", exact=True)
@@ -272,25 +272,27 @@ def run(page):
     assert page.locator(".mine").first.text_content() == text
     assert not page.locator(".mine b").count()
     thread = page.locator(".conversation")
-    assert thread.locator(".fromLearner .senderName").first.inner_text() == "测试用户"
-    assert thread.locator(".fromLearner .senderInitial").first.inner_text() == "测"
-    assert thread.locator(".fromCoach .messageSender .av").first.is_visible()
+    assert thread.locator(".fromLearner").first.get_attribute("aria-label") == "测试用户"
+    assert thread.locator(".fromCoach").first.get_attribute("aria-label")
+    assert thread.locator(".messageSender").count() == 0
+    assert thread.get_by_role("button",name="复制回复").first.is_visible()
     for width in (320, 390, 432):
         page.set_viewport_size({"width": width, "height": 820})
         assert thread.evaluate("""thread => {
             const groups = [...thread.querySelectorAll('.chatMessage')];
-            return thread.scrollWidth <= thread.clientWidth && groups.every(group => {
-                const sender = group.querySelector('.messageSender').getBoundingClientRect();
+            const bar = document.querySelector('.chatTop');
+            const form = document.querySelector('.chatComposer');
+            return [thread,bar,form].every(el=>el.scrollWidth<=el.clientWidth) &&
+              groups.every(group => {
+                const row = group.getBoundingClientRect();
                 const body = group.querySelector('.messageBody').getBoundingClientRect();
-                const avatar = group.querySelector('.av, .senderInitial').getBoundingClientRect();
-                return body.top > sender.bottom && avatar.width <= 26 &&
-                    (group.classList.contains('fromLearner')
-                        ? Math.abs(sender.right - body.right) < 1
-                        : Math.abs(sender.left - body.left) < 1);
+                return group.classList.contains('fromLearner')
+                  ? Math.abs(row.right - body.right) < 1
+                  : Math.abs(row.left - body.left) < 1;
             });
         }"""), width
     page.set_viewport_size({"width": 390, "height": 820})
-    snap("chat-avatars")
+    snap("chat-layout")
     hit("你上次卡在哪里？")
     page.locator(".conversation .response .reply").first.click(button="right")
     snap("message-menu")
@@ -335,7 +337,7 @@ def run(page):
     label("关闭")
     assert field.input_value() == "保留尚未发送的草稿"
     field.fill("")
-    hit("练习记录")
+    label("练习记录")
     page.get_by_text("完成一次练习后，可以在这里查看原题、点评和历史作答。", exact=True).wait_for()
     label("关闭")
     hit("查看知识地图")
@@ -377,7 +379,7 @@ def run(page):
     latest_practice()
     hit("本关通过")
     label("关闭")
-    assert "绘制图表" in page.locator(".stage").inner_text()
+    assert "绘制图表" in page.locator(".stage").get_attribute("aria-label")
     page.emulate_media(reduced_motion="no-preference")
     page.locator(".stage").click()
     assert page.locator(".unlockSpark animateMotion").count() == 1
@@ -512,7 +514,7 @@ def run(page):
     latest_practice()
     hit("复习通过")
     label("关闭")
-    assert "绘制图表" in page.locator(".stage").inner_text()
+    assert "绘制图表" in page.locator(".stage").get_attribute("aria-label")
     label("更多工具")
     snap("tools")
     with page.expect_file_chooser() as chooser:
@@ -750,7 +752,7 @@ def run(page):
     label("关闭")
     chat_tools("对话设置")
     hit("撤销路线调整")
-    page.locator(".stage").get_by_text("一句话说清痛点", exact=True).wait_for()
+    page.locator('.stage[aria-label*="一句话说清痛点"]').wait_for()
     chat_tools("更多练法")
     hit("逐题挑战")
     hit("进入挑战")
@@ -790,7 +792,7 @@ def run(page):
     page.locator(".stageEnd").wait_for()
     snap("graduation")
     hit("拓展下一阶段")
-    page.locator(".stage").get_by_text("回应新问题", exact=True).wait_for()
+    page.locator('.stage[aria-label*="回应新问题"]').wait_for()
     chat_tools("对话设置")
     hit("撤销路线调整")
     page.locator(".stageEnd").wait_for()

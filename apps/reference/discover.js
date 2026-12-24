@@ -19,7 +19,7 @@ function enrolled(key) {
   return account.coaches.find((c) => c.guide === key);
 }
 function introRow(item) {
-  return `<button class="introRow" onclick="openGuide('${item.id}', 'home')">${av(item.avatar, 53)}<span><b>${esc(item.topic)}</b><small>${esc(item.plan.goal)}</small></span>${icon("next", 16)}</button>`;
+  return `<button class="introRow" onclick="openGuide('${item.id}', 'home')">${av(item.avatar, 53)}<span><b>${esc(item.topic)}</b></span>${icon("next", 16)}</button>`;
 }
 function blockTitle(text, label, action) {
   return `<h2 class="blockTitle">${text}<button onclick="${action}">${label}${icon("next", 14)}</button></h2>`;
@@ -33,31 +33,31 @@ function inboxBody(rows) {
   const sample = guides.filter((g) => !enrolled(g.id));
   const heading =
     has && ready
-      ? `<button class="resumeBox" onclick="enter('${ready.id}')">${sticker(5, 55)}<span><small>接着上次练 · ${esc(ready.name)}</small><b>${esc(title)}</b></span>${icon("next", 19)}</button>`
+      ? `<button class="resumeBox" onclick="enter('${ready.id}')">${icon("play",23)}<span><b>${esc(title)}</b></span>${icon("next", 19)}</button>`
       : "";
-  return `${has ? rows : pilot("今天想学点什么？", "创建我的第一位私教", "newCoach()")}
+  return `${has ? rows : `<section class="emptyInbox"><h2>想学点什么？</h2><button class="primary" aria-label="创建我的第一位私教" onclick="newCoach()">${icon("add",20)}创建私教</button></section>`}
  <div class="homeExtra">${heading}
  ${toolRail()}
  ${
    sample.length && has < 4
-     ? blockTitle("试一节体验课", "教练广场", "discover()") +
+     ? blockTitle("体验课", "教练广场", "discover()") +
        sample
          .slice(0, has ? 2 : 3)
          .map(introRow)
          .join("")
      : ""
  }
- ${!ready && has ? pilot("新目标，新伙伴", "创建私教", "newCoach()") : ""}
+ ${!ready && has ? `<button class="extraCoach" onclick="newCoach()">${icon("add",20)}创建私教</button>` : ""}
  </div>`;
 }
 function welcomeCoach() {
   if (s.guide && s.plan) {
-    return `<div class="guideIntro">${portraitOf(s, 76)}<h2>${esc(s.name)}</h2><b>${esc(s.plan.goal)}</b></div>
+    return `<h2 class="guideIntro">${esc(s.plan.goal)}</h2>
  ${chatMessage(`<div class="guideQuestion">${esc(s.opening)}</div>`)}
- ${routePreview()}<div class="firstPair"><button class="primary" onclick="nodeLesson('${s.current}')">开始第一练</button>
- ${invite(false)}</div><button class="lite" onclick="seedDraft('我想调整路线，我现在的水平是')">按我的情况调整</button>`;
+ ${routePreview()}<div class="firstPair"><button class="primary" onclick="nodeLesson('${s.current}')">${icon("play",19)}开始第一练</button>
+ ${invite(false)}</div><button class="lite" onclick="seedDraft('我想调整路线，我现在的水平是')" aria-label="按我的情况调整">${icon("tune",18)}调整路线</button>`;
   }
-  return `<div class="newIntro"><img class="land" src="pilot.webp" alt=""><h2>你希望自己能独立做成什么事？</h2>${["想学会弹唱，刚拿到第一把琴", "练习项目答辩，我容易紧张", "学手机摄影，想拍好旅行照"].map((line, i) => `<button onclick="seedDraft('${line}')">${sticker([1, 7, 6][i], 38)}${line}${icon("pen", 15)}</button>`).join("")}</div>`;
+  return `<div class="newIntro"><h2>你想学会什么？</h2>${["想学会弹唱，刚拿到第一把琴", "练习项目答辩，我容易紧张", "学手机摄影，想拍好旅行照"].map((line, i) => `<button onclick="seedDraft('${line}')">${sticker([1, 7, 6][i], 38)}${line}${icon("pen", 15)}</button>`).join("")}</div>`;
 }
 function seedDraft(value) {
   const el = $("#text");
@@ -85,8 +85,8 @@ async function discover(category = "全部", restore = false) {
   page(
     `<header class="main"><h1>教练广场</h1>${ic("heart", "喜欢的教练", "chooseCategory('喜欢')")}${ic("add", "创建私教", "newCoach()")}</header>
  <main class="discovery">
- <label class="guideFind">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索能力、场景或教练" aria-label="搜索广场"></label>
- <div id="spotlight">${pilot("今天，练个新本领", "试试今日挑战", "dailyTrial()")}</div>
+ <label class="guideFind">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索教练或能力" aria-label="搜索广场"></label>
+ <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
  <div class="filters">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
  <div class="guideGrid"></div></main>`,
     nav(1),
@@ -132,7 +132,7 @@ function renderGuides() {
       )
       .map(
         (g) =>
-          `<article class="guideTile tone${g.avatar}"><button class="tileBody" onclick="openGuide('${g.id}')"><i class="cover">${av(g.avatar, 120)}</i><div class="tileCopy"><b>${g.topic}</b><small>${g.name} · ${enrolled(g.id) ? "已加入" : g.plan.nodes[0].lesson.minutes + " 分钟试练"}</small></div></button>${likeButton(g.id)}</article>`,
+          `<article class="guideTile tone${g.avatar}"><button class="tileBody" onclick="openGuide('${g.id}')"><i class="cover">${av(g.avatar, 120)}</i><div class="tileCopy"><b>${esc(g.topic)}</b>${enrolled(g.id) ? `<span role="img" aria-label="已加入">${icon("ok",16)}</span>` : ""}</div></button>${likeButton(g.id)}</article>`,
       )
       .join("") ||
     `<div class="noGuide">${sticker(8, 86)}<h3>${q ? "还没有合适的教练" : "还没收藏教练"}</h3><button class="lite" onclick="${q ? "newCoach()" : "chooseCategory('全部')"}">${q ? "创建专属私教" : "浏览全部"}</button></div>`;

@@ -10,9 +10,10 @@ import uvicorn
 from atlas import api, model
 from types import SimpleNamespace
 
-clock = [time.time()]
 from atlas.web import app
 from playwright.sync_api import sync_playwright
+
+clock = [time.time()]
 
 
 def run(page, base):

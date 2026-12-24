@@ -2,9 +2,11 @@
 
 把「我想学会」变成「我能独立完成」。为一项长期能力创建一位 AI 私教，从一次对话开始，用后续练习和作品调整学习路线。
 
-| 私教 | 教练广场 | 教练主页 |
+开发或改动任何页面、组件前，先查看同类产品的实际操作，按[客户端协作约定](apps/AGENTS.md)记录[参考来源与设计取舍](docs/mobile-ui.md)。评审使用[变更清单](.github/pull_request_template.md)。
+
+| 私教 | 对话 | 教练广场 |
 | --- | --- | --- |
-| ![新用户首页](docs/mobile/first.png) | ![教练广场](docs/mobile/square.png) | ![尤克里里教练](docs/mobile/mentor.png) |
+| ![私教列表](docs/mobile/quiet/home.png) | ![私教对话](docs/mobile/quiet/talk.png) | ![教练广场](docs/mobile/quiet/square.png) |
 
 打开[本机开发版](http://127.0.0.1:18762)，从目标自由创建私教，或试练广场里的六位教练。每条起步路线可独立编辑。素材和界面取舍见[教练广场设计](docs/coach-square.md)。
 
@@ -23,6 +25,8 @@
 | ![记忆](docs/mobile/issue-1/memory.png) | ![约定](docs/mobile/routine.png) | ![来信](docs/mobile/issue-1/question.png) |
 
 ## 私教如何追问
+
+[教学架构与应用场景](docs/coach-skills.md) · [三个教学包与离线对比实验](experiments/coach_skills/README.md)。实验与正式客户端分离。
 
 选「临场对练」，每次只答一问。私教会引用你回答里的细节，决定下一问、给你提示或结束点评。需要补基础时，会把短练习放在原题前，完成后回到原题。[查看交互与头像设计](docs/adaptive.md)。
 

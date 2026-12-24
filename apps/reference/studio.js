@@ -6,9 +6,9 @@ let online = true,
   selectedDay = null;
 function composer() {
   return `<div id="quoted"></div><div id="attached"></div><form class="promptBox chatComposer" onsubmit="event.preventDefault();act('talk')">
- ${ic("add", "更多工具", "toolsMenu()")}
- <textarea id="text" rows="1" maxlength="8000" oninput="draftText(this)" placeholder="发消息…" aria-label="消息"></textarea>
- ${ic("mic", "语音输入", "recordVoice()")}<button type="submit" aria-label="发送" class="ic send">${icon("send", 21)}</button></form>`;
+ ${ic("plusCircle", "更多工具", "toolsMenu()")}
+ <textarea id="text" rows="1" maxlength="8000" oninput="draftText(this)" placeholder="发消息" aria-label="消息"></textarea>
+ ${ic("mic", "语音输入", "recordVoice()")}<button type="submit" aria-label="发送" class="ic send">${icon("send", 20)}</button></form>`;
 }
 function elapsed(ms) {
   return (ms / 1000).toFixed(1) + " 秒";
@@ -203,7 +203,7 @@ async function growth() {
        `<button onclick="archive('${m}')">${icon(k, 20)}${t} <b>${n}</b></button>`,
    )
    .join("")}</div>
- ${reviewBlock()}${pairSection()}${growthLab()}<h2>我的路线</h2>${rows || `<button class="pathRow" onclick="${account.coaches.length ? "openCoach(0)" : "newCoach()"}">${icon("compass")}${account.coaches.length ? "继续探索目标" : "创建第一位私教"}${icon("next")}</button>`}
+ ${reviewBlock()}${pairSection()}${growthLab()}<div class="readingHeading"><h2>我的路线</h2>${rows ? '<button onclick="openReflection()">' + icon("book",17) + '阶段回看</button>' : ""}</div>${rows || `<button class="pathRow" onclick="${account.coaches.length ? "openCoach(0)" : "newCoach()"}">${icon("compass")}${account.coaches.length ? "继续探索目标" : "创建第一位私教"}${icon("next")}</button>`}
  ${events.length ? `<h2>最近足迹<button onclick="archive('all')">全部 ${icon("next", 14)}</button></h2>${events.slice(0, 4).map(entryRow).join("")}` : ""}</main>`,
     nav(2),
   );
@@ -331,11 +331,11 @@ async function me() {
   if (!(await dashboard())) return;
   const [coaches, done, works] = counts();
   const menu = (k, title, sub, action) =>
-    `<button class="prefRow" onclick="${action}">${icon(k, 20)}<span>${title}</span><small>${esc(sub)}</small>${icon("next", 16)}</button>`;
+    `<button class="prefRow" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<small>${esc(sub)}</small>` : ""}${icon("next", 16)}</button>`;
   page(
     `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1></div>
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
- <div class="personal"><section>${menu("clock", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "按私教管理", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong><p>${esc(account.profile.preference || "从对话中逐步了解")}</p></button>
+ <div class="personal"><section>${menu("clock", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong>${account.profile.preference ? `<p>${esc(account.profile.preference)}</p>` : ""}</button>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
  ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),

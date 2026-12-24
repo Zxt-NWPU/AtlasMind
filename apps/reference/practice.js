@@ -541,7 +541,7 @@ async function deck(key, guide) {
 }
 function growthLab() {
   const n = passedChallenges().length;
-  return `<button class="growthHighlight" onclick="${n ? "achievements('growth')" : "lab()"}">${sticker(n ? 4 : 8, 58)}<span><b>${n ? "通过 " + n + " 次挑战" : "去训练室热身"}</b><small>${n ? "查看历次作品与反馈" : "专注计时、节拍器、翻卡练习"}</small></span>${icon("next", 17)}</button>`;
+  return `<button class="growthHighlight" onclick="${n ? "achievements('growth')" : "lab()"}">${sticker(n ? 4 : 8, 38)}<span><b>${n ? "通过 " + n + " 次挑战" : "去训练室热身"}</b></span>${icon("next", 17)}</button>`;
 }
 function nodeMaterials(id, history) {
   const scope = s.scopes?.[id],

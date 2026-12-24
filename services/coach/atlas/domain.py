@@ -656,7 +656,10 @@ def apply(s, t, d, profile, media=None):
                 check(d.marks, "请逐问点评")
                 row["responses"] = t.responses
             row["node"] = ex["node"]
-            if not ex.get("rehearsal"):
+            if ex.get("rehearsal"):
+                # History can identify a repeat without admitting it to mastery or spacing.
+                row["_rehearsal_scope"] = s.get("scopes", {}).get(row["node"])
+            else:
                 row["scope"] = s.setdefault("scopes", {}).setdefault(
                     row["node"], uuid4().hex
                 )

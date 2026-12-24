@@ -1,6 +1,13 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  pause:"M8 6v12m8-12v12",
+  plusCircle:"M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM7.8 12h8.4M12 7.8v8.4",
+  history:"M3 11a9 9 0 1 1 2.7 7.5M3 5v6h6M12 7v5l3 2",
+  refresh:"M19.6 9a8 8 0 0 0-14.4-1.4M20 4v5h-5M4.4 15a8 8 0 0 0 14.4 1.4M4 20v-5h5",
+  tune:"M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+  play:"M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM10 8.5v7l5.5-3.5Z",
+  bars:"M4 20v-7m8 7V4m8 16V9",
   photo:
     "M4 3h16q1 0 1 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 1-2ZM3 16l5-5 5 5 3-3 5 5M16 7a1 1 0 1 1-.1 0",
   film: "M3 6h12v12H3ZM15 10l6-4v12l-6-4",
@@ -49,12 +56,12 @@ const paths = {
   more: "M5 12h.2M12 12h.2M19 12h.2",
 };
 const icon = (k, z = 24) =>
-  '<svg width="' +
+  '<svg aria-hidden="true" width="' +
   z +
   '" height="' +
   z +
   '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
-  (k == "more" ? 3.2 : 1.85) +
+  (k == "more" ? 3.2 : 1.7) +
   '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   paths[k] +
   '"/></svg>';
@@ -97,12 +104,8 @@ const nav = (i) =>
   ["私教", "广场", "成长", "我的"]
     .map(
       (x, j) =>
-        '<button class="' +
-        (i == j ? "on" : "") +
-        '" onclick="' +
-        ["home()", "discover()", "growth()", "me()"][j] +
-        '">' +
-        icon(["chat", "compass", "growth", "user"][j]) +
+        `<button ${i === j ? 'class="on" aria-current="page"' : ''} onclick="${["home()", "discover()", "growth()", "me()"][j]}">` +
+        icon(["chat", "compass", "bars", "user"][j]) +
         x +
         "</button>",
     )

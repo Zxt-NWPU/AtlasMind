@@ -10,6 +10,7 @@ function stopAudio() {
   player = null;
   document.querySelectorAll("[data-playing]").forEach((b) => {
     b.innerHTML = speechLabel(b);
+    if (b.closest(".replyActions")) b.setAttribute("aria-label","朗读回复");
     delete b.dataset.playing;
   });
 }
@@ -18,7 +19,11 @@ async function speak(i, b) {
   stopAudio();
   if (stop) return;
   b.disabled = true;
-  b.textContent = "合成中…";
+  const compact = b.closest(".replyActions");
+  if (compact) {
+    b.setAttribute("aria-label", "正在准备朗读");
+    b.innerHTML = icon("clock",19);
+  } else b.textContent = "合成中…";
   try {
     const blob = await api(
       "coaches/" + cid + "/speech/" + s.history[i].id,
@@ -29,7 +34,10 @@ async function speak(i, b) {
     stopAudio();
     audioUrl = URL.createObjectURL(blob);
     player = new Audio(audioUrl);
-    b.textContent = "停止";
+    if (compact) {
+      b.setAttribute("aria-label", "停止朗读");
+      b.innerHTML = icon("pause",19);
+    } else b.textContent = "停止";
     b.dataset.playing = "yes";
     player.onended = stopAudio;
     await player.play();
@@ -37,6 +45,7 @@ async function speak(i, b) {
     if (!b.isConnected) return;
     stopAudio();
     b.innerHTML = speechLabel(b);
+    if (compact) b.setAttribute("aria-label","朗读回复");
     toast(e.message);
   } finally {
     b.disabled = false;
@@ -291,7 +300,7 @@ function uploadTools(includeRecording = true) {
     .filter(([, , k]) => accepts(k))
     .map(
       ([key, label, k]) =>
-        `<button onclick="choose('${k}')">${icon(key)}${label}</button>`,
+        `<button onclick="choose('${k}')"><i aria-hidden="true" class="attachGlyph ${key}"></i>${label}</button>`,
     )
     .join(
       "",

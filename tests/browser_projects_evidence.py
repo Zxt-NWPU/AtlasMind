@@ -97,8 +97,13 @@ def run(page):
     seed()
     headers = {"Authorization": "Bearer " + auth["token"]}
     path = "/api/coaches/pc"
-    get = lambda url: page.request.get(url, headers=headers)
-    post = lambda url, data: page.request.post(url, headers=headers, data=data)
+
+    def get(url):
+        return page.request.get(url, headers=headers)
+
+    def post(url, data):
+        return page.request.post(url, headers=headers, data=data)
+
     page.evaluate("(t) => localStorage.setItem('atlasToken', t)", auth["token"])
     page.reload()
     page.locator(".inbox").wait_for()

@@ -1,6 +1,6 @@
 // Project work and evidence are read and written independently of the active exercise.
 function projectEntry() {
-  return cid && s?.plan ? `<button class="chatMenuRow" onclick="openProjects()">${icon("target", 19)}实战作品</button>` : "";
+  return cid && s?.plan ? `<button class="chatMenuRow" onclick="openProjects()">${icon("folder", 20)}实战作品</button>` : "";
 }
 function projectMessageEntry(i) {
   const row = s?.history?.[i];

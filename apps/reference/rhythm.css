@@ -1,10 +1,12 @@
-/* A small field journal. Keep saturated colour for the current action. */
+/* Shared surfaces, including the map, practice and reading sheets. */
 :root {
-  --pine: #226851;
-  --char: #1e322c;
-  --leaf: #e4efe7;
-  --sand: #f7f5ef;
-  --fine: #e7ebe5;
+  --char: #191a1e;
+  --pine: #23252a;
+  --leaf: #f1f3f6;
+  --sand: #f8f9fb;
+  --fine: #e9eaee;
+  --accent: #316bee;
+  --muted: #696f7b;
 }
 body #app {
   --blue: var(--pine);
@@ -44,35 +46,24 @@ body #app {
   color: var(--char);
 }
 #app .dashboard > .week {
-  background: #f2f5ed;
+  background: var(--sand);
   box-shadow: none;
   border-radius: 18px;
 }
 .week .goal {
-  background: url(valley.svg) right 36%/60% auto no-repeat;
-  height: 102px;
+  min-height: 65px;
   align-items: center;
-  padding: 0 14px 0 19px;
-  position: relative;
-  isolation: isolate;
-}
-.week .goal:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, #f2f5ed 40%, transparent 80%),
-    linear-gradient(transparent 50%, #f2f5ed);
+  padding: 12px 12px 0 18px;
 }
 .week .goal div {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
 }
 .week .goal strong {
   font-weight: 500;
-  color: #506755;
+  color: var(--char);
   font-size: 15px;
 }
 .week .goal h1,
@@ -90,11 +81,11 @@ body #app {
 }
 .week .dates button {
   font-size: 14px;
-  color: #53675f;
+  color: var(--muted);
 }
 .week .dates i {
   background: transparent;
-  color: #32483e;
+  color: var(--char);
   font-weight: 550;
 }
 .week .dates .today i {
@@ -109,12 +100,12 @@ body #app {
 }
 .dashboard .shortcuts button {
   font-size: 15px;
-  color: #42524d;
+  color: #41454d;
 }
 .dashboard .shortcuts button svg,
 .dashboard .agendaItem svg,
 .dashboard .repeatRow svg {
-  color: #52786b;
+  color: var(--pine);
 }
 .dashboard > .schedule {
   padding: 0;
@@ -128,13 +119,13 @@ body #app {
 .dashboard .durationList {
   gap: 0;
   padding: 4px;
-  background: #f1f3ef;
+  background: var(--leaf);
   border-radius: 12px;
   margin: 12px 0 4px;
 }
 .dashboard .durationList button {
   font-size: 14px;
-  color: #56685b;
+  color: var(--muted);
   border: none;
   box-shadow: none;
   background: none;
@@ -157,14 +148,14 @@ body #app {
 }
 .dashboard .agendaItem small {
   font-size: 14px;
-  color: #5b7066;
+  color: var(--muted);
 }
 .dashboard .agendaItem b {
   font-size: 17px;
   color: var(--char);
 }
 .dashboard .agendaItem > span > span {
-  color: #42524d;
+  color: #41454d;
   font-size: 15px;
   line-height: 1.5;
 }
@@ -188,9 +179,9 @@ body #app {
   accent-color: var(--pine);
 }
 .profile .identity {
-  min-height: 150px;
-  padding: 34px 34% 20px 20px;
-  background: #f8f3e7 url(desk.svg) right 12px bottom 5px/34% auto no-repeat;
+  min-height: 108px;
+  padding: 30px 22px 16px;
+  background: white;
   gap: 12px;
 }
 .profile .identity h1 {
@@ -203,21 +194,21 @@ body #app {
   height: 57px;
   font-size: 25px;
   color: #fffaf0;
-  background: #39695b;
+  background: #363a43;
   border: 0;
   box-shadow: none;
 }
 .profile .numbers {
-  background: #f8f3e7;
+  background: white;
   padding: 10px 0 23px;
 }
 .profile .numbers button {
-  color: #525b50;
+  color: #4f5461;
   font-size: 14px;
 }
 .profile,
 .profile .personal {
-  background: #f5f5f2;
+  background: #f6f7f9;
 }
 .profile .personal {
   padding: 14px 14px 35px;
@@ -237,14 +228,14 @@ body #app {
 .profile .prefRow svg,
 .profile .prefNote svg,
 .profile .prefNote strong svg:last-child {
-  color: #527567;
+  color: #373941;
 }
 .profile .prefRow svg:last-child {
-  color: #9aa49d;
+  color: #9298a5;
 }
 .profile .prefRow small,
 .profile .prefNote p {
-  color: #5d6b61;
+  color: var(--muted);
   font-size: 14px;
 }
 .profile .prefNote p:empty {
@@ -341,7 +332,7 @@ body #app {
   background: none;
   text-align: left;
   padding: 6px 0;
-  color: #51665d;
+  color: var(--muted);
   font-size: 15px;
   gap: 8px;
 }
@@ -457,7 +448,7 @@ body #app {
 }
 .rhythmForm p {
   font-size: 14px;
-  color: #51665d;
+  color: var(--muted);
   margin-bottom: 14px;
   text-align: center;
 }
@@ -631,18 +622,15 @@ nav .hasLetter:after {
   background: transparent;
 }
 #app .mine {
-  background: #e7f2eb;
-  color: #1c4433;
+  background: #f2f3f5;
+  color: var(--char);
 }
 .chat.conversation {
   gap: 16px;
-  background: #fafbf8;
+  background: #fff;
 }
 .conversation .chatMessage.fromCoach + .chatMessage.fromCoach {
   margin-top: -8px;
-}
-.conversation .chatMessage.fromCoach + .chatMessage.fromCoach .messageSender {
-  display: none;
 }
 .conversation .chatMessage {
   display: flex;
@@ -653,36 +641,6 @@ nav .hasLetter:after {
 }
 .conversation .fromLearner {
   align-items: flex-end;
-}
-.conversation .messageSender {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  max-width: 100%;
-  color: #50655c;
-  font-size: .8125rem;
-  line-height: 1.35;
-}
-.conversation .fromLearner .messageSender {
-  flex-direction: row-reverse;
-}
-.conversation .senderName {
-  overflow-wrap: anywhere;
-}
-.conversation .messageSender .av,
-.conversation .senderInitial {
-  flex: 0 0 auto;
-}
-.conversation .senderInitial {
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: var(--pine);
-  color: white;
-  font-weight: 650;
 }
 .conversation .messageBody {
   display: flex;
@@ -699,16 +657,6 @@ nav .hasLetter:after {
   min-width: 0;
   max-width: 100%;
 }
-.conversation .fromLearner .mine {
-  border-radius: 12px 5px 12px 12px;
-  padding: 8px 12px;
-}
-.conversation .fromCoach .response .reply {
-  padding: 8px 12px;
-  border-radius: 5px 12px 12px;
-  background: white;
-  box-shadow: 0 0 0 1px var(--fine);
-}
 .conversation .response .reply:empty {
   display: none;
 }
@@ -724,32 +672,6 @@ nav .hasLetter:after {
 }
 .conversation .letter .messageBody {
   align-items: flex-start;
-}
-.conversation .response {
-  position: relative;
-  padding-inline-end: 40px;
-  min-height: 40px;
-}
-.conversation .response > .messageMore {
-  position: absolute;
-  top: 0;
-  inset-inline-end: 0;
-}
-.conversation .messageMore {
-  display: inline-grid;
-  place-items: center;
-  min-width: 36px;
-  min-height: 40px;
-  border-radius: 8px;
-  color: #526961;
-  opacity: 0;
-  transition: opacity .12s;
-}
-.conversation .response:hover .messageMore,
-.conversation .response:focus-within .messageMore { opacity: 1; }
-.conversation .messageMore:hover,
-.conversation .messageMore:focus-visible {
-  background: var(--leaf);
 }
 .conversation .activePractice {
   display: flex;
@@ -769,7 +691,7 @@ nav .hasLetter:after {
   display: grid;
   gap: 3px;
 }
-.conversation .activePractice small { color: #526961; font-size: .8125rem; }
+.conversation .activePractice small { color: var(--muted); font-size: .8125rem; }
 .conversation .activePractice strong {
   color: var(--char);
   font-size: .9375rem;
@@ -778,23 +700,6 @@ nav .hasLetter:after {
 .conversation .activePractice b { font-size: .875rem; flex: none; }
 .conversation .activePractice svg { flex: none; }
 .chatMenu .uploadTools button svg { background: var(--leaf); color: var(--pine); }
-.conversationBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  padding: 2px 16px 8px;
-}
-.conversationBar .stage { flex: 1; min-width: 0; margin: 0; }
-.practiceRecordsLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  color: var(--pine);
-  font-size: .875rem;
-  min-height: 40px;
-}
 .practiceRecordList { min-width: 0; }
 .practiceRecordRow {
   display: flex;
@@ -807,7 +712,7 @@ nav .hasLetter:after {
 }
 .practiceRecordRow > span { flex: 1; min-width: 0; }
 .practiceRecordRow strong { display: block; overflow-wrap: anywhere; font-size: 1rem; }
-.practiceRecordRow small { color: #526961; display: block; font-size: .8125rem; margin-top: 4px; }
+.practiceRecordRow small { color: var(--muted); display: block; font-size: .8125rem; margin-top: 4px; }
 .practiceRecordRow em { color: var(--pine); font-style: normal; font-size: .8125rem; }
 .practiceRecordRow svg { flex: none; color: var(--pine); }
 .practiceDetail { min-width: 0; overflow-wrap: anywhere; }
@@ -826,33 +731,9 @@ nav .hasLetter:after {
 .practiceDetail .rehearsalActions { flex-wrap: wrap; }
 .practiceDetail .messageTask { color: var(--pine); }
 .practiceDetail .rubric > div { border-color: var(--fine); }
-.practiceDetail .rubric p { color: #526961; }
+.practiceDetail .rubric p { color: var(--muted); }
 .practiceDetail .coachMove { padding: 8px 0; border: 0; border-top: 1px solid var(--fine); background: transparent; border-radius: 0; }
 .practiceDetail .file { max-width: 100%; }
-form.chatComposer {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 4px;
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--sand);
-  border: 0;
-  border-top: 1px solid var(--fine);
-  border-radius: 0;
-  box-shadow: none;
-}
-.chatComposer textarea {
-  padding: 8px 10px;
-  min-height: 42px;
-  min-width: 0;
-  background: white;
-  border: 1px solid var(--fine);
-  border-radius: 12px;
-}
-.chatComposer textarea:focus { border-color: var(--pine); }
-.chatComposer .ic { width: 40px; height: 42px; }
-.chatComposer .send { height: 40px; border-radius: 10px; margin-bottom: 1px; }
 .chatMenu { display: grid; gap: 0; }
 .chatMenu > section:not(:first-child),
 .chatMenu details {
@@ -863,7 +744,7 @@ form.chatComposer {
 .chatMenu h3 {
   font-size: .875rem;
   font-weight: 600;
-  color: #526961;
+  color: var(--muted);
   margin: 6px 0;
 }
 .chatMenu details > summary {
@@ -884,7 +765,7 @@ form.chatComposer {
   overflow-wrap: anywhere;
 }
 .chatMenuRow svg { flex: none; color: var(--pine); }
-.chatToggle > span { margin-left: auto; font-size: .8125rem; color: #526961; }
+.chatToggle > span { margin-left: auto; font-size: .8125rem; color: var(--muted); }
 .chatToggle[aria-pressed="true"] > span::before { content: "已开启"; color: var(--pine); }
 .chatToggle[aria-pressed="false"] > span::before { content: "已关闭"; }
 #app .coachPick {
@@ -902,12 +783,10 @@ form.chatComposer {
   line-height: 1.52;
 }
 #app .resumeBox {
-  background: #f0f4ee;
+  background: var(--sand);
   color: var(--char);
 }
-.week .goal {
-  background-position: right 14%;
-}
+
 
 /* Growth comparisons and per-coach memory */
 #app .comparisons, #app .recallContent, #app .compareSummary {

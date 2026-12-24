@@ -1936,7 +1936,10 @@ def speak(cid: str, rid: str, user=Depends(owner)):
 def mount_project_routes():
     from .portfolio import router
 
+    from .reading import router as reading_router
+
     app.include_router(router)
+    app.include_router(reading_router)
 
 
 mount_project_routes()

@@ -268,6 +268,9 @@ def run(page, base):
         assert page.locator("#text").input_value() == "无响应也保留的草稿"
         assert page.get_by_text("手动重试", exact=True).count() == 0
         assert page.evaluate("historyPending().length") == 1
+        # Release deliberately stalled routes after checking the client timeout.
+        for route in held:
+            route.abort()
         page.unroute(turn_url)
         page.unroute(receipt_url)
         page.unroute(state_url)
