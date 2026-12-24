@@ -504,3 +504,30 @@
 .paintWait .av {
   box-shadow: 0 0 0 6px #eff6ff;
 }
+
+#app .adjustmentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--pine, #226851);
+  background: var(--leaf, #e4efe7);
+  border-radius: 12px;
+  margin: 8px 0;
+}
+#app .adjustmentSheet {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#app .adjustmentEntry {
+  border-top: 1px solid var(--fine, #e7ebe5);
+  padding: 14px 0;
+}
+#app .adjustmentEntry p { margin: 5px 0; }
+#app .adjustmentEntry small { display: block; color: #52665b; }
+#app .adjustmentStatus { display: inline-block; margin: 7px 10px 7px 0; }
+#app .adjustmentEntry button, #app .adjustmentError button {
+  min-height: 42px;
+  padding: 8px 14px;
+}
+#app .adjustmentError { overflow-wrap: anywhere; }

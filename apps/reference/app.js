@@ -72,9 +72,11 @@ async function api(path, data, blob = false) {
       login();
     }
     let m = await response.json().catch(() => ({}));
-    throw new Error(
+    const error = new Error(
       typeof m.detail === "string" ? m.detail : "连接失败，请稍后重试",
     );
+    error.status = response.status;
+    throw error;
   }
   return blob ? response.blob() : response.json();
 }
@@ -412,7 +414,7 @@ function chat() {
       extra += nextStage();
   }
   page(
-    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${planOffer(last)}${extra}</main>`,
+    `<header>${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${ic("more", "私教记忆", "memory()")}</header>${top}<main class="chat conversation">${threadBody()}${adjustmentLink()}${planOffer(last)}${extra}</main>`,
     s.pending ? "" : composer(),
   );
   bindMessageMenus();
@@ -524,7 +526,7 @@ function toolsMenu() {
       <details><summary>对话设置</summary>
         <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span></span></button>
         <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span></span></button>
-        ${s.previous && !ex?.review && ex?.kind !== "dialogue" ? row("back", "撤销调整", "closeSheet();act('undo')") : ""}
+        ${s.previous && !ex?.review && ex?.kind !== "dialogue" ? row("back", "撤销路线调整", "closeSheet();act('undo')") : ""}
       </details>
     </div>`,
   );
@@ -721,7 +723,7 @@ function pick(i) {
 function memory() {
   sheet(
     "私教记忆",
-    `${s.plan ? `<button class="coachPick" onclick="editRoutine()">${icon("clock")}<strong>私教来信</strong><span>${routineLine(s.routine)}</span>${icon("next", 16)}</button><button class="coachPick" onclick="coachRecall()">${icon("book")}<strong>学习记忆</strong>${icon("next", 16)}</button>` : ""}<button class="choice portraitRow" onclick="choosePortrait()">${portraitOf(s, 44)}更换头像${icon("next", 16)}</button>${Object.keys(s.notes || {}).length ? `<button class="choice" onclick="notebook()">${icon("book")}我的笔记</button>` : ""}${identityPanel()}<p>${esc(s.personal || account.profile.preference || "")}</p>${s.personal ? '<button class="lite" onclick="act(\'inherit\')">恢复全局偏好</button>' : ""}<button class="choice" onclick="enter(cid)">刷新对话</button>${manageActions(s)}`,
+    `${s.plan ? `<button class="coachPick" onclick="editRoutine()">${icon("clock")}<strong>私教来信</strong><span>${routineLine(s.routine)}</span>${icon("next", 16)}</button><button class="coachPick" onclick="openAdjustments()">${icon("clock")}<strong>学习调整</strong>${icon("next", 16)}</button><button class="coachPick" onclick="coachRecall()">${icon("book")}<strong>学习记忆</strong>${icon("next", 16)}</button>` : ""}<button class="choice portraitRow" onclick="choosePortrait()">${portraitOf(s, 44)}更换头像${icon("next", 16)}</button>${Object.keys(s.notes || {}).length ? `<button class="choice" onclick="notebook()">${icon("book")}我的笔记</button>` : ""}${identityPanel()}<p>${esc(s.personal || account.profile.preference || "")}</p>${s.personal ? '<button class="lite" onclick="act(\'inherit\')">恢复全局偏好</button>' : ""}<button class="choice" onclick="enter(cid)">刷新对话</button>${manageActions(s)}`,
   );
 }
 async function logout() {

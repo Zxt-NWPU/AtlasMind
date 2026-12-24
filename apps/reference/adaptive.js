@@ -128,3 +128,137 @@ function portraitDesign() {
  <div class="artChoices">${["彩铅", "黏土", "复古"].map((k, i) => `<button onclick="drawPortrait(${i})">${k}</button>`).join("")}</div>
  </div>`;
 }
+
+function adjustmentOffers(state) {
+  const result = [], seen = new Set();
+  for (const row of state?.history || []) {
+    const list = Array.isArray(row.adjustment_offers) ? row.adjustment_offers :
+      row.adjustment_offer ? [{ ...row.adjustment_offer,
+        id: row.adjustment_offer.id || row.id,
+        status: row.adjustment_offer.status || (row.adjustment_revoked ? "revoked" :
+          row.adjustment_expired ? "expired" : row.adjustment_confirmed ? "confirmed" : "legacy")
+      }] : [];
+    for (const offer of list) {
+      if (!offer?.id || seen.has(offer.id)) continue;
+      seen.add(offer.id);
+      result.push(offer);
+    }
+  }
+  // Older responses expose a single offer on the history row.
+  const latest = new Map();
+  for (const offer of result) latest.set(offer.kind, offer.id);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  for (const offer of result) {
+    if (offer.status !== "legacy") continue;
+    offer.status = !offer.starts_on || !offer.ends_on ? "unknown" :
+      today < offer.starts_on || today > offer.ends_on || latest.get(offer.kind) !== offer.id
+        ? "expired" : "confirmable";
+  }
+  return result.reverse();
+}
+function adjustmentLink() {
+  const pending = adjustmentOffers(s).find(o => o.status === "confirmable");
+  return pending && !s.pending ? '<button type="button" class="adjustmentLink" onclick="openAdjustments()">' +
+    icon("clock", 16) + '查看调整</button>' : "";
+}
+function adjustmentDescription(o) {
+  const names = { minutes: "今日时限", focus: "周内重点", reminder: "单次来信" };
+  const scope = o.applies_to === "account_today" || o.kind === "minutes" ?
+    "账号今日安排" : o.applies_to === "coach" ? "此私教" : "范围未提供";
+  const period = [o.starts_on, o.ends_on].filter(Boolean);
+  const dates = period.length === 2 && period[0] === period[1] ? period[0] : period.join(" 至 ");
+  let value = o.kind === "minutes" && Number.isFinite(o.minutes) ?
+    (o.minutes ? o.minutes + " 分钟" : "今天暂停安排") :
+    o.kind === "focus" ? (o.title || o.node || "目标未提供") :
+    o.kind === "reminder" ? (o.clock || "时间未提供") : "内容未提供";
+  return '<strong>' + esc(names[o.kind] || o.kind || "学习调整") + '</strong><p>' +
+    esc(value) + '</p><small>' + esc(scope) + (dates ? " · " + esc(dates) + " 北京时间" : "") +
+    '</small>';
+}
+let adjustmentSending = false;
+function openAdjustments(notice = "") {
+  if (!cid || !s) return;
+  closeSheet();
+  const coach = cid, version = view;
+  const offers = adjustmentOffers(s);
+  const labels = { confirmable: "待确认", confirmed: "已生效", expired: "已过期", revoked: "已撤销" };
+  sheet("学习调整", '<div class="adjustmentSheet"><p>' + esc(s.name) +
+    ' · 各项调整分别确认。限时影响账号今日安排，重点和来信仅影响此私教。</p>' +
+    (notice ? '<p role="status">' + esc(notice) + '</p>' : "") +
+    (offers.length ? offers.map((o, i) => '<section class="adjustmentEntry">' +
+      adjustmentDescription(o) + '<span class="adjustmentStatus">' + esc(labels[o.status] || "状态未知") + '</span>' +
+      (o.status === "confirmable" && !s.pending ? '<button type="button" class="primary" data-change="' + i + '">确认此项</button>' :
+       o.status === "confirmed" ? '<button type="button" data-change="' + i + '">撤销此项</button>' : "") +
+      '</section>').join("") : '<p>暂无学习调整。</p>') +
+    '<div class="adjustmentError" role="alert"></div></div>');
+  const panel = $(".sheet");
+  const current = () => cid === coach && view === version;
+  panel.querySelectorAll("[data-change]").forEach(button => {
+    button.onclick = async () => {
+      if (adjustmentSending || busy || !current()) return;
+      const offer = offers[Number(button.dataset.change)];
+      if (!offer || !["confirmable", "confirmed"].includes(offer.status)) return;
+      adjustmentSending = true;
+      busy = true;
+      panel.querySelectorAll("[data-change]").forEach(b => b.disabled = true);
+      const revision = s.revision;
+      const payload = offer.status === "confirmable" ? { revision, offer: offer.id } :
+        { revision, undo: offer.id };
+      try {
+        const result = await api("coaches/" + coach + "/adjustment", payload);
+        if (!current()) return;
+        applyAdjustmentState(result);
+        const visible = panel.isConnected;
+        if ($(".conversation")) chat();
+        if (visible) openAdjustments(offer.status === "confirmable" ? "已确认此项。" : "已撤销此项。");
+        refreshAdjustmentSummary();
+      } catch (e) {
+        if (!current()) return;
+        // A conflict or an uncertain network result needs a read before another action.
+        try {
+          const latest = await api("coaches/" + coach);
+          if (!current()) return;
+          applyAdjustmentState(latest);
+          const visible = panel.isConnected;
+          if ($(".conversation")) chat();
+          if (visible) openAdjustments(e.status === 409 ? "状态已变化，请重新选择。" :
+            "操作结果需要核对，请查看最新状态后再决定。");
+          refreshAdjustmentSummary();
+        } catch {
+          if (current() && panel.isConnected) {
+            const error = panel.querySelector(".adjustmentError");
+            error.textContent = "无法核对最新状态，请重新读取。";
+            const retry = document.createElement("button");
+            retry.textContent = "重新读取";
+            retry.onclick = () => reloadAdjustments(coach, version);
+            error.append(retry);
+          }
+        }
+      } finally {
+        adjustmentSending = false;
+        busy = false;
+      }
+    };
+  });
+}
+function applyAdjustmentState(result) {
+  if (result.revision < s.revision) return;
+  s = { ...result, letter: result.letter || s.letter, mail: result.mail || s.mail };
+}
+async function refreshAdjustmentSummary() {
+  const owner = account?.name;
+  try {
+    const latest = await api("coaches");
+    if (account?.name === owner) account = latest;
+  } catch {}
+}
+async function reloadAdjustments(coach, version) {
+  try {
+    const latest = await api("coaches/" + coach);
+    if (cid !== coach || view !== version) return;
+    applyAdjustmentState(latest);
+    if ($(".conversation")) chat();
+    openAdjustments("已重新读取，请重新选择。");
+  } catch (e) { toast(e.message || "读取失败"); }
+}

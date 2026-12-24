@@ -91,7 +91,9 @@ async function openMapEntry(button) {
     const fresh = await api("coaches/" + encodeURIComponent(coach));
     if (!button.isConnected || v !== view || who !== token) return;
     const exists = fresh.plan?.nodes.some((n) => n.id === key);
-    const valid = exists && (scope
+    const valid = exists && (button.dataset.mapCurrent === "true"
+      ? !!fresh.scopes?.[key]
+      : scope
       ? fresh.scopes?.[key] === scope
       : fresh.revision === revision);
     if (!valid) {

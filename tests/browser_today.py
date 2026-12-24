@@ -30,6 +30,14 @@ def run(page, base):
     state = request.get(base + "/api/coaches/" + coach, headers=headers).json()
     tasks = request.get(base + "/api/today?minutes=10", headers=headers).json()
     assert tasks and tasks[0]["node"] == state["current"]
+    # This suite exercises the legacy entry. The launch suite uses the live contract.
+    tasks = [{k: v for k, v in t.items() if k != "launch"} for t in tasks]
+    def legacy_today(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=[
+            {k: v for k, v in t.items() if k != "launch"} for t in response.json()
+        ])
+    page.route("**/api/today?*", legacy_today)
     page.goto(base)
     page.evaluate("token => localStorage.setItem('atlasToken', token)", auth["token"])
     page.reload()

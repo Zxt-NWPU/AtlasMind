@@ -187,8 +187,25 @@ function planOffer(last) {
 }
 function mailbox(letter) {
   const active = s.letter?.id === letter.id;
-  if (active) letter = s.letter;
-  return `<article class="letter"><time>${new Date(letter.at * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" })}</time>${chatMessage(`<div>${esc(letter.text)}</div>${active ? `<button onclick="beginLetter()">${s.letter.question ? "回答这道题" : letter.exercise ? "接着练" : letter.warmup ? "开始热身" : letter.review ? "开始复习" : "开始练习"} ${icon("next", 16)}</button>` : ""}${letter.scope ? mapLink(cid, letter.node, null, letter.scope) : ""}${active && letter.quiet ? `<button onclick="editRoutine()">调整来信时间</button>` : ""}`)}</article>`;
+  const current = active ? { ...s.letter, ...letter } : letter;
+  const legacy = active && letter.replyable === undefined && letter.answerable === undefined;
+  const answer = active && (current.answerable === true || (legacy && !current.launch && !!current.question));
+  const reply = active && current.replyable === true;
+  const launch = active && current.launch && current.launch.letter_id === letter.id;
+  const start = launch && current.launch.kind !== "letter" && reply;
+  const oldStart = (legacy || reply) && !current.launch && !current.question && current.node &&
+    (current.node === s.current || (current.review && s.done.includes(current.node)));
+  const main = answer ? "回答这道题" : start || oldStart
+    ? (current.launch?.kind === "resume" ? "接着练" : current.warmup ? "开始热身" : current.review ? "开始复习" : "开始练习")
+    : reply ? "回复此来信" : "";
+  const map = current.node && current.scope
+    ? mapLink(cid, current.node, null, current.scope)
+    : current.node ? `<button type="button" data-node="${esc(current.node)}" onclick="openLetterMap(this)">查看当前节点</button>` : "";
+  return `<article class="letter" data-letter="${esc(letter.id)}"><time>${new Date(letter.at * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" })}</time>${chatMessage(`<div>${esc(letter.text)}</div>
+    ${main ? `<button type="button" class="letterMain" data-id="${esc(letter.id)}" onclick="${main === "回复此来信" ? "replyLetter" : "beginLetter"}(this.dataset.id)">${main} ${icon("next", 16)}</button>` : ""}
+    ${map || (reply && main !== "回复此来信") || (active && current.quiet) ? `<details class="letterMore"><summary>更多</summary>
+      ${reply && main !== "回复此来信" ? `<button type="button" data-id="${esc(letter.id)}" onclick="replyLetter(this.dataset.id)">回复此来信</button>` : ""}
+      ${map}${active && current.quiet ? '<button type="button" onclick="editRoutine()">调整来信时间</button>' : ""}</details>` : ""}` )}</article>`;
 }
 function threadBody() {
   const mail = [...(s.mail || [])];
@@ -198,25 +215,189 @@ function threadBody() {
     while (mail.length && mail[0].at <= r.at) body += mailbox(mail.shift());
     body += lesson(r, i, true);
   });
-  return body + mail.map(mailbox).join("");
+  return body + mail.map(mailbox).join("") + '<span hidden data-thread-end></span>';
 }
-async function beginLetter() {
-  const l = s.letter;
-  if (!l || busy) return;
-  if (s.exercise) return exercise();
-  if (l.question)
-    return act("interview", "", null, null, false, { letter: l.id });
-  if (l.warmup)
-    return act(
-      "talk",
-      `我有${l.minutes}分钟，用「${l.title}」带我做一个短练习。`,
-      l.review ? l.node : null,
-    );
-  if (l.review)
-    return act("talk", `换个场景，带我复习「${l.title}」。`, l.node);
-  if (l.node === s.current) startLive(false);
+function letterPosition(fallback = s) {
+  const top = $(".chat")?.scrollTop || 0, coach = cid, state = s;
+  const files = attachment, draft = attempt, quote = quoteId;
+  let returned = false;
+  return async () => {
+    if (returned) return;
+    returned = true;
+    const v = view;
+    const fresh = await api("coaches/" + coach).catch(() => {
+      toast("状态读取失败，请刷新私教");
+      return fallback;
+    });
+    if (view !== v) return;
+    cid = coach; s = fresh; attachment = files; quoteId = quote;
+    attempt = fresh.exercise?.id === state.exercise?.id ? draft : {};
+    view++;
+    chat();
+    if ($(".chat")) $(".chat").scrollTop = top;
+  };
+}
+async function openMailLaunch(task, back) {
+  if (typeof openServerLaunch !== "function") return toast("启动入口尚未就绪，请稍后重试");
+  const v = view;
+  const result = await openServerLaunch(task, { onBack: back });
+  if (result && view !== v) {
+    const control = $(".sheet .ic") || $('header [aria-label="返回"]') ||
+      $('header [aria-label="返回私教"]');
+    if (control) control.addEventListener("click", e => {
+      e.preventDefault(); e.stopImmediatePropagation(); back();
+    }, { capture: true, once: true });
+  }
+  return result;
+}
+async function beginLetter(id) {
+  const l = s.letter, row = s.mail?.find(x => x.id === id);
+  if (!l || l.id !== id || busy) return;
+  const legacy = row?.replyable === undefined && row?.answerable === undefined;
+  if (row?.answerable === true || (legacy && l.question)) {
+    if (s.exercise) return toast("请先完成当前练习");
+    if (l.launch && l.launch.kind !== "letter") return toast("来信已更新，请刷新");
+    if (!legacy && l.launch && typeof openServerLaunch === "function")
+      return await openMailLaunch({ coach: cid, revision: s.revision, launch: l.launch }, letterPosition());
+    if (!l.launch && (l.question || row?.question))
+      return act("interview", "", null, null, false, { letter: id });
+    return toast("启动入口尚未就绪，请稍后重试");
+  }
+  if (row?.replyable === true && l.launch && l.launch.kind !== "letter") {
+    if (s.exercise && l.launch.kind !== "resume" && l.launch.kind !== "warmup")
+      return toast("请先完成当前练习");
+    if (typeof openServerLaunch !== "function") return toast("启动入口尚未就绪，请稍后重试");
+    return await openMailLaunch({ coach: cid, revision: s.revision, launch: l.launch }, letterPosition());
+  }
+  if (row?.replyable === true && !l.launch) {
+    if (s.exercise) return toast("请先完成当前练习");
+    if (l.warmup) return act("talk", `我有${l.minutes}分钟，用「${l.title}」带我做一个短练习。`, l.review ? l.node : null);
+    if (l.review && s.done.includes(l.node)) return act("talk", `换个场景，带我复习「${l.title}」。`, l.node);
+    if (l.node === s.current) return startLive(false);
+  }
+  if (legacy && !l.launch && !l.question && !s.exercise) {
+    if (l.warmup && l.node === s.current)
+      return act("talk", `我有${l.minutes}分钟，用「${l.title}」带我做一个短练习。`);
+    if (l.review && s.done.includes(l.node))
+      return act("talk", `换个场景，带我复习「${l.title}」。`, l.node);
+    if (l.node === s.current) return startLive(false);
+  }
+  if (row?.replyable === true) return replyLetter(id);
+}
+async function openLetterMap(button) {
+  if (busy) return;
+  const coach = cid, key = button.dataset.node, v = view;
+  button.disabled = true;
+  try {
+    const fresh = await api("coaches/" + coach);
+    if (!button.isConnected || cid !== coach || view !== v) return;
+    if (!fresh.scopes?.[key] || !fresh.plan?.nodes.some(n => n.id === key)) {
+      button.nextElementSibling?.classList.contains("mapRecovery") && button.nextElementSibling.remove();
+      const recovery = document.createElement("div");
+      recovery.className = "mapRecovery";
+      recovery.setAttribute("role", "status");
+      recovery.innerHTML = `<p>原节点已失效。</p>${fresh.plan?.nodes.length
+        ? '<button type="button">查看当前地图</button>' : ""}<button type="button">关闭提示</button>`;
+      button.after(recovery);
+      const controls = recovery.querySelectorAll("button");
+      if (controls.length > 1) controls[0].onclick = () => {
+        recovery.remove(); mountMap(fresh, coach, fresh.current || fresh.route.at(-1));
+      };
+      controls[controls.length - 1].onclick = () => recovery.remove();
+      return;
+    }
+    mountMap(fresh, coach, key);
+  } catch { toast("无法读取节点，请重试"); }
+  finally { button.disabled = false; }
+}
+const letterDrafts = new Map();
+function replyLetter(id) {
+  if (busy || !s.mail?.some(r => r.id === id && r.replyable === true) || s.letter?.id !== id) return;
+  const coach = cid, key = coach + "/" + id;
+  closeSheet();
+  sheet("回复此来信", `<form class="letterReply"><textarea maxlength="8000" aria-label="来信回复" placeholder="写下回复"></textarea>
+    <button class="primary">发送回复</button></form>`);
+  const form = $(".letterReply"), field = form.querySelector("textarea");
+  field.value = letterDrafts.get(key) || "";
+  field.oninput = () => letterDrafts.set(key, field.value);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (busy || !field.value.trim()) return;
+    const text = field.value, v = view;
+    busy = true;
+    form.querySelector("button").disabled = true;
+    try {
+      const result = await api("coaches/" + coach + "/turn", {
+        command: "talk", text, request_id: crypto.randomUUID().replaceAll("-", ""),
+        revision: s.revision, reply_letter_id: id, search: false,
+      });
+      letterDrafts.delete(key);
+      if (cid !== coach || view !== v) return;
+      closeSheet();
+      const back = letterPosition(result);
+      await back();
+    } catch (err) {
+      if (cid === coach && view === v) {
+        if (err.status === 409 || /更新|失效|变化/.test(err.message)) {
+          closeSheet();
+          await refreshLetterState(coach);
+        }
+        toast(err.message);
+      }
+    } finally { busy = false; if (form.isConnected) form.querySelector("button").disabled = false; }
+  };
+  field.focus();
+}
+async function refreshLetterState(coach) {
+  const v = view;
+  try {
+    const fresh = await api("coaches/" + coach);
+    if (cid !== coach || v !== view) return;
+    s = fresh;
+    const top = $(".chat")?.scrollTop || 0;
+    chat();
+    if ($(".chat")) $(".chat").scrollTop = top;
+  } catch { toast("状态读取失败，请刷新私教"); }
+}
+const loadedLetterHistory = new WeakSet();
+async function loadLetterHistory() {
+  const state = s, coach = cid, v = view, main = $(".chat");
+  if (!state || !coach || !main || loadedLetterHistory.has(state)) return;
+  loadedLetterHistory.add(state);
+  try {
+    const rows = await api("coaches/" + coach + "/letters");
+    if (s !== state || cid !== coach || view !== v || !main.isConnected) {
+      loadedLetterHistory.delete(state);
+      return;
+    }
+    if (!Array.isArray(rows)) throw new Error("来信记录不可用");
+    const end = main.querySelector("[data-thread-end]");
+    if (!end) return;
+    const top = main.scrollTop, atBottom = main.scrollHeight - top - main.clientHeight < 32;
+    const anchor = [...main.querySelectorAll("[data-message-index]")].find(el =>
+      el.getBoundingClientRect().bottom >= main.getBoundingClientRect().top);
+    const index = anchor?.dataset.messageIndex, offset = anchor?.getBoundingClientRect().top;
+    const expanded = new Set([...main.querySelectorAll(".letterMore[open]")]
+      .map(el => el.closest(".letter").dataset.letter));
+    state.mail = [...rows].sort((a, b) => a.at - b.at);
+    const range = document.createRange();
+    range.setStart(main, 0);
+    range.setEndAfter(end);
+    range.deleteContents();
+    const fragment = range.createContextualFragment(threadBody());
+    range.insertNode(fragment);
+    main.querySelectorAll(".letter").forEach(el => {
+      if (expanded.has(el.dataset.letter)) el.querySelector(".letterMore")?.setAttribute("open", "");
+    });
+    if (atBottom) main.scrollTop = main.scrollHeight;
+    else {
+      const next = index === undefined ? null : main.querySelector(`[data-message-index="${index}"]`);
+      main.scrollTop = next ? main.scrollTop + next.getBoundingClientRect().top - offset : top;
+    }
+  } catch { loadedLetterHistory.delete(state); }
 }
 async function readLetter() {
+  if ($(".chat")) loadLetterHistory();
   const l = s?.letter,
     old = cid;
   if (!l?.unread || document.hidden || !$(".chat") || $(".sheet")) return;
@@ -238,8 +419,11 @@ async function checkMail() {
     if (incoming && $(".chat") && !$(".sheet")) {
       if (s.letter?.id !== incoming.letter.id) {
         s.letter = incoming.letter;
-        $(".chat").insertAdjacentHTML("beforeend", mailbox(s.letter));
+        loadedLetterHistory.delete(s);
+        const end = $(".chat [data-thread-end]");
+        if (end) end.insertAdjacentHTML("beforebegin", mailbox(s.letter));
         bottom();
+        loadLetterHistory();
       }
       readLetter();
     } else if (
@@ -284,7 +468,9 @@ async function weekPlan() {
         date = r.date;
         return (
           header +
-          `<div class="mapReviewRow"><button class="coachPick" data-due="${i}">${portraitOf(account.coaches.find((c) => c.id === r.coach) || {}, 36)}<strong>${esc(r.focus || r.title)}</strong>${icon("next", 16)}</button>${mapLink(r.coach, r.node, r.revision, r.scope)}</div>`
+          `<div class="mapReviewRow"><div class="reviewName">${portraitOf(account.coaches.find((c) => c.id === r.coach) || {}, 36)}<strong>${esc(r.focus || r.title)}</strong></div>
+            ${r.days <= 0 && r.launch ? `<button class="lite" data-due="${i}">开始复习</button>` : ""}
+            ${mapLink(r.coach, r.node, r.revision, r.scope)}</div>`
         );
       })
       .join("") || "<p>这周还没有待复习的内容</p>",
@@ -293,14 +479,47 @@ async function weekPlan() {
     (button) =>
       (button.onclick = () => {
         const r = items[Number(button.dataset.due)];
-        const j = reviewItems().findIndex(
-          (v) =>
-            v.node === r.node &&
-            v.c.id === r.coach &&
-            v.c.revision === r.revision,
-        );
+        if (r.days > 0) return;
+        if (r.launch) return weekLaunch(r);
+        const j = reviewItems().findIndex(v => v.node === r.node &&
+          v.c.id === r.coach && v.c.revision === r.revision);
         if (j < 0) return toast("路线有更新，请重新查看");
         startReview(j);
       }),
   );
+}
+async function weekLaunch(row) {
+  if (busy || typeof openServerLaunch !== "function")
+    return toast("启动入口尚未就绪，请稍后重试");
+  const source = { cid, state: s, attempt, attachment, quote: quoteId };
+  const dom = document.createDocumentFragment();
+  const scroll = [...app.querySelectorAll("*")].filter(el => el.scrollTop)
+    .map(el => [el, el.scrollTop]);
+  while (app.firstChild) dom.append(app.firstChild);
+  let returned = false;
+  const back = async () => {
+    if (returned) return;
+    returned = true;
+    app.replaceChildren(dom);
+    cid = source.cid; s = source.state; attempt = source.attempt;
+    attachment = source.attachment; quoteId = source.quote; view++;
+    for (const [el, top] of scroll) el.scrollTop = top;
+    if (cid === row.coach) {
+      try {
+        const fresh = await api("coaches/" + cid);
+        if (cid === source.cid && fresh.revision !== s.revision && $(".chat")) {
+          const top = $(".chat").scrollTop;
+          s = fresh; chat(); $(".chat").scrollTop = top;
+        }
+      } catch {}
+    }
+    await weekPlan();
+  };
+  try {
+    await openMailLaunch({ coach: row.coach, revision: row.revision, launch: row.launch }, back);
+    if (!app.firstChild) await back();
+  } catch (e) {
+    await back();
+    toast(e.message || "安排已变化，请重新查看");
+  }
 }

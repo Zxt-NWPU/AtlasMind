@@ -28,7 +28,7 @@ async function loadAgenda(minutes) {
     if (tasks.length !== items.length) throw new Error("安排不完整");
     // The budget can exclude an ongoing challenge. Keep the server's order for
     // other tasks and offer the existing challenge first when it is absent.
-    const active = account.coaches.filter(c => c.challenge);
+    const active = tasks.some(t => t.launch) ? [] : account.coaches.filter(c => c.challenge);
     const ongoing = active.map(c => {
       const task = tasks.find(t => t.coach === c.id);
       return task ? { ...task, reason: "接着完成", warmup: false } :
@@ -38,11 +38,11 @@ async function loadAgenda(minutes) {
     tasks = [...ongoing, ...tasks.filter(t => !active.some(c => c.id === t.coach))];
     if (!tasks.length) return agendaEmpty(box, minutes);
     const card = (t, first) => `<section class="agendaTask">
- <div class="agendaHeading">${portraitOf(account.coaches.find(c => c.id === t.coach), 40)}<span><b>${esc(t.title)}</b><small>${esc(t.name || account.coaches.find(c => c.id === t.coach).name)} · ${t.minutes ? t.minutes + " 分钟" : "用时待确认"}</small></span></div>
+ <div class="agendaHeading">${portraitOf(account.coaches.find(c => c.id === t.coach), 40)}<span><b>${esc(t.title)}</b><small>${esc(t.name || account.coaches.find(c => c.id === t.coach).name)} · ${t.launch?.minutes || t.minutes ? (t.launch?.minutes || t.minutes) + " 分钟" : "用时待确认"}</small></span></div>
  ${t.task && t.task !== t.title ? `<p>${esc(t.task)}</p>` : ""}
  <details class="agendaBasis"><summary>为什么安排这项</summary><p>${esc(t.reason || (t.basis?.reason === "repeat_gap" ? "同一标准多次未满足" : "按当前路线安排"))}</p>
  ${(t.basis?.criterion || t.focus) && (t.basis?.criterion || t.focus) !== t.task ? `<p>练习标准：${esc(t.basis?.criterion || t.focus)}</p>` : ""}<div class="agendaEvidence"></div></details>
- <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
+ <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.launch ? ({resume:"继续练习", warmup:"开始短热身", review:"开始复习", practice:"开始练习", lesson:"查看练法", letter:"回答原题"}[t.launch.kind] || "查看练习") : t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
     box.innerHTML = card(tasks[0], true) + (tasks.length > 1 ?
       `<details class="agendaMore"><summary>其他任务 · ${tasks.length - 1}</summary>${tasks.slice(1).map(t => card(t, false)).join("")}</details>` : "");
     box.querySelectorAll(".agendaTask").forEach((el, i) => {
@@ -128,6 +128,14 @@ async function refreshDayPlan(button) {
 async function openAgendaTask(t, box, current) {
   if (busy || box.dataset.opening || !current()) return;
   box.dataset.opening = "1";
+  if (t.launch) {
+    try {
+      await openServerLaunch(t, { onBack: () => growth() });
+    } finally {
+      delete box.dataset.opening;
+    }
+    return;
+  }
   const v = ++view, owner = account.name;
   try {
     const data = await api("coaches/" + encodeURIComponent(t.coach));
