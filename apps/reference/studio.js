@@ -316,7 +316,7 @@ async function savePrefs(e, origin) {
   else await growth();
 }
 function passedChallenges() {
-  return events.filter((e) => e.outcome === "pass" && !e.rehearsal);
+  return events.filter((e) => e.outcome === "pass" && !e.skill_result && !e.rehearsal);
 }
 function achievements(origin = "me") {
   const passed = passedChallenges();

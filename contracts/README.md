@@ -27,3 +27,12 @@
 成功后产生第 4 版，客户端只显示回复和撤销。再次收到同一轮返回相同结果。撤销产生新版本并恢复任务。若另一台设备已经换了目标，服务端不把旧动作写到新路线。
 
 用户改口“以后学吉他都等我先试”，写入吉他私教偏好。明确说“所有私教都这样”时更新全局。若另有私教的专属偏好，说明保留的例外。
+
+## 专项练习与小课活动 · 第十五轮
+
+当前实现复用私教 turn 协议。老客户端可以继续渲染普通 dialogue，字段缺失时不展示专项入口。
+
+- 私教视图可能带有 practice_shortcuts。条目含 case 和 command。界面将前者映射为短名称，用普通 talk 提交后者作为 text。不得提交自造的题面、标准答案和技能标识。保留原请求编号与会话 revision，响应丢失时只核对回执。
+- 活动题的 case_kind 可以是 defense、points、relative 或 rhythm。前者允许稿件和附件，另外三类为文字短答。comparison 内的 metric、values 和 prefix 用于同尺度条形图。图表不可用时回退完整 prompt。提交时继续核对 exercise_id。只有点击回答才发送。
+- 历史和日记的 skill_result 可能为空。scope 为 case_only 时，本题成绩不代表节点达标。以服务端 done 和 mastery 为准。继续练习先请求最新会话，避免覆盖在做的题。
+- 读取当前小课动态使用登录态 GET /api/coaches/{cid}/live-activity。不得在系统层展示原题和用户身份。详见[活动生命周期与过期处理](../docs/oppo-live.md)及[教学引擎说明](../docs/teaching-engine.md)。

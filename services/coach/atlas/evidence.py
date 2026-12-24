@@ -81,6 +81,7 @@ def reference(state, row, hidden):
     return {
         "status": status,
         "quotable": status == "active"
+        and not row.get("skill_result")
         and not (row.get("exercise") or {}).get("rehearsal"),
     }
 

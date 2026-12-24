@@ -76,11 +76,26 @@ function questionHints(x) {
     ${x.hint_detail ? `<div class="clueText">${icon("lamp", 18)}<div><strong>具体做法</strong><p>${esc(x.hint_detail)}</p></div></div>` : hintButton(2)}
   </div>`;
 }
+function comparisonView(x) {
+  const chart = x.comparison;
+  if (!chart || !Array.isArray(chart.values) || chart.values.length !== 2 ||
+      !chart.values.every(n => Number.isFinite(n) && n >= 0 && n <= 100) ||
+      !x.prompt.startsWith(chart.prefix)) return "";
+  return `<figure class="caseChart">
+    <figcaption>模拟数据 · 同一批次的${esc(chart.metric)}</figcaption>
+    ${chart.values.map((v, i) => `<div><span>${i ? "乙" : "甲"}组</span>
+      <i aria-hidden="true"><b style="width:${v}%"></b></i><strong>${v}%</strong></div>`).join("")}
+  </figure>`;
+}
 function livePractice(x) {
+  const chart = comparisonView(x);
   const path = x.path || [],
     last = path.at(-1),
     round = path.length + 1;
   const helped = x.assisted || attempt.helped;
+  const numeric = ["points", "relative"].includes(x.case_kind);
+  const rhythm = x.case_kind === "rhythm";
+  const quick = rhythm ? ["连上了","停了","没试"] : numeric ? ["个百分点","%"] : [];
   page(
     head(
       "临场对练",
@@ -90,7 +105,7 @@ function livePractice(x) {
         : "",
     ) +
       `<main class="livePage">
- <div class="liveSky"><span>${portraitOf(s, 68)}<i></i></span><div><h2>${esc(s.name)}</h2><p>${esc(node(x.node).title)}</p></div></div>
+ <div class="liveSky"><span>${portraitOf(s, 68)}<i></i></span><div><h2>${esc(s.name)}</h2><p>${esc(x.case_kind ? x.title : node(x.node).title)}</p></div></div>
  <div class="livePaper">
  ${
    last
@@ -99,16 +114,23 @@ function livePractice(x) {
      : ""
  }
  <div class="askIndex"><span>第 ${round} 问</span><i></i>${x.hint ? "" : hintButton(1)}</div>
- <h2>${esc(x.prompt)}</h2>
- ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="4" maxlength="2000" placeholder="说说你的想法…" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
+ ${chart}<h2>${esc(chart ? x.prompt.slice(x.comparison.prefix.length) : x.prompt)}</h2>
+ ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="${quick.length ? 2 : 4}" maxlength="2000" placeholder="${numeric ? "数值和单位" : "说说你的想法…"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div id="attached"></div>
- <div class="answerExtras"><button onclick="choose()">${icon("paper", 17)}附件</button><button onclick="recordVoice()">${icon("mic", 17)}录音</button>
+ <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value) => `<button type="button" onclick="skillInput(this,${rhythm})">${value}</button>`).join("") : '<button onclick="choose()">' + icon('paper',17) + '附件</button><button onclick="recordVoice()">' + icon('mic',17) + '录音</button>'}
  <label><input type="checkbox" id="helped" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""} onchange="attempt.helped=this.checked;saveAttempt()">借助了提示</label></div>
  <button class="primary" onclick="liveSubmit(${round >= 5})">${round >= 5 ? "提交并点评" : "回答"}</button>
  <div class="liveMore">${round < 5 ? '<button onclick="liveSubmit(true)">答完这问就点评</button>' : ""}<button onclick="leaveLive()">结束对练</button></div>
  </div></main>`,
   );
   showFile();
+}
+function skillInput(button, replace) {
+  const field = $("#answer");
+  const text = replace ? "" : field.value.trim().replace(/(?:个百分点|百分点|[%％])$/, "");
+  field.value = text + button.textContent;
+  field.dispatchEvent(new Event("input", { bubbles:true }));
+  if (!replace) field.focus();
 }
 function leaveLive() {
   sheet(

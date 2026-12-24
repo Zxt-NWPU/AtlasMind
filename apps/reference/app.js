@@ -25,6 +25,8 @@ const verdict = {
   assisted: "借助提示完成",
 };
 function attemptVerdict(r) {
+  if (r.skill_result && r.outcome === "pass")
+    return r.skill_result.case === "rhythm" ? "已完成对照" : "本题答对";
   return (r.rehearsal || r.exercise?.rehearsal) && r.outcome === "pass"
     ? "本次达标"
     : verdict[r.outcome];
@@ -382,7 +384,7 @@ function messageOptions(turn) {
 function lesson(r, i, inChat = false) {
   const quoted = r.quote_id && s.history.find((x) => x.id === r.quote_id);
   const details = trace(r, i);
-  const outcome = r.diagnostic && r.outcome === "assisted"
+  const outcome = r.skill_result ? attemptVerdict(r) : r.diagnostic && r.outcome === "assisted"
     ? "追问完成，再试原题"
     : r.review && !r.exercise?.rehearsal && r.outcome === "pass"
       ? "复习通过"
@@ -453,6 +455,9 @@ function chat() {
   else {
     if (ex && last?.resumed === ex.node)
       extra += `<strong class="practiceReturn">${icon("map", 17)} 回到原题 · ${esc(node(ex.node).title)}</strong>`;
+    const replay = s.practice_shortcuts?.findIndex(x => x.case === last?.skill_result?.case);
+    if (replay >= 0 && !ex && last?.reference?.status === "active")
+      extra += `<button class="lite" onclick="startSkill(${replay})">${icon("target", 17)} ${last.skill_result.case === "rhythm" ? "再试一次" : "换一题"}</button>`;
     if (ex?.kind === "dialogue") extra += continueCard(ex);
     else if (ex)
       extra += `<button class="activePractice" onclick="exercise()"><span><small>${ex.rehearsal ? "固定练习" : (ex.review ? "复习" : "第 " + (done + 1) + " 关") + " · " + labels[ex.kind]}</small><strong>${esc(ex.title)}</strong></span><b>${ex.rehearsal ? "继续练习" : "进入挑战"}</b>${icon("next", 17)}</button>`;
@@ -555,10 +560,16 @@ function helpAt(i) {
   ];
   act("talk", "我卡在「" + node().title + "」。" + requests[i]);
 }
+function startSkill(i) {
+  const entry = s.practice_shortcuts?.[i];
+  if (!entry || s.pending || s.exercise) return;
+  closeSheet();
+  act("talk", entry.command);
+}
 function toolsMenu() {
   const ex = s.exercise, last = s.history.at(-1);
   const canChallenge = s.current && !ex?.review && ex?.kind !== "dialogue";
-  const followUp = !s.letter && last?.outcome && !last.bridge && last.scope &&
+  const followUp = !s.letter && !last?.skill_result && last?.outcome && !last.bridge && last.scope &&
     last.scope === s.scopes?.[last.node] && (!ex || last.outcome === "retry");
   const challengeNames = ["挑战这一关", "步骤重排", "情境对练", "翻卡自测", "提交作品", "找错挑战", "逐题挑战"];
   const row = (symbol, label, action) =>
@@ -578,6 +589,10 @@ function toolsMenu() {
       <section aria-label="发送附件">${uploadTools(false)}</section>
       <section aria-label="练习"><div class="chatMenuGrid">${practice}</div>
         <details><summary>${icon("folder",20)}更多练法</summary>
+          ${(s.practice_shortcuts || []).map(({case: key}, i) => {
+            const item = {defense:["chat","模拟答辩"], points:["target","百分点"], relative:["target","增长率"], rhythm:["clock","节拍诊断"]}[key];
+            return item ? row(item[0], item[1], "startSkill(" + i + ")") : "";
+          }).join("")}
           ${followUp ? row("chat", last.outcome === "assisted" ? "换个情境独立试" : "围绕这次回答追问", "startLive(true)") : ""}
           ${canChallenge ? challengeNames.slice(1).map((label, i) => row("flag", label, `quick(${i + 1})`)).join("") : ""}
           ${!ex ? (last?.suggestions || []).map((label, i) => row("chat", label, `closeSheet();suggest(${i})`)).join("") : ""}
@@ -649,7 +664,7 @@ async function act(
   if (options.rehearsal) data.rehearsal = options.rehearsal;
   if (submit && s.exercise.kind === "dialogue") {
     if (!input.trim() && !pendingFiles.length)
-      return toast("写下回答，或附上作品");
+      return toast(s.exercise.case_kind ? "写下回答" : "写下回答，或附上作品");
     if (options.wrap) data.wrap = true;
   }
   if (extendRoute) data.extend_route = true;
@@ -725,7 +740,7 @@ async function act(
       if (command === "hint") $("#questionHints")?.focus();
     } else if (
       s.exercise?.kind === "dialogue" &&
-      (command === "interview" || (submit && !s.history.at(-1)?.resumed))
+      (command === "interview" || (command === "talk" && s.exercise.case_kind && s.history.at(-1)?.issued) || (submit && !s.history.at(-1)?.resumed))
     )
       exercise();
     else chat();

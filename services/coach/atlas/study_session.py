@@ -124,6 +124,8 @@ def advance(state, before, command, row):
             and original(after) == lesson["task"]
             and after["node"] == lesson["node"]
         ):
+            if lesson["status"] == "paused" and row.get("at"):
+                lesson["updated_at"] = row["at"]
             lesson.update(exercise=after["id"], status="active", step=row["id"])
         elif row.get("outcome"):
             lesson.update(status="complete", step=row["id"], outcome=row["outcome"])

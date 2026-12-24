@@ -6,9 +6,9 @@ from copy import deepcopy
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, StrictInt
 
-from . import study_session, coaching, evidence
+from . import study_session, coaching, evidence, teaching, drills
 from .domain import (
     OPEN_PRACTICE_KINDS,
     Adjustment,
@@ -42,6 +42,8 @@ class Hint(Record):
 class Follow(Record):
     action: Literal["continue", "finish"]
     feedback: str = Field(min_length=2, max_length=430)
+    probe: Literal["measurement", "control", "scope", "transfer"] | None = None
+    anchor_index: StrictInt | None = Field(default=None, ge=0)
     anchor: str = Field(default="", max_length=100)
     next_question: str | None = Field(default=None, max_length=380)
     adjustment: Adjustment
@@ -84,6 +86,7 @@ def source(state, t):
         row.get("id") == t.anchor_id
         and t.anchor_id not in evidence.unavailable_sources(state)
         and row.get("outcome")
+        and not row.get("skill_result")
         and row.get("scope")
         and state.get("scopes", {}).get(row["node"]) == row["scope"]
         and row["node"] in [state["current"], *state["done"]],
@@ -399,8 +402,6 @@ def decide(state, t, profile, media, client, model, report):
             ],
             "hint_used": data["helped"],
         }
-        if state.get("guide") == "uke" and ("停" in text or "第四拍" in ex["prompt"]):
-            system += " 学员描述停顿时先区分空弦和换弦：两种都停则先验证计拍，仅换弦停才隔离左右手配合。学员说不知道时给30秒同速对照。用自述表示观察，速度和原因仍待验证。"
         schema = Follow
         system += """你正在现场对练。每次读完最新 answer 后再决策。feedback 用一两句话回应其独有细节，指出具体进展或缺口。预置目标、示例、常见失误和待验证原因不是已观察事实。学员自述某动作会停顿时，先问一个能区分原因的对照问题。缺材料时问可观察的证据，反复失误时换示范或对照，独立满足原标准后再迁移。adjustment.why 是能让学员理解的理由，next_step 给一个小动作。转写不能证明音准、语气或动作。无证据不能判达标。helped 为真时区分本次做到的部分与独立完成，不宣称通过，给一个适合脱离提示的新尝试。
 continue 时 anchor 必须从本次 answer 逐字连续摘录 1 到 40 字，只有纯附件可为空。next_question 只写一句紧扣这段话的新追问，带问号，不能替学员回答。不得给 marks 和补练。
@@ -410,6 +411,15 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
             if force
             else "第一答后优先 continue，之后证据足够或已定位症结就及时 finish。"
         )
+    system += teaching.build(state, t, data["teaching_target"]["id"], data)
+    if not hint and not opening:
+        data["answer_fragments"] = teaching.fragments(text)
+        system += "\ncontinue 优先用 anchor_index 指向 answer_fragments 从零开始的一项，使用编号时省略 anchor，由系统还原原句。"
+        if ex.get("_drill"):
+            data["probes"] = drills.probes(ex)
+            system += "\n模拟评委训练。continue 用 probe 选择 probes 中的一个键，程序填写 next_question，省略自拟问题。不补充试用难度、年龄、测量方式等未提供的事实。feedback 最多两句，不把追问写入反馈。第一稿只追问一个尚未实测的因素，引导学员改稿。对比前后稿，掌握事实边界后再换一个质疑。引用 teaching_skill.material 中的模拟数据，不能当作学员真实项目。每个 met 的 reason 必须含本轮或前稿中至少两字的连续原话，用「」括起。"
+            if not force and not path:
+                system += "本轮必须 continue。"
     system += " JSON schema " + json.dumps(
         schema.model_json_schema(), ensure_ascii=False
     )
@@ -419,7 +429,7 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
             + str(len(ex["criteria"]))
             + " 项。finish 省略 anchor 和 next_question。"
         )
-        if not force:
+        if not force and not ex.get("_drill"):
             system += '\ncontinue 示例结构 {"action":"continue","feedback":"...","anchor":"...","next_question":"...？","adjustment":{"strategy":"clarify","why":"...","next_step":"..."}}'
     payload = json.dumps(data, ensure_ascii=False)
     messages = [
@@ -477,6 +487,38 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
                             criteria=criteria,
                         ),
                     ), []
+                if value.action == "continue" and value.anchor_index is not None:
+                    check(
+                        value.anchor_index < len(data["answer_fragments"]),
+                        "请使用当前回答的有效原句编号",
+                    )
+                    selected = data["answer_fragments"][value.anchor_index]
+                    check(
+                        not value.anchor or value.anchor == selected, "原句与编号不一致"
+                    )
+                    value.anchor = selected
+                if ex.get("_drill") and value.action == "continue":
+                    check(
+                        value.probe in data["probes"],
+                        "请从本次 probes 中选一个有效的 probe",
+                    )
+                    value.next_question = data["probes"][value.probe]
+                    value.adjustment.next_step = value.next_question
+                if ex.get("_drill") and value.action == "finish":
+                    check(force or path, "请先对初稿追问一次")
+                    drafts = [text, *(step["answer"] for step in path)]
+                    for mark in value.marks:
+                        if mark.result == "met":
+                            quotes = re.findall("「([^「」]+)」", mark.reason)
+                            check(
+                                quotes
+                                and all(
+                                    len(q.strip()) >= 2
+                                    and any(q in draft for draft in drafts)
+                                    for q in quotes
+                                ),
+                                "每个达标项须用「」引用学员稿件原句",
+                            )
                 return conclude(value, ex, t, text, force, bool(materials)), []
             except ValueError as error:
                 if i:

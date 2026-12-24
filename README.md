@@ -26,7 +26,9 @@
 
 ## 私教如何追问
 
-[教学架构与应用场景](docs/coach-skills.md) · [三个教学包与离线对比实验](experiments/coach_skills/README.md)。实验与正式客户端分离。
+私教现已支持[专项练习与跨领域教法](docs/teaching-engine.md)。在「更多工具 → 更多练法」选择模拟答辩、百分点、增长率或节拍诊断。自建私教也能按当前目标选择教法。专项只记录这次练习的结果。
+
+[教学架构评估](docs/coach-skills.md) · [早期实验](experiments/coach_skills/README.md) · [ColorOS 流体云方案与小课接口](docs/oppo-live.md)
 
 选「临场对练」，每次只答一问。私教会引用你回答里的细节，决定下一问、给你提示或结束点评。需要补基础时，会把短练习放在原题前，完成后回到原题。[查看交互与头像设计](docs/adaptive.md)。
 

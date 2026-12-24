@@ -18,6 +18,7 @@ def attempts(state, node=None, *, newest_first=False):
         kept
         for row in rows
         if row.get("outcome") in ("pass", "retry", "assisted")
+        and not row.get("skill_result")
         and row.get("scope")
         and row["scope"] == scopes.get(row.get("node"))
         and (node is None or node == row["node"])

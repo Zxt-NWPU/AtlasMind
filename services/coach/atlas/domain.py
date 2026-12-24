@@ -29,6 +29,9 @@ class Record(BaseModel):
 
 
 class Lesson(Record):
+    method: Literal["defend_claim", "compare_quantities", "isolate_variable"] | None = (
+        None
+    )
     objective: str = Field(min_length=4, max_length=180)
     steps: list[Short] = Field(min_length=1, max_length=5)
     criteria: list[Short] = Field(min_length=1, max_length=4)
@@ -52,6 +55,8 @@ class Lesson(Record):
     @model_serializer(mode="wrap")
     def preserve_optional_ids(self, serialize):
         value = serialize(self)
+        if self.method is None:
+            value.pop("method", None)
         if self.criterion_ids is None:
             value.pop("criterion_ids", None)
         return value
@@ -201,6 +206,8 @@ class Decision(Record):
     teaching: Short | None = None
     personality: Short | None = None
     adjustment: Adjustment | None = None
+    _drill: dict | None = PrivateAttr(default=None)
+    _coached: bool = PrivateAttr(default=False)
     _follow: dict | None = PrivateAttr(default=None)
     marks: list[Mark] = Field(default_factory=list, max_length=5)
     _steps: list[str] = PrivateAttr(default_factory=list)
@@ -483,7 +490,7 @@ def public_exercise(exercise):
     return {
         k: v
         for k, v in exercise.items()
-        if k not in ("answer_key", "suspended", "_original_id")
+        if k not in ("answer_key", "suspended", "_original_id", "_drill")
     }
 
 

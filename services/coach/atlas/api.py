@@ -20,12 +20,15 @@ from pydantic import Field, SecretStr, ValidationError
 
 from . import (
     adjustments,
+    drills,
+    teaching,
     catalog,
     portraits,
     adaptive,
     appointments,
     continuity,
     launch,
+    live_activity,
     evidence,
     projects,
     receipts,
@@ -175,7 +178,9 @@ def coach_view(state):
                 {
                     **node,
                     "lesson": {
-                        k: v for k, v in node["lesson"].items() if k != "criterion_ids"
+                        k: v
+                        for k, v in node["lesson"].items()
+                        if k not in ("criterion_ids", "method")
                     },
                 }
                 if node.get("lesson")
@@ -191,6 +196,8 @@ def coach_view(state):
     if current:
         public["adjustments"] = current
     public["exercise"] = public_exercise(state["exercise"])
+    if entries := drills.menu(state):
+        public["practice_shortcuts"] = entries
     public["learning"] = continuity.observations(state)
     public["mastery"] = evidence.mastery(state)
     public["reviews"] = continuity.reviews(state, now, public["learning"])
@@ -612,6 +619,7 @@ def journal(user=Depends(owner)):
                         or row["reply"][:90],
                         excerpt=row["reply"][:130],
                         outcome=row.get("outcome"),
+                        skill_result=row.get("skill_result"),
                         rehearsal=bool((row.get("exercise") or {}).get("rehearsal")),
                         work=bool(row.get("media") or row.get("artifact")),
                     )
@@ -892,6 +900,16 @@ def get(cid: str, user=Depends(owner)):
         if letter := appointments.latest(con, cid, state):
             result["letter"] = letter
         return result
+
+
+@app.get("/api/coaches/{cid}/live-activity")
+def activity_snapshot(cid: str, user=Depends(owner)):
+    with db() as con:
+        state = read(con, user, cid)
+    return JSONResponse(
+        live_activity.snapshot(state, time.time()),
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @app.get("/api/coaches/{cid}/resume")
@@ -1424,6 +1442,11 @@ def inference(s, t, profile, media):
         return None, []
     if s["pending"]:
         raise HTTPException(409, "请先决定是否采用新路线")
+    try:
+        if drill := drills.shortcut(s, t) or drills.handle(s, t, media, adaptive.LIMIT):
+            return drill, []
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
     if t._invitation:
         prompt = t._invitation
         return Decision(
@@ -1620,6 +1643,12 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         if t.uploads and (t.command not in ("talk", "submit") or s["pending"]):
             raise HTTPException(422, "此操作不能附加材料")
         if t.command == "submit":
+            if t.uploads and (s.get("exercise") or {}).get("case_kind") in (
+                "rhythm",
+                "points",
+                "relative",
+            ):
+                raise HTTPException(422, "这道短练请用文字或快捷选项回答")
             try:
                 answer(s, t, bool(t.uploads))
             except ValueError as exc:
@@ -1760,6 +1789,10 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             model.activity.reset(token)
             progress.pop(key, None)
         try:
+            if t.command == "submit":
+                decision = teaching.guard_performance(
+                    previous_exercise, decision, media
+                )
             previous_plan = s["plan"]
             adaptive.commit(
                 s,
@@ -1767,6 +1800,12 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 decision,
                 profile,
                 public[0] if public else None,
+            )
+            drills.record(
+                s,
+                previous_exercise,
+                decision,
+                coached=not (lesson_action or offers or clarification or project_offer),
             )
             if len(public) > 1:
                 s["history"][-1]["materials"] = public
@@ -1778,6 +1817,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         event = s["history"][-1]
+        event["at"] = time.time()
         if lesson_action:
             event["lesson_action"] = lesson_action
         else:
@@ -1796,7 +1836,6 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             event["reply_letter_id"] = t.reply_letter_id
         if project_offer:
             event["project_offer"] = project_offer
-        event["at"] = time.time()
         if steps:
             event["duration_ms"] = int(1000 * (time.monotonic() - started))
             event["deep"] = t.thinking

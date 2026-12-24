@@ -31,3 +31,11 @@
 | 对话 | 成长 | 我的 |
 | --- | --- | --- |
 | ![中文对话](mobile/quiet/talk.png) | ![成长日历](mobile/quiet/growth.png) | ![设置列表](mobile/quiet/me.png) |
+
+## 专项练习 · 2026-12-24
+
+开发前核对 [Duolingo 专项训练入口和错题练习画面](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)，参考按目标选择练习、按题型限制输入和完成后继续练。沿用上表的对话工具入口，按当前节点提供适用题型。专项结果只说明本次任务，避免显示为主线通关。屏幕上不显示内部教法或材料编号。
+
+对照 [Datawrapper 的响应式条形图与数值标注](https://www.datawrapper.de/charts)。为手机保留两条同尺度横条和直接标注的读数。柱宽只来自服务端冻结数据，支持朗读。单位与动作按钮采用上面专项训练的按题型输入方式，点击只填写，提交仍由学员决定。
+
+实测使用 Chrome 手机视口，见[读图初题 390px](mobile/skills/paper.png)、[单位纠错](mobile/skills/paper-retry.png)、[动作对照 320px](mobile/skills/uke-retry.png)、[答辩初稿 432px](mobile/skills/pitch.png)。真机输入法、ColorOS 系统卡片和大字号仍需设备验证。
