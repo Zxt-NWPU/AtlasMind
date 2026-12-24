@@ -15,6 +15,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class PracticeReminder extends BroadcastReceiver {
     static final String SETTINGS = "dev.atlasmind.reference.SET_REMINDERS";
@@ -35,7 +37,7 @@ public final class PracticeReminder extends BroadcastReceiver {
     static void enable(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(ENABLED, enabled).apply();
         if (!enabled) {
-            replace(context, "{}");
+            replace(context, "{}", false);
             context.getSystemService(NotificationManager.class).cancelAll();
         }
     }
@@ -84,15 +86,68 @@ public final class PracticeReminder extends BroadcastReceiver {
         }
     }
 
-    static void replace(Context context, String raw) {
+    static void replace(Context context, String raw, boolean restore) {
         if (raw.length() > 30000) return;
         SharedPreferences state = prefs(context);
         String prior = state.getString(PLAN, "{}");
         String next = enabled(context) ? parse(raw).toString() : "{}";
-        if (prior.equals(next)) return;
-        update(context, parse(prior), true);
+        if (prior.equals(next)) {
+            if (restore && enabled(context)) update(context, parse(next), false);
+            return;
+        }
+        JSONObject previousPlan = parse(prior);
+        JSONObject currentPlan = parse(next);
+        update(context, previousPlan, true);
         state.edit().putString(PLAN, next).apply();
-        if (enabled(context)) update(context, parse(next), false);
+        reconcileNotifications(context, previousPlan, currentPlan);
+        if (enabled(context)) update(context, currentPlan, false);
+    }
+
+    private static void reconcileNotifications(Context ctx, JSONObject previous, JSONObject current) {
+        NotificationManager manager = ctx.getSystemService(NotificationManager.class);
+        if (!previous.optString("account").equals(current.optString("account"))) {
+            manager.cancelAll();
+            return;
+        }
+        Map<String, Long> nextDue = new HashMap<>();
+        addDates(current, "items", nextDue);
+        addDates(current, "late", nextDue);
+        reconcileEntries(ctx, manager, previous, "items", nextDue);
+        reconcileEntries(ctx, manager, previous, "late", nextDue);
+    }
+
+    private static void reconcileEntries(Context ctx, NotificationManager manager, JSONObject plan,
+                                         String field, Map<String, Long> nextDue) {
+        JSONArray oldItems = plan.optJSONArray(field);
+        if (oldItems == null) return;
+        for (int i = 0; i < Math.min(oldItems.length(), 100); i++) {
+            JSONObject entry = oldItems.optJSONObject(i);
+            if (entry == null) continue;
+            String key = key(plan, entry);
+            if (key == null) continue;
+            Long next = nextDue.get(key);
+            if (next == null) {
+                manager.cancel(notificationTag(plan, entry), 1);
+            } else if (field.equals("items") && next >= entry.optLong("due", -1)) {
+                // A fresh plan can arrive before Android delivers the inexact alarm.
+                notifyDue(ctx, plan, entry, key);
+            }
+        }
+    }
+
+    private static void addDates(JSONObject plan, String field, Map<String, Long> dates) {
+        JSONArray items = plan.optJSONArray(field);
+        if (items == null) return;
+        for (int i = 0; i < Math.min(items.length(), 100); i++) {
+            JSONObject entry = items.optJSONObject(i);
+            if (entry == null) continue;
+            String key = key(plan, entry);
+            if (key != null) dates.put(key, entry.optLong("due", -1));
+        }
+    }
+
+    private static String notificationTag(JSONObject plan, JSONObject entry) {
+        return plan.optString("account") + "/" + entry.optString("coach");
     }
 
     private static String localDay(long millis) {
@@ -126,7 +181,7 @@ public final class PracticeReminder extends BroadcastReceiver {
         long due = entry.optLong("due", -1);
         long now = System.currentTimeMillis();
         if (due <= 0 || due > now || !localDay(due).equals(localDay(now))) return;
-        String tag = plan.optString("account") + "/" + entry.optString("coach");
+        String tag = notificationTag(plan, entry);
         SharedPreferences preferences = prefs(context);
         String today = localDay(now);
         if (today.equals(preferences.getString(tag, ""))) return;

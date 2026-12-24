@@ -71,7 +71,7 @@
 
 - `GET /api/week?minutes=10` 给出到北京时间本周日为止的 `today`、已知复习 `known`、被延后的到期项 `deferred` 和待复验的作品 `project_reviews`。未来练习完成后的复习日期等实际作答再排。
 - 对话断线时读 `GET /api/coaches/{cid}/turns/{request_id}`。实战提交读 `GET /api/coaches/{cid}/projects/{project}/requests/{request_id}`。状态有 `completed`、`running`、`unknown`、`absent`。已完成时重读原始结果，执行中等待，结果不明时保留草稿并由用户决定后续。服务器不自动重发。
-- `GET /api/device-reminders` 给登录账号返回设备同步标识及下一次约定的 coach、版本和毫秒时间戳。站内信与设备本地提醒独立。关闭约定后，下次同步会取消该设备尚未触发的本地提醒。
+- `GET /api/device-reminders` 的 `items` 返回下一次约定的 coach、版本和毫秒时间戳。可选的 `late` 授权设备完成当天已有、因系统调度而延迟的约定。Android 用登录账号、私教、约定版本和北京时间核对，且同一位私教每天只提醒一次。关闭或换账号时清理旧计划。站内信在服务端单独投递。
 
 | 操作 | 模型 | 中断后核对 |
 | --- | --- | --- |

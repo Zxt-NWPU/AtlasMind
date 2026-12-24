@@ -34,6 +34,14 @@ def following(routine, now):
     raise ValueError("需要选择星期")
 
 
+def on_day(routine, local_day):
+    if routine and local_day.isoweekday() in routine["days"]:
+        return datetime.combine(
+            local_day, clock_time.fromisoformat(routine["clock"]), BEIJING
+        ).timestamp()
+    return None
+
+
 def cancel(con, cid, *, purge=False):
     con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
     if purge:
@@ -192,16 +200,9 @@ def deliver(con, now):
             con.execute("DELETE FROM appointments WHERE coach=?", (cid,))
             continue
         # On restart skip past days but still deliver today's agreed session once.
-        ordinary = (
-            following(
-                routine,
-                datetime.combine(day(now), clock_time.min, BEIJING).timestamp() - 1,
-            )
-            if routine
-            else None
-        )
+        ordinary = on_day(routine, day(now))
         latest = adjustments.due_at(snooze) if snooze else ordinary
-        if day(latest) == day(now) and latest <= now and not quiet(con, cid):
+        if latest and day(latest) == day(now) and latest <= now and not quiet(con, cid):
             if owner not in accounts:
                 accounts[owner] = [
                     (key, json.loads(stored))
