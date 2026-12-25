@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from . import evidence
+from . import evidence, skill_flow
 from .domain import Decision, Mark
 
 METHODS = {
@@ -218,6 +218,8 @@ def build(state, turn, target, data):
                 policy["mode"] = (
                     "contrast" if prior["outcome"] == "retry" else "transfer"
                 )
+    policy["flow"] = skill_flow.prepare(state, turn, node, policy, data)
+    extra += "\n" + skill_flow.RULES
     data["teaching_skill"] = policy
     return (
         "\n" + POLICY + "\n" + ("\n".join(s.method for s in skills) or GENERIC) + extra

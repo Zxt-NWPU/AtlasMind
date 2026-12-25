@@ -211,13 +211,15 @@ class Decision(Record):
     _follow: dict | None = PrivateAttr(default=None)
     marks: list[Mark] = Field(default_factory=list, max_length=5)
     _steps: list[str] = PrivateAttr(default_factory=list)
+    _lesson_path: dict | None = PrivateAttr(default=None)
+    _lab: dict | None = PrivateAttr(default=None)
     _changes: list[str] = PrivateAttr(default_factory=list)
     approach: str | None = Field(default=None, max_length=240)
     artifact: Material | None = None
     action: Literal["ask", "create", "teach", "revise", "assess", "review"]
     reply: str = Field(min_length=1, max_length=6000)
     name: Short | None = None
-    avatar: int = Field(default=3, ge=0, le=9)
+    avatar: int = Field(default=3, ge=0, le=11)
     plan: Plan | None = None
     exercise: Challenge | None = None
     outcome: Literal["pass", "retry", "assisted"] | None = None
@@ -257,6 +259,8 @@ class Turn(Record):
     file: Upload | None = None
     search: bool | None = None
     thinking: bool = True
+    coach_loop: bool = False
+    topic_node: Key | None = None
     request_id: Key
     revision: int = Field(ge=0)
     text: str = Field(default="", max_length=8000)
@@ -288,6 +292,17 @@ class Turn(Record):
 
     @model_validator(mode="after")
     def validate_turn(self):
+        if self.topic_node and (
+            self.command != "talk"
+            or self.review_node
+            or self.resource_node
+            or self.reply_letter_id
+            or self.extend_route
+            or self.lesson_action
+            or self.planned
+            or not self.text.strip()
+        ):
+            raise ValueError("请单独讨论地图节点")
         if self.lesson_action and (
             self.command != "talk"
             or self.uploads
@@ -645,6 +660,14 @@ def apply(s, t, d, profile, media=None):
             row["approach"] = d.approach
         if d._steps:
             row["steps"] = d._steps
+        if d._lesson_path and d.action == "teach" and not d.routine and not d.temporary:
+            row["_lesson_path"] = d._lesson_path
+        if (
+            d._lab
+            and d.action == "teach"
+            and not (d.routine or d.temporary or d.project or s.get("exercise"))
+        ):
+            row["lab"] = d._lab
         if d._changes:
             row["changes"] = d._changes
         if not s["plan"]:

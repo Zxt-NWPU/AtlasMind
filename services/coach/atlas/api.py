@@ -746,7 +746,7 @@ def draw_portrait(cid: str, data: DrawPortrait, user=Depends(owner)):
 class ChoosePortrait(Record):
     ticket: Key | None = None
     revision: int = Field(ge=0)
-    avatar: int = Field(ge=0, le=9)
+    avatar: int = Field(ge=0, le=11)
 
 
 class NotebookEntry(Record):
@@ -1515,6 +1515,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         k
         for k in (
             "review_node",
+            "topic_node",
             "files",
             "resource_node",
             "responses",
@@ -1538,6 +1539,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         exclude.add("lesson_criterion")
     if t.thinking:
         exclude.add("thinking")
+    if not t.coach_loop:
+        exclude.add("coach_loop")
     planned = None
     if t.planned:
         try:
@@ -1659,6 +1662,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             or not any(r["id"] == t.quote_id for r in s["history"])
         ):
             raise HTTPException(422, "引用的消息不存在")
+        if t.topic_node and (t.topic_node not in s["route"] or s.get("pending")):
+            raise HTTPException(422,"请选择当前路线里的节点")
         key = (user, cid, t.request_id)
         if t.command in ("talk", "submit", "interview", "hint") and not t._invitation:
             with db() as con:
@@ -1721,6 +1726,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                     (
                         t.reply_letter_id,
                         t.quote_id,
+                        t.topic_node,
                         t.review_node,
                         t.resource_node,
                         t.extend_route,

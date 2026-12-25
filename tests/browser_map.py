@@ -76,6 +76,22 @@ def seed():
                     "outcome": "pass",
                 }
             )
+            if count == 3:
+                state["history"].append(
+                    dict(
+                        id="contrast",
+                        command="talk",
+                        user="我要做对照",
+                        at=now,
+                        reply="两个班起点相同吗？",
+                        steps=["已根据作答调整练习"],
+                        lab=dict(
+                            kind="paper",
+                            title="对照两组数据",
+                            fields=["组别读数", "比较条件"],
+                        ),
+                    )
+                )
             cid = f"map{count}"
             con.execute(
                 "INSERT INTO coaches VALUES(?,?,?,?)",
@@ -123,6 +139,16 @@ def run(page):
         enter(f"map{count}")
         page.evaluate("mapView(undefined, 'all')")
         assert page.locator(".orbit").count() == count
+        assert page.locator(".orbit.selected strong").evaluate(
+            'e => getComputedStyle(e).color === "rgb(255, 255, 255)"'
+        )
+        assert page.locator(".mapBar button").evaluate_all(
+            "els=>els.every(b=>b.ariaLabel && b.offsetWidth>=48 && b.offsetHeight>=48)"
+        )
+        assert page.locator(".surface").evaluate("""el => {
+          const r=el.getBoundingClientRect(), a=el.parentElement.getBoundingClientRect();
+          return r.width <= a.width+1 && r.height <= a.height+1;
+        }""")
         if count >= 12:
             assert page.locator(".edges > path").count() >= count
         for width in (320, 360, 390, 432):
@@ -150,10 +176,83 @@ def run(page):
         page.get_by_role("button", name="定位当前").first.click()
         back()
 
+    # On a short phone a small branch should not need a navigator over its labels.
+    page.set_viewport_size({"width": 320, "height": 640})
+    enter("map3")
+    page.locator(".notebook textarea").first.fill("82 分和 74 分")
+    page.locator(".notebook textarea").last.fill("两组前测成绩")
+    page.locator(".notebook button").click()
+    draft = page.locator("#text").input_value()
+    assert "82 分和 74 分" in draft and "两组前测成绩" in draft
+    page.locator(".lessonBookmark").click()
+    page.get_by_label("就此节点提问").click()
+    assert page.locator("#text").get_attribute("data-topic") == "n1"
+    assert draft in page.locator("#text").input_value()
+    page.locator("#text").fill("换个问题")
+    assert page.locator("#text").get_attribute("data-topic") is None
+    page.locator("#text").fill("")
+    page.evaluate("mapView('n0')")
+    assert page.locator(".orbit.branch").count() == 2
+    assert page.locator(".miniMap").is_hidden()
+    assert page.locator(".orbit.branch strong").evaluate_all("""els => els.every(el => {
+        const r = el.getBoundingClientRect(), graph = el.closest('.graph').getBoundingClientRect();
+        const scale = new DOMMatrix(getComputedStyle(el.closest('.surface')).transform).a;
+        return r.top >= graph.top && r.bottom <= graph.bottom &&
+          parseFloat(getComputedStyle(el).fontSize) * scale >= 15.98;
+    })""")
+    back()
+    page.set_viewport_size({"width": 390, "height": 820})
+
     # Real pointer drag and CDP touch events exercise the browser's pointer path.
     enter("map40")
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("mapView('n3')")
+    before_trace = page.evaluate("JSON.stringify([s.revision,s.current,s.done])")
+    page.get_by_label("追踪先修").click()
+    assert page.locator(".orbit").count() == 4
+    assert page.locator(".aircraft animateMotion").count() == 1
+    page.get_by_label("放大", exact=True).click()
+    assert page.locator(".surface").evaluate("el => el.getAnimations().length > 0")
+    page.get_by_label("适应全图", exact=True).click()
+    page.get_by_label("上一个节点").click()
+    assert page.locator(".orbit.selected").get_attribute("data-node") in ("n1", "n2")
+    assert page.locator(".orbit.branch").evaluate_all("""els => els.length === 2 && els.every(el => {
+        const r = el.getBoundingClientRect(), a = el.closest('.graph').getBoundingClientRect();
+        return r.left >= a.left && r.right <= a.right;
+    })""")
+    page.get_by_label("下一个节点").click()
+    assert page.locator(".orbit.selected").get_attribute("data-node") == "n3"
+    assert before_trace == page.evaluate(
+        "JSON.stringify([s.revision,s.current,s.done])"
+    )
+    page.get_by_label("暂停动效").click()
+    page.get_by_label("退出追踪").click()
+    assert not page.locator(".aircraft").count()
+    page.get_by_label("放大", exact=True).click()
+    assert page.locator(".surface").evaluate("el => el.getAnimations().length === 0")
+    page.get_by_label("适应全图", exact=True).click()
+    page.get_by_label("开启动效").click()
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("mapView('n0')")
+    page.get_by_label("追踪后续").click()
+    assert page.locator(".orbit").count() == 40
+    assert not page.locator(".aircraft").count()
+    page.get_by_label("下一个节点").click()
+    assert page.locator(".orbit.selected").get_attribute("data-node") != "n0"
     page.evaluate("mapView('n3', 'all')")
     page.set_viewport_size({"width": 390, "height": 820})
+    page.locator(".surface.compact").wait_for()
+    page.get_by_label("搜索节点").fill("节点3 ")
+    page.locator(".mapMatches button").first.click()
+    mini = page.locator(".miniMap")
+    mini.wait_for()
+    layer = page.locator(".surface")
+    initial = layer.get_attribute("style")
+    mini.click(position={"x": 15, "y": 42})
+    assert layer.get_attribute("style") != initial
+    assert page.locator(".orbit.selected").get_attribute("data-node") == "n3"
+    page.get_by_role("button", name="适应全图", exact=True).click()
+    assert mini.is_hidden()
     area = page.locator(".graph").bounding_box()
     x, y = area["x"] + 55, area["y"] + 30
     before = page.locator(".surface").get_attribute("style")
@@ -194,9 +293,12 @@ def run(page):
     page.set_viewport_size({"width": 390, "height": 820})
 
     # Letter -> map -> Android bridge. Keep the actual selected File and draft.
-    with page.expect_response(lambda response:
-            response.request.method == "GET" and
-            response.url.endswith("/api/coaches/map12/letters")) as letter_history:
+    with page.expect_response(
+        lambda response: (
+            response.request.method == "GET"
+            and response.url.endswith("/api/coaches/map12/letters")
+        )
+    ) as letter_history:
         enter("map12")
     assert letter_history.value.ok
     # The initial coach view has summary-only letters. Wait for the background

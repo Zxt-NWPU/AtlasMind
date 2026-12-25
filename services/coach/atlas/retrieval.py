@@ -57,25 +57,6 @@ def rank_documents(query: str, documents: list[str]) -> list[int]:
     return sorted(range(len(documents)), key=scores.__getitem__, reverse=True)
 
 
-def history_context(history, query):
-    rows = [
-        {key: row[key][:1300] for key in ("user", "reply", "outcome") if key in row}
-        for row in history[-80:]
-    ]
-    if len(rows) <= 10:
-        return rows
-
-    # Keep the last six turns intact and fill four slots with relevant earlier turns.
-    earlier = rows[:-6][::-1]
-    documents = [row.get("user", "") + "\n" + row.get("reply", "") for row in earlier]
-    chosen = rank_documents(query, documents)[:4]
-    recalled = [
-        {**earlier[i], "older_context": True} if i >= 4 else earlier[i]
-        for i in sorted(chosen, reverse=True)
-    ]
-    return recalled + rows[-6:]
-
-
 def select_passages(text, query, budget):
     """Rank overlapping windows and reserve space for coverage outside the top cluster."""
     if len(text) <= budget:

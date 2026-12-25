@@ -47,7 +47,7 @@ textarea {
   padding: 10px 17px;
   background: #192c43;
   color: white;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .chat {
   padding: 14px 18px 26px;
@@ -72,14 +72,14 @@ textarea {
 .tools button,
 .quiet {
   color: #657991;
-  font-size: 14px;
+  font-size: 1rem;
   padding: 6px 2px;
 }
 .actions {
   gap: 7px;
 }
 .actions button {
-  font-size: 14px;
+  font-size: 1rem;
   min-height: 40px;
   padding: 7px 13px;
   text-align: left;
@@ -106,7 +106,7 @@ textarea {
 .linklist {
   display: grid;
   gap: 8px;
-  font-size: 14px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 .linklist a {
@@ -118,7 +118,7 @@ textarea {
   padding: 6px 16px;
   background: #f6f9ff;
   color: #315c94;
-  font-size: 14px;
+  font-size: 1rem;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -149,7 +149,7 @@ textarea {
   border-color: #428afa;
 }
 .criteria {
-  font-size: 14px;
+  font-size: 1rem;
   color: #54667b;
   padding: 12px 0;
 }
@@ -174,7 +174,7 @@ textarea {
 }
 .rehearsalList h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .rehearsalList .choice span {
   overflow-wrap: anywhere;
@@ -231,7 +231,7 @@ iframe {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: 1rem;
   background: #f4f7fb;
   border-radius: 16px;
   padding-left: 14px;
@@ -253,7 +253,7 @@ iframe {
   max-width: 52%;
 }
 .level {
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: bold;
   color: #2468ce;
 }
@@ -465,7 +465,7 @@ header.main .ic:last-child {
   border-radius: 14px;
 }
 .trace {
-  font-size: 14px;
+  font-size: 1rem;
   line-height: 1.6;
   color: #627692;
   margin: 0 0 8px;
@@ -501,7 +501,7 @@ header.main .ic:last-child {
 }
 .mine blockquote,
 #quoted span {
-  font-size: 14px;
+  font-size: 1rem;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -579,11 +579,11 @@ header.main .ic:last-child {
 .snapshot > strong {
   display: block;
   margin: 15px 17px 12px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   overflow-wrap: anywhere;
 }
 .snapshot .link {
-  font-size: 14px;
+  font-size: 1rem;
   color: #2864bd;
   justify-content: space-between;
   background: #ffffffd9;
@@ -617,7 +617,7 @@ header.main .ic:last-child {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 500;
 }
 .strip i,

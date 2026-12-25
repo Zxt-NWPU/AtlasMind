@@ -231,6 +231,15 @@ def run(page):
         page.locator(".wait").wait_for(state="detached")
 
     page.locator(".welcome img").wait_for()
+    assert page.locator(".portraitCrop img").evaluate(
+        """async img => {
+          await img.decode();
+          const box = img.parentElement.getBoundingClientRect();
+          const photo = img.getBoundingClientRect();
+          return photo.left <= box.left && photo.right >= box.right &&
+            photo.top <= box.top && photo.bottom >= box.bottom;
+        }"""
+    )
     snap("signin")
     hit("第一次来，创建账号")
     page.locator("input[name=name]").fill("测试用户")
@@ -734,7 +743,7 @@ def run(page):
         page.set_viewport_size({"width": width, "height": 740})
         assert page.locator(".livePage").evaluate("x=>x.scrollWidth<=x.clientWidth")
     page.set_viewport_size({"width": 390, "height": 820})
-    hit("回看")
+    label("回看")
     page.locator(".roundLog").wait_for()
     label("关闭")
     hit("答完这问就点评")

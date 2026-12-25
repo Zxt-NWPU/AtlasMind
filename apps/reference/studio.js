@@ -48,9 +48,8 @@ function liveProgress(command, request, v, old) {
   const main = $("main");
   const box = document.createElement("details");
   box.className = "wait trace live";
-  box.innerHTML = `<summary>${icon("spark", 17)}<span role="status"></span></summary><section></section>`;
+  box.innerHTML = `<summary><i class="workingDots" aria-hidden="true"></i><span role="status"></span></summary><section></section>`;
   main.append(box);
-  const start = performance.now();
   let checking = false,
     p = {
       activity:
@@ -65,8 +64,6 @@ function liveProgress(command, request, v, old) {
   const draw = () => {
     box.querySelector("span").textContent =
       p.activity +
-      " · " +
-      elapsed(performance.now() - start) +
       (p.count ? " · " + p.count + " 份资料" : "");
   };
   draw();
@@ -74,7 +71,6 @@ function liveProgress(command, request, v, old) {
   box.ontoggle = () => {
     if (box.open && box.isConnected) bottom();
   };
-  const clock = setInterval(draw, 250);
   const poll = setInterval(async () => {
     if (checking || !box.isConnected || v !== view) return;
     checking = true;
@@ -97,7 +93,6 @@ function liveProgress(command, request, v, old) {
   }, 700);
   return () => {
     clearInterval(poll);
-    clearInterval(clock);
     box.remove();
   };
 }

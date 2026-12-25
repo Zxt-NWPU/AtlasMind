@@ -40,6 +40,12 @@ const paths = {
   quote: "M3 10q0-5 6-6M3 10h6v8H3zM14 10q0-5 6-6M14 10h6v8h-6z",
   copy: "M9 8h11v13H9zM5 16H3V3h11v2",
   speaker: "M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14",
+  branches: "M9 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0M5 15v-2q0-2 2-2h10q2 0 2 2v2m-7-7v3M2 18a3 3 0 1 1 6 0a3 3 0 1 1-6 0M16 18a3 3 0 1 1 6 0a3 3 0 1 1-6 0",
+  fit: "M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5",
+  list: "M4 6h.1M8 6h12M4 12h.1M8 12h12M4 18h.1M8 18h12",
+  locate: "M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v3m0 14v3M2 12h3m14 0h3M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  minus: "M5 12h14",
+  detail: "M6 3h12q2 0 2 2v14q0 2-2 2H6q-2 0-2-2V5q0-2 2-2M8 8h8m-8 4h8m-8 4h4",
   add: "M12 5v14M5 12h14",
   search: "M17 17l4 4 M18.5 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   back: "M15 4l-8 8 8 8",
@@ -73,18 +79,10 @@ const ic = (k, label, act) =>
   '">' +
   icon(k) +
   "</button>";
-const av = (i, s = 56, c = "") =>
-  i >= 4
-    ? `<i class="av illustrated ${c}" style="--s:${s}px;--pos:${((i - 4) % 3) * 50}% ${i >= 7 ? 100 : 0}%"></i>`
-    : '<i class="av ' +
-      c +
-      '" style="--s:' +
-      s +
-      "px;--pos:" +
-      (i % 2) * 100 +
-      "% " +
-      (i > 1 ? 100 : 0) +
-      '%"></i>';
+const av = (index, s = 56, c = "") => {
+  const i = Number.isInteger(index) && index >= 0 && index < 12 ? index : 3;
+  return `<i class="av illustrated ${c}" style="--s:${s}px;--pos:${(i % 4) * 100 / 3}% ${Math.floor(i / 4) * 50}%"></i>`;
+};
 const esc = (s) =>
   String(s)
     .replaceAll("&", "&amp;")

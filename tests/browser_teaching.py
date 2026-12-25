@@ -61,6 +61,7 @@ def run(page, base, guide, width):
         page.locator("#answer").fill("10")
         click("个百分点")
         assert page.locator("#answer").input_value() == "10个百分点"
+        assert not page.locator("#answer").evaluate("el => el === document.activeElement")
     else:
         click("连上了")
         click("回答")

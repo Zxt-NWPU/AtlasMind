@@ -64,13 +64,13 @@
 .upload small,
 .original small {
   display: block;
-  font-size: 12px;
+  font-size: 1rem;
   color: #71819b;
   font-weight: 400;
   margin-top: 4px;
 }
 .deletedRow button {
-  font-size: 14px;
+  font-size: 1rem;
   margin-right: 22px;
   padding: 12px 0;
 }
@@ -83,7 +83,7 @@
   border-radius: 16px;
   background: #f5f8fd;
   margin-bottom: 8px;
-  font-size: 15px;
+  font-size: 1rem;
   text-align: left;
 }
 .repeatRow span,
@@ -99,7 +99,7 @@
 .repeatRow b {
   font-weight: 500;
   color: #627694;
-  font-size: 13px;
+  font-size: 1rem;
 }
 .repeatRow svg {
   color: #7d8fa9;
@@ -116,7 +116,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .uploadTools button {
-  font-size: 13px;
+  font-size: 1rem;
   display: grid;
   justify-items: center;
   gap: 9px;
@@ -155,7 +155,7 @@
   min-width: 0;
   text-align: left;
   padding: 9px 0 9px 9px;
-  font-size: 14px;
+  font-size: 1rem;
   max-width: 185px;
 }
 .upload .ic {
@@ -215,7 +215,7 @@ button.file.original {
   background: #f2f6fc;
   text-align: left;
   padding: 10px 12px;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .original > svg {
   color: #8191ae;

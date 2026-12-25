@@ -1,6 +1,6 @@
 .av.illustrated {
-  background-image: url(/guides.webp);
-  background-size: 300% 200%;
+  background-image: url(/mentors-3d.png);
+  background-size: 400% 300%;
 }
 .sticker {
   display: block;
@@ -49,7 +49,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 600;
   padding: 9px 12px;
   background: #2368ed;
@@ -84,13 +84,13 @@
 }
 .blockTitle {
   justify-content: space-between;
-  font-size: 19px;
+  font-size: 1.1875rem;
   margin: 22px 0 4px;
 }
 .blockTitle button {
   gap: 3px;
   color: #61738d;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 400;
 }
 .introRow,
@@ -134,7 +134,7 @@
 }
 .resumeBox b,
 .trialLine b {
-  font-size: 16px;
+  font-size: 1rem;
 }
 .growthHighlight {
   margin: 14px 0 0;
@@ -156,7 +156,7 @@
   justify-content: center;
   min-height: 94px;
   font-weight: 550;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .toolRail button:nth-child(2) {
   background: #fff4e8;
@@ -187,7 +187,7 @@ nav button.on svg {
   border-radius: 16px;
   background: #f2f5f9;
   color: #63758b;
-  font-size: 15px;
+  font-size: 1rem;
   margin-bottom: 15px;
 }
 .guideFind input {
@@ -202,7 +202,7 @@ nav button.on svg {
 .filters button {
   padding: 8px 10px;
   color: #606f82;
-  font-size: 14px;
+  font-size: 1rem;
   border-radius: 22px;
   min-height: 38px;
 }
@@ -223,7 +223,7 @@ nav button.on svg {
   --wash: #fff6db;
 }
 .tone6 {
-  --wash: #e7f8ef;
+  --wash: #f0eff8;
 }
 .tone7 {
   --wash: #ffede8;
@@ -249,7 +249,7 @@ nav button.on svg {
   display: block;
   position: relative;
   width: 100%;
-  aspect-ratio: 1.28;
+  aspect-ratio: 1;
   overflow: hidden;
 }
 .cover .av {
@@ -257,18 +257,18 @@ nav button.on svg {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  top: -6%;
+  top: 0;
   border-radius: 0;
 }
 .tileCopy {
   padding: 10px 14px 13px;
 }
 .tileCopy b {
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 .tileCopy small {
   display: block;
-  font-size: 12px;
+  font-size: 1rem;
   color: #50657d;
   margin-top: 2px;
 }
@@ -328,11 +328,11 @@ nav button.on svg {
   margin-bottom: 4px;
 }
 .bio strong {
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
 }
 .guidePage > p {
-  font-size: 16px;
+  font-size: 1rem;
   padding: 16px 3px 0;
   line-height: 1.75;
 }
@@ -426,7 +426,7 @@ nav button.on svg {
   padding-top: 5px;
 }
 .guideIntro b {
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
   color: #576d88;
 }
@@ -438,7 +438,7 @@ nav button.on svg {
 }
 .newIntro h2 {
   margin: 20px 0;
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 .newIntro button {
   display: flex;
@@ -446,7 +446,7 @@ nav button.on svg {
   width: 100%;
   text-align: left;
   background: #f6f9fe;
-  font-size: 15px;
+  font-size: 1rem;
   margin-bottom: 10px;
   border-radius: 17px;
   gap: 11px;
@@ -468,10 +468,6 @@ nav button.on svg {
   left: 6%;
   font-size: clamp(21px, 7vw, 31px);
 }
-.login .welcome img {
-  width: 100%;
-  max-width: 100%;
-}
 .lecture {
   font-weight: 600;
 }
@@ -480,7 +476,7 @@ nav button.on svg {
   text-align: left;
   color: #42618b;
   padding: 11px 12px;
-  font-size: 14px;
+  font-size: 1rem;
   line-height: 1.5;
   width: 100%;
   border-radius: 13px;
@@ -515,7 +511,7 @@ nav button.on svg {
 .lessonMeta,
 .reqLine {
   color: #49709d;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .reqLine {
   padding-top: 8px;
@@ -551,12 +547,12 @@ nav button.on svg {
   padding: 13px 16px;
   background: #f0f6ff;
   border-radius: 14px;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .lessonSteps blockquote b {
   display: block;
   color: #3266b2;
-  font-size: 14px;
+  font-size: 1rem;
   margin-bottom: 4px;
 }
 .criterion,
@@ -569,7 +565,7 @@ nav button.on svg {
   color: #0a986e;
 }
 .pitfall {
-  font-size: 15px;
+  font-size: 1rem;
   background: #fff5de;
   color: #674b19;
   padding: 12px;
@@ -609,12 +605,12 @@ nav button.on svg {
   width: 100%;
   gap: 4px;
   padding: 12px 0;
-  font-size: 15px;
+  font-size: 1rem;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 .nodePast button span {
-  font-size: 14px;
+  font-size: 1rem;
   color: #657a99;
 }
 .litReply {
@@ -624,7 +620,7 @@ nav button.on svg {
 }
 .rubric {
   margin: 8px 0;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .rubric > div {
   padding: 10px 2px;
@@ -632,12 +628,12 @@ nav button.on svg {
 }
 .rubric p {
   color: #506784;
-  font-size: 14px;
+  font-size: 1rem;
   margin-top: 6px;
 }
 .rubric b {
   display: inline-block;
-  font-size: 13px;
+  font-size: 1rem;
   color: #b15e09;
   margin-right: 9px;
 }
@@ -667,7 +663,7 @@ nav button.on svg {
   border-radius: 13px;
   background: #f4f6fa;
   text-align: center;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .durationList button[aria-pressed="true"] {
   background: #e1efff;
@@ -714,7 +710,7 @@ nav button.on svg {
 .flashFace b,
 .flashFace em {
   display: block;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .flashFace em {
   font-style: normal;
@@ -727,7 +723,7 @@ nav button.on svg {
 @media (max-width: 360px) {
   .pilot button {
     padding: 8px 10px;
-    font-size: 12px;
+    font-size: 1rem;
   }
   .introRow {
     gap: 9px;
@@ -736,10 +732,10 @@ nav button.on svg {
     padding-inline: 10px;
   }
   .tileCopy small {
-    font-size: 11px;
+    font-size: 1rem;
   }
   .filters button {
-    font-size: 13px;
+    font-size: 1rem;
     padding-inline: 8px;
   }
   .inbox .pilot,
@@ -747,10 +743,10 @@ nav button.on svg {
     margin-inline: 14px;
   }
   .mapDock .lessonLink {
-    font-size: 13px;
+    font-size: 1rem;
   }
   .syllabus summary {
-    font-size: 14px;
+    font-size: 1rem;
     gap: 6px;
   }
 }
@@ -826,11 +822,6 @@ nav button.on svg {
   padding: 0;
   min-height: 0;
 }
-.login .welcome img {
-  height: clamp(134px, 25dvh, 233px);
-  object-fit: cover;
-  object-position: 62% 50%;
-}
 .login .welcome h1 {
   top: auto;
   bottom: 37%;
@@ -892,7 +883,7 @@ nav button.on svg {
   overflow-wrap: anywhere;
 }
 .agendaItem > span > span {
-  font-size: 14px;
+  font-size: 1rem;
   color: #3d5b7c;
 }
 .agendaItem svg {
@@ -918,7 +909,7 @@ nav button.on svg {
 .comparisons em {
   font-style: normal;
   color: #996315;
-  font-size: 13px;
+  font-size: 1rem;
 }
 .comparisons em.pass {
   color: #12815d;
@@ -926,7 +917,7 @@ nav button.on svg {
 .comparisons details {
   margin: 10px 0 4px;
   color: #60748c;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .comparisons summary {
   cursor: pointer;
@@ -945,7 +936,7 @@ nav button.on svg {
 .comparisons .comparePicker {
   display: grid;
   gap: 6px;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .comparisons p {
   white-space: pre-wrap;
@@ -956,11 +947,11 @@ nav button.on svg {
   background: #fff;
   padding: 14px 12px;
   color: #304b6a;
-  font-size: 15px;
+  font-size: 1rem;
   white-space: pre-wrap;
 }
 .revisit {
-  font-size: 14px;
+  font-size: 1rem;
   color: #2d63bc;
   margin-top: 12px;
 }
@@ -984,7 +975,7 @@ nav button.on svg {
   gap: 6px;
 }
 .milestones small {
-  font-size: 12px;
+  font-size: 1rem;
 }
 .milestones button:not(.earned) i {
   filter: saturate(0.48);
@@ -1021,7 +1012,7 @@ nav button.on svg {
   border-radius: 14px;
   background: #f1f6ff;
   padding: 10px 13px;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .chordLink {
   width: 100%;
@@ -1030,7 +1021,7 @@ nav button.on svg {
   color: #824111;
   margin: 14px 0 8px;
   padding: 6px 13px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .chordLink svg {
   margin-left: auto;
@@ -1060,7 +1051,7 @@ nav button.on svg {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.65;
 }
 .noteForm textarea {
@@ -1111,7 +1102,7 @@ nav button.on svg {
   color: inherit;
 }
 .beatLab #measure {
-  font-size: 16px;
+  font-size: 1rem;
   margin: 14px 0;
 }
 
@@ -1175,7 +1166,7 @@ nav button.on svg {
 }
 .caseNumber {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 1rem;
   color: #2063e0;
 }
 .caseCard h2 {
@@ -1185,13 +1176,13 @@ nav button.on svg {
 }
 .caseCard p {
   color: #486080;
-  font-size: 14px;
+  font-size: 1rem;
   margin: 0 0 19px;
   gap: 6px;
 }
 .caseCard textarea {
   border: 1px solid #deebfa;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.62;
   background: #f7faff;
   padding: 12px 14px;
@@ -1201,7 +1192,7 @@ nav button.on svg {
   outline-color: #206bf4;
 }
 .caseHelp {
-  font-size: 14px;
+  font-size: 1rem;
   color: #526887;
   justify-content: center;
   padding: 16px;

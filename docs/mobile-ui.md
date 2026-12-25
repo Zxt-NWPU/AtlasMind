@@ -39,3 +39,32 @@
 对照 [Datawrapper 的响应式条形图与数值标注](https://www.datawrapper.de/charts)。为手机保留两条同尺度横条和直接标注的读数。柱宽只来自服务端冻结数据，支持朗读。单位与动作按钮采用上面专项训练的按题型输入方式，点击只填写，提交仍由学员决定。
 
 实测使用 Chrome 手机视口，见[读图初题 390px](mobile/skills/paper.png)、[单位纠错](mobile/skills/paper-retry.png)、[动作对照 320px](mobile/skills/uke-retry.png)、[答辩初稿 432px](mobile/skills/pitch.png)。真机输入法、ColorOS 系统卡片和大字号仍需设备验证。
+
+## 导师头像 · 第十六轮
+
+开工前查看 [Preply 导师档案](https://help.preply.com/en/articles/7863157-what-is-profile-score) 的居中头肩、目光清晰及中性背景要求，以及 [iPhone 联系人照片](https://support.apple.com/en-my/guide/iphone/iph18b749db1/27/ios/27) 的选取与确认流程。保留原有照片预览、确认和撤销入口。消息列表、聊天与广场共用同一套 3D 职业肖像，小图先看面孔，大图能辨认专业工具。白底、炭黑正文与淡蓝灰的选中态沿用原界面，系统字体。重点只放在头像，去掉重复的图案背景。
+
+## 手机知识地图与按钮
+
+开发前核对 [Obsidian 局部图](https://obsidian.md/help/plugins/graph) 的邻接深度、[Miro 分支](https://help.miro.com/hc/en-us/articles/360017730753-Mind-map)、[React Flow 缩放与适配](https://reactflow.dev/api-reference/components/controls) 和[按缩放层级切换细节](https://reactflow.dev/examples/interaction/contextual-zoom)。学员打开时先看当前点周围的真实依赖，纵向链只多显示一级以保留方向感。全图先适配，点选放大，学习路线可逐项跳转。保留原始地图和草稿，不为美化虚构关系。
+
+- [菲茨定律](https://lawsofux.com/fittss-law/) 与 [Android 触控目标](https://developer.android.com/guide/topics/ui/accessibility/apps) 用于限定底部主操作和画布控件的位置，新控件以 48 CSS 像素为目标，真机还需按 dp 检查。
+- [希克定律](https://lawsofux.com/hicks-law/) 和 [邻近原则](https://lawsofux.com/law-of-proximity/) 用于区分模式、定位和节点操作。首屏只突出一个主要动作，次要入口按用途成组。
+- 对照 [Android 短标签按钮](https://developer.android.com/develop/ui/compose/components/chip)、[Material 图标按钮](https://m3.material.io/components/icon-buttons/guidelines)。放大、定位、关闭等使用图标和读屏名，教学语义和危险操作保留圆角短文字。遵循 [WCAG 拖动替代](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements)，通过搜索和列表即可选中每个节点。
+- 微信式会话原位返回，参考 [Duolingo 练习](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) 的任务入口和 [Android 计时通知](https://developer.android.com/reference/android/app/Notification.Builder) 的系统计时器。小课主动开启时才允许显示，停止或超时清理。
+- 地图使用浅色画布、石墨色选中节点和暖橙流光，保留系统中文字体。布局从上到下为视图切换、可操作画布、当前步骤。缩小后，分支节点优先显示标题，完成标记移到角上。
+- 大图导航另核对 [React Flow MiniMap](https://reactflow.dev/api-reference/components/minimap) 的视口定位和节点着色。只有图超出屏幕时显示缩略导航，点击可移动视口，不改变学习位置。小比例概览用顺序号取代不可读的长标题。
+
+浏览器手机视口验收图使用合成节点和示例账号。[局部图](mobile/graph-focus.png) · [整张图](mobile/graph-full.png) · [教练广场](mobile/mentors-3d.png)
+
+## 手机地图与大字布局
+
+对照 [Miro 思维导图](https://help.miro.com/hc/en-us/articles/360017730753-Mind-map) 选择父节点和沿分支操作的过程、[React Flow 动态连线](https://reactflow.dev/examples/edges/animating-edges) 与[语义缩放](https://reactflow.dev/examples/interaction/contextual-zoom)，保留可追踪的路径，重点靠节点明暗和运动方向区分。首版深色铺得太满，改为整页白底和浅色等高线，石墨色 #252429 标记选中项，浅灰 #F5F4F6 表示分组，暖橙 #FF965C 表示活动光点，紫灰 #796D90 描出依赖。底部状态和操作左对齐，地图标题居中。无校色、校标或相关装饰。打开地图先看当前任务，上方切换视图，画布下方追踪与缩放，最后呈现节点目标与操作。锁定路径后前后浏览不改变学习进度。
+
+参考 [Android 内容缩放](https://developer.android.com/develop/ui/compose/accessibility/scalable-content)的重排示例、[Duolingo 专项练习入口与错题页](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)和[Android 动效](https://developer.android.com/develop/ui/compose/animation/quick-guide)。列表主次改用空间和字重区分，练习选择分行，时间预算横排转两列，消息首屏以当前任务和操作优先，导航保留读屏名。弹层从操作侧出现，切换节点、练习和视图有明确反馈。系统减少动效或手动暂停后保留静态图和全部功能。
+
+对照 [GitHub 登录](https://github.com/login) 的账号、密码和注册入口顺序、[Canva 登录](https://www.canva.com/login/)的入口层级以及 [Preply 导师照片](https://help.preply.com/en/articles/7863157-what-is-profile-score)，将登录页大横幅改为私教头像组和单列操作，用户可以在输入前看到产品中真实使用的形象。
+
+## 第 18 轮对话与地图
+
+参见[用户痛点、竞品操作与验证方案](coach-loop.md)。对话引用 C1、S1，地图和动效引用 C2、C3，资料和上下文展示引用 H1。

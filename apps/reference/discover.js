@@ -228,7 +228,7 @@ function choosePortrait(discard = false) {
   closeSheet();
   sheet(
     "更换头像",
-    `${cfg.portrait_model ? portraitDesign() : ""}<div class="portraitGrid">${[4, 5, 6, 7, 8, 9, 0, 1, 2, 3].map((i) => `<button onclick="changePortrait(${i})" aria-label="头像 ${i + 1}" aria-pressed="${!s.picture && s.avatar === i}">${av(i, 53)}</button>`).join("")}</div>`,
+    `${cfg.portrait_model ? portraitDesign() : ""}<div class="portraitGrid">${[4, 5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3].map((i) => `<button onclick="changePortrait(${i})" aria-label="头像 ${i + 1}" aria-pressed="${!s.picture && s.avatar === i}">${av(i, 53)}</button>`).join("")}</div>`,
   );
   if (cfg.portrait_model && !discard) showPainting(cid, $(".paintStyles"));
 }

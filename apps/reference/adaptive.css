@@ -58,7 +58,7 @@
 .liveSky p {
   margin: 4px 0;
   color: #314c70;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 500;
   max-width: 15em;
 }
@@ -77,23 +77,23 @@
   color: #08785e;
 }
 .replyLead span {
-  font-size: 13px;
+  font-size: 1rem;
   font-weight: 600;
   white-space: nowrap;
 }
 .replyLead q {
   background: linear-gradient(transparent 53%, #ffedb8 53%);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 1rem;
   quotes: "「" "」";
 }
 .coachAnswer {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.72;
   margin: 12px 0 20px;
 }
 .askIndex {
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 650;
   color: var(--sky);
   margin-bottom: 10px;
@@ -118,7 +118,7 @@
   color: #162b49;
   background: #f7faff;
   line-height: 1.6;
-  font-size: 16px;
+  font-size: 1rem;
   padding: 12px 14px;
   resize: vertical;
   width: 100%;
@@ -127,7 +127,7 @@
 .answerExtras {
   padding: 6px 0 12px;
   color: #39557d;
-  font-size: 14px;
+  font-size: 1rem;
   gap: 14px;
   flex-wrap: wrap;
 }
@@ -148,12 +148,12 @@
 .livePaper .primary,
 .paintStyles .autoArt {
   width: 100%;
-  font-size: 16px;
+  font-size: 1rem;
   justify-content: center;
   padding: 14px;
 }
 .liveMore {
-  font-size: 14px;
+  font-size: 1rem;
   justify-content: space-around;
   color: #536783;
   margin: 6px 0;
@@ -165,7 +165,7 @@
   border-radius: 18px;
   padding: 10px 14px 10px 11px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 1rem;
   color: #2054b1;
   background: #eaf3ff;
   width: 100%;
@@ -194,7 +194,7 @@
   margin: 16px 0;
 }
 .continueLive span {
-  font-size: 14px;
+  font-size: 1rem;
   color: #215ec9;
   margin-bottom: 8px;
 }
@@ -212,7 +212,7 @@
   background: #effaf6;
   border-radius: 0 16px 16px 0;
   padding: 13px 14px;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .coachMove strong {
   color: #08785e;
@@ -227,7 +227,7 @@
 }
 .coachMove summary,
 .playBack {
-  font-size: 14px;
+  font-size: 1rem;
   color: #335c85;
   cursor: pointer;
 }
@@ -276,7 +276,7 @@
   margin: 10px 0;
 }
 .roundLog li div {
-  font-size: 15px;
+  font-size: 1rem;
   color: #365275;
 }
 .priorQuestion {
@@ -289,7 +289,7 @@
   background: #f3f8ff;
   border-radius: 17px;
   color: #264262;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 .coachIdentity p {
@@ -315,13 +315,13 @@
   text-align: left;
 }
 .artHeader b {
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 .artHeader p {
   margin: 4px 0 0;
   line-height: 1.5;
   color: #385273;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .paintStyles #artIdea {
   margin: 14px 0 12px;
@@ -335,7 +335,7 @@
   color: #934812;
   flex: 1;
   border-radius: 14px;
-  font-size: 15px;
+  font-size: 1rem;
   padding: 12px 0;
   font-weight: 500;
 }
@@ -366,7 +366,7 @@
     gap: 8px;
   }
   .livePaper h2 {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -419,7 +419,7 @@
   border-radius: 26px;
   padding: 12px 4px;
   min-height: 50px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .firstPair .inviteLive > svg {
   display: none;
@@ -441,7 +441,7 @@
   gap: 8px;
   color: #08785e;
   line-height: 1.6;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .askClue,
 .clueText {
@@ -456,7 +456,7 @@
   min-height: 44px;
   padding: 8px 11px;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .askClue svg {
   transform: none;
@@ -464,7 +464,7 @@
 .clueText {
   align-items: flex-start;
   gap: 8px;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.6;
   padding: 12px;
   width: 100%;
@@ -483,7 +483,7 @@
 }
 .clueText strong {
   display: block;
-  font-size: 13px;
+  font-size: 1rem;
 }
 .clueText p {
   margin: 2px 0 0;
@@ -494,7 +494,7 @@
 }
 .roundLog .replayHint {
   color: #855409;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .paintStyles .paintWait {
   flex-direction: column;

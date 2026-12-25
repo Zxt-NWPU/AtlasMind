@@ -106,7 +106,7 @@ function clearSession(preserveRequests = false) {
   apiRequests.clear();
   if (!preserveRequests && typeof historyClearRequests === "function") historyClearRequests();
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith("practice:") || key.startsWith("draft:") ||
+    if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("lab:") ||
       (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
@@ -136,7 +136,8 @@ function privacy() {
   );
 }
 function login(register = false) {
-  page(`<main class="login"><div class="welcome"><img class="land" src="pilot.webp" alt=""><h1>AtlasMind</h1></div>
+  page(`<main class="login"><div class="welcome"><div class="mentorPortraits" aria-hidden="true">
+    ${av(4,80)}<i class="portraitCrop"><img src="/mentors-3d.png" alt=""></i>${av(5,80)}</div><h1>AtlasMind</h1></div>
  <form class="stack flex" onsubmit="authenticate(event,${register})">
  <h2>${register ? "创建账号" : "欢迎回来"}</h2>
  <label class="field">${icon("user", 20)}<input name="name" aria-label="昵称" required minlength="2" maxlength="40" autocomplete="username" placeholder="昵称"></label>
@@ -411,7 +412,7 @@ function lesson(r, i, inChat = false) {
     ? `<div class="level">${outcome}</div>`
     : "";
   const reply = inChat
-    ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div>${chatReplyMenu(i)}${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
+    ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div><div class="replyBar">${chatReplyMenu(i)}${replyContext(r)}</div>${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
     : `<article class="response">${header}${details}<div class="reply">${withRefs(r, i)}</div>
       ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${historyFixedActions(r)}${replyTools(r, i)}</article>`;
   const artifact = r.artifact
@@ -444,12 +445,10 @@ function chat() {
   const ex = s.exercise,
     last = s.history.at(-1),
     done = s.done.length;
-  const location = s.plan ? esc(node()?.title || "阶段完成") + "，" + done + "/" + s.route.length : "";
   const top = s.plan
-    ? `<button class="ic stage" aria-label="知识地图 · ${location}" title="${location}" onclick="openCurrentMap()">${icon("map",22)}</button>
-       <button class="ic practiceRecordsLink" aria-label="练习记录" onclick="practiceRecords()">${icon("history",23)}</button>`
+    ? `<button class="ic practiceRecordsLink" aria-label="练习记录" onclick="practiceRecords()">${icon("history",23)}</button>`
     : "";
-  let extra = "";
+  let extra = last ? practiceNotebook(last) : "";
   if (s.pending)
     extra = `<section class="trial"><h3>换成这条路线吗？</h3><p>${esc(s.pending.goal)}</p><ol>${s.pending.nodes.map((n) => "<li>" + esc(n.title) + "</li>").join("")}</ol><div class="actions"><button onclick="act('cancel')">保留原路线</button><button class="primary" onclick="act('confirm')">确认更换</button></div></section>`;
   else {
@@ -477,10 +476,11 @@ function chat() {
       extra += nextStage();
   }
   page(
-    `<header class="chatTop">${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 32) : ""}<b>${esc(s.name || "创建私教")}</b>${top}${ic("more", "私教记忆", "memory()")}</header><main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
+    `<header class="chatTop">${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${top}${ic("more", "私教记忆", "memory()")}</header>${lessonBookmark()}<main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
     s.pending ? "" : composer(),
   );
   bindMessageMenus();
+  bindNotebook();
   if ($("#text")) {
     $("#text").value = sessionStorage.getItem("draft:" + cid) || "";
     const field = $("#text");
@@ -523,6 +523,10 @@ function bottom() {
   el.scrollTop = el.scrollHeight;
 }
 function draftText(el) {
+  if (el.dataset.question && !el.value.startsWith(el.dataset.question)) {
+    delete el.dataset.topic;
+    delete el.dataset.question;
+  }
   sessionStorage.setItem("draft:" + cid, el.value);
   el.style.height = "auto";
   el.style.height = Math.min(120, el.scrollHeight) + "px";
@@ -588,16 +592,16 @@ function toolsMenu() {
     `<div class="chatMenu">
       <section aria-label="发送附件">${uploadTools(false)}</section>
       <section aria-label="练习"><div class="chatMenuGrid">${practice}</div>
-        <details><summary>${icon("folder",20)}更多练法</summary>
+        <details><summary>${icon("folder",20)}更多练法</summary><div class="chatMenuGrid">
           ${(s.practice_shortcuts || []).map(({case: key}, i) => {
             const item = {defense:["chat","模拟答辩"], points:["target","百分点"], relative:["target","增长率"], rhythm:["clock","节拍诊断"]}[key];
             return item ? row(item[0], item[1], "startSkill(" + i + ")") : "";
           }).join("")}
           ${followUp ? row("chat", last.outcome === "assisted" ? "换个情境独立试" : "围绕这次回答追问", "startLive(true)") : ""}
-          ${canChallenge ? challengeNames.slice(1).map((label, i) => row("flag", label, `quick(${i + 1})`)).join("") : ""}
+          ${canChallenge ? challengeNames.slice(1).map((label, i) => row(["list","chat","book","paper","search","flag"][i], label, `quick(${i + 1})`)).join("") : ""}
           ${!ex ? (last?.suggestions || []).map((label, i) => row("chat", label, `closeSheet();suggest(${i})`)).join("") : ""}
           ${workshopLink(s.guide)}${row("clock", "训练室", "closeSheet();lab()")}
-        </details></section>
+        </div></details></section>
       <details><summary>${icon("tune",20)}对话设置</summary>
         <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span></span></button>
         <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span></span></button>
@@ -642,8 +646,11 @@ async function act(
     text: input,
     search: command === "talk" && online ? null : false,
     thinking: deep,
+    coach_loop: command === "talk" && deep,
     quote_id: command === "talk" && text === undefined ? quoteId : null,
   };
+  if (command === "talk" && text === undefined && $("#text")?.dataset.topic)
+    data.topic_node = $("#text").dataset.topic;
   if (submit)
     Object.assign(data, {
       picks: attempt.picks,
@@ -730,6 +737,8 @@ async function act(
     if (command === "talk" && text === undefined) {
       quoteId = null;
       sessionStorage.removeItem("draft:" + cid);
+      const previousBook = $(".notebook");
+      if (previousBook) sessionStorage.removeItem(previousBook.dataset.entry);
     }
     if (data.files && !submit) attachment = [];
 
@@ -743,7 +752,10 @@ async function act(
       (command === "interview" || (command === "talk" && s.exercise.case_kind && s.history.at(-1)?.issued) || (submit && !s.history.at(-1)?.resumed))
     )
       exercise();
-    else chat();
+    else {
+      chat();
+      revealReply(result.history.at(-1)?.id);
+    }
   } catch (e) {
     if (typing?.isConnected) {
       typing.value = input;

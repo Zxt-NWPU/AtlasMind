@@ -412,6 +412,8 @@ finish 时把下一次复习用的一个新情境问题放到 adjustment.revisit
             else "第一答后优先 continue，之后证据足够或已定位症结就及时 finish。"
         )
     system += teaching.build(state, t, data["teaching_target"]["id"], data)
+    if data.get("teaching_skill", {}).get("flow", {}).get("change"):
+        system += "\nflow.change 只记录本题前后两稿的表面差异。重复原话时先看新问题是否已被回答，仍有缺口时按 next_actions 换一种教法，避免换词重问。改稿时只对照新增或更正的证据，保留前稿已成立的部分。不得根据相似度给分。结束条件和原题标准优先。"
     if not hint and not opening:
         data["answer_fragments"] = teaching.fragments(text)
         system += "\ncontinue 优先用 anchor_index 指向 answer_fragments 从零开始的一项，使用编号时省略 anchor，由系统还原原句。"

@@ -64,7 +64,7 @@ body #app {
 .week .goal strong {
   font-weight: 500;
   color: var(--char);
-  font-size: 15px;
+  font-size: 1rem;
 }
 .week .goal h1,
 .profile .numbers b {
@@ -80,7 +80,7 @@ body #app {
   margin: 4px 9px 14px;
 }
 .week .dates button {
-  font-size: 14px;
+  font-size: 1rem;
   color: var(--muted);
 }
 .week .dates i {
@@ -99,7 +99,7 @@ body #app {
   margin: 12px 0 2px;
 }
 .dashboard .shortcuts button {
-  font-size: 15px;
+  font-size: 1rem;
   color: #41454d;
 }
 .dashboard .shortcuts button svg,
@@ -124,7 +124,7 @@ body #app {
   margin: 12px 0 4px;
 }
 .dashboard .durationList button {
-  font-size: 14px;
+  font-size: 1rem;
   color: var(--muted);
   border: none;
   box-shadow: none;
@@ -147,16 +147,16 @@ body #app {
   height: var(--s);
 }
 .dashboard .agendaItem small {
-  font-size: 14px;
+  font-size: 1rem;
   color: var(--muted);
 }
 .dashboard .agendaItem b {
-  font-size: 17px;
+  font-size: 1.0625rem;
   color: var(--char);
 }
 .dashboard .agendaItem > span > span {
   color: #41454d;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.5;
 }
 .dashboard .repeatRow,
@@ -204,7 +204,7 @@ body #app {
 }
 .profile .numbers button {
   color: #4f5461;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .profile,
 .profile .personal {
@@ -223,7 +223,7 @@ body #app {
 .profile .prefNote strong {
   font-weight: 500;
   color: var(--char);
-  font-size: 16px;
+  font-size: 1rem;
 }
 .profile .prefRow svg,
 .profile .prefNote svg,
@@ -236,7 +236,7 @@ body #app {
 .profile .prefRow small,
 .profile .prefNote p {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 1rem;
 }
 .profile .prefNote p:empty {
   display: none;
@@ -245,109 +245,7 @@ body #app {
   padding: 12px 10px;
 }
 .profile .milestones small {
-  font-size: 14px;
-}
-#app .atlasMap:not(.linear) {
-  background: #e5f1ef;
-}
-.atlasMap:not(.linear) .graph {
-  background: url(valley.svg) center/cover no-repeat;
-}
-.atlasMap .graph:before,
-.atlasMap .graph:after {
-  display: none;
-}
-.atlasMap .tab {
-  background: #d6e8e4;
-  margin: 8px 0 0;
-}
-.atlasMap .tab button {
-  color: #51685d;
-}
-.atlasMap .tab button.on {
-  color: var(--pine);
-  box-shadow: none;
-}
-.atlasMap .orbit i {
-  background: #fffef8;
-  color: #396a59;
-  border: 2px solid #fff;
-  box-shadow:
-    0 3px 0 #b3c9aa,
-    0 5px 12px #1a543823;
-}
-.atlasMap .orbit.here i {
-  color: white;
-  background: #236c56;
-  border: 3px solid #fffef9;
-}
-.atlasMap .orbit.passed i {
-  background: #d7eddb;
-  color: #22644d;
-}
-.atlasMap .orbit.selected i {
-  box-shadow:
-    0 0 0 5px #317c5140,
-    0 6px 8px #25533229;
-}
-.atlasMap .orbit strong,
-.atlasMap .orbit.selected strong {
-  background: #fffef8fa;
-  border-radius: 10px;
-  padding: 4px 7px;
-  font-size: 14px;
-  color: #1e4438;
-  text-shadow: none;
-  box-shadow: 0 1px 3px #263d2021;
-  max-width: 116px;
-}
-.atlasMap .dense .orbit strong {
-  font-size: 12px;
-  padding: 1px 4px;
-}
-.orbit em {
-  position: absolute;
-  top: -8px;
-  right: 0;
-  color: #773d1f;
-  background: #ffe3ad;
-  font: 600 12px/1.5 system-ui;
-  padding: 2px 6px;
-  border-radius: 8px;
-}
-.atlasMap .edges > path {
-  stroke: #43785c;
-  stroke-width: 2.5;
-  stroke-dasharray: 3 6;
-}
-.atlasMap .edges > path.crossed {
-  stroke: var(--pine);
-  stroke-dasharray: none;
-}
-.atlasMap .mapDock {
-  border-radius: 0;
-  box-shadow: none;
-}
-.atlasMap .mapDock .lessonLink {
-  background: none;
-  text-align: left;
-  padding: 6px 0;
-  color: var(--muted);
-  font-size: 15px;
-  gap: 8px;
-}
-.atlasMap .mapDock .lessonLink b,
-.atlasMap .zoom button,
-.atlasMap .zoom button:last-child {
-  color: var(--pine);
-}
-.atlasMap .dockTitle span,
-.atlasMap .mapActions button {
-  background: var(--leaf);
-  color: var(--pine);
-}
-.atlasMap .mapActions {
-  margin-top: 12px;
+  font-size: 1rem;
 }
 .mapGap,
 .gapLine {
@@ -356,7 +254,7 @@ body #app {
   gap: 7px;
   text-align: left;
   color: #945723;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.5;
   padding: 8px 0;
   overflow-wrap: anywhere;
@@ -376,7 +274,7 @@ body #app {
 #app .coachPick {
   padding: 9px 0;
   border-bottom: 1px solid var(--fine);
-  font-size: 16px;
+  font-size: 1rem;
 }
 #app .coachPick strong,
 .whoWrites strong {
@@ -386,7 +284,7 @@ body #app {
 }
 #app .coachPick span {
   color: #53695e;
-  font-size: 14px;
+  font-size: 1rem;
 }
 #app .coachPick svg {
   color: var(--pine);
@@ -401,7 +299,7 @@ body #app {
   min-width: 0;
 }
 .rhythmForm legend {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   margin-bottom: 12px;
 }
@@ -436,7 +334,7 @@ body #app {
   background: #f1f3ee;
   color: #304437;
   min-height: 42px;
-  font-size: 14px;
+  font-size: 1rem;
   white-space: nowrap;
 }
 .pickDays input:checked + span {
@@ -447,7 +345,7 @@ body #app {
   outline: 2px solid #c28d52;
 }
 .rhythmForm p {
-  font-size: 14px;
+  font-size: 1rem;
   color: var(--muted);
   margin-bottom: 14px;
   text-align: center;
@@ -462,7 +360,7 @@ body #app {
   min-height: 118px;
 
   font-family: inherit;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.55;
   padding: 13px;
   background: #f6f7f3;
@@ -497,7 +395,7 @@ body #app {
   gap: 5px;
 }
 .memoryEntry > button {
-  font-size: 14px;
+  font-size: 1rem;
 }
 .pastWin {
   color: var(--pine);
@@ -531,7 +429,7 @@ nav .hasLetter:after {
   font-weight: 600;
 }
 .letter {
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.65;
   margin: 16px 0;
   overflow-wrap: anywhere;
@@ -540,7 +438,7 @@ nav .hasLetter:after {
   display: block;
   text-align: center;
   color: #6c7b72;
-  font-size: 14px;
+  font-size: 1rem;
   margin: 14px 0;
 }
 .letter button {
@@ -553,11 +451,11 @@ nav .hasLetter:after {
   color: var(--pine);
   background: var(--leaf);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .letter .letterMore {
   margin-top: 6px;
-  font-size: .9rem;
+  font-size: 1rem;
   color: var(--pine);
 }
 .letterMore summary {
@@ -604,16 +502,6 @@ nav .hasLetter:after {
 }
 .thread.unread:after {
   display: none;
-}
-#app nav button.on,
-#app .atlasMap .tab button.on {
-  color: var(--pine) !important;
-}
-#app .atlasMap .orbit strong {
-  text-wrap: balance;
-}
-#app .atlasMap .orbit:not(.future) strong {
-  font-weight: 650;
 }
 #app .inviteLive > span {
   background: var(--pine);
@@ -691,13 +579,13 @@ nav .hasLetter:after {
   display: grid;
   gap: 3px;
 }
-.conversation .activePractice small { color: var(--muted); font-size: .8125rem; }
+.conversation .activePractice small { color: var(--muted); font-size: 1rem; }
 .conversation .activePractice strong {
   color: var(--char);
-  font-size: .9375rem;
+  font-size: 1rem;
   overflow-wrap: anywhere;
 }
-.conversation .activePractice b { font-size: .875rem; flex: none; }
+.conversation .activePractice b { font-size: 1rem; flex: none; }
 .conversation .activePractice svg { flex: none; }
 .chatMenu .uploadTools button svg { background: var(--leaf); color: var(--pine); }
 .practiceRecordList { min-width: 0; }
@@ -712,8 +600,8 @@ nav .hasLetter:after {
 }
 .practiceRecordRow > span { flex: 1; min-width: 0; }
 .practiceRecordRow strong { display: block; overflow-wrap: anywhere; font-size: 1rem; }
-.practiceRecordRow small { color: var(--muted); display: block; font-size: .8125rem; margin-top: 4px; }
-.practiceRecordRow em { color: var(--pine); font-style: normal; font-size: .8125rem; }
+.practiceRecordRow small { color: var(--muted); display: block; font-size: 1rem; margin-top: 4px; }
+.practiceRecordRow em { color: var(--pine); font-style: normal; font-size: 1rem; }
 .practiceRecordRow svg { flex: none; color: var(--pine); }
 .practiceDetail { min-width: 0; overflow-wrap: anywhere; }
 .practiceRecordBack {
@@ -722,7 +610,7 @@ nav .hasLetter:after {
   gap: 4px;
   color: var(--pine);
   min-height: 40px;
-  font-size: .875rem;
+  font-size: 1rem;
   margin-bottom: 8px;
 }
 .practiceDetail > .mine { margin: 12px 0 12px auto; }
@@ -742,7 +630,7 @@ nav .hasLetter:after {
   padding-top: 6px;
 }
 .chatMenu h3 {
-  font-size: .875rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--muted);
   margin: 6px 0;
@@ -765,7 +653,7 @@ nav .hasLetter:after {
   overflow-wrap: anywhere;
 }
 .chatMenuRow svg { flex: none; color: var(--pine); }
-.chatToggle > span { margin-left: auto; font-size: .8125rem; color: var(--muted); }
+.chatToggle > span { margin-left: auto; font-size: 1rem; color: var(--muted); }
 .chatToggle[aria-pressed="true"] > span::before { content: "已开启"; color: var(--pine); }
 .chatToggle[aria-pressed="false"] > span::before { content: "已关闭"; }
 #app .coachPick {
@@ -815,10 +703,10 @@ nav .hasLetter:after {
 }
 #app .comparisons details, #app .comparisons .revisit {
   color: var(--pine);
-  font-size: .9375rem;
+  font-size: 1rem;
 }
 #app .comparisons .revisit { min-height: 40px; margin-top: 4px; }
-#app .comparisons em { font-size: .875rem; }
+#app .comparisons em { font-size: 1rem; }
 #app .comparisons li { margin-left: 1.4em; }
 #app .recallContent #recallConfirm button,
 #app .recallContent #otherRecall {

@@ -53,7 +53,7 @@
 }
 .trace.historyTrace,
 .trace.live {
-  font-size: 14px;
+  font-size: 1rem;
 }
 .trace.live {
   display: block;
@@ -114,10 +114,10 @@
 .dashboard h2 {
   margin: 24px 0 7px;
   justify-content: space-between;
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 .dashboard h2 button {
-  font-size: 14px;
+  font-size: 1rem;
   color: #697689;
   gap: 4px;
 }
@@ -140,12 +140,12 @@
   letter-spacing: -1px;
 }
 .goal h1 span {
-  font-size: 15px;
+  font-size: 1rem;
   letter-spacing: 0;
   font-weight: 500;
 }
 .goal strong {
-  font-size: 14px;
+  font-size: 1rem;
   color: #274467;
 }
 button.goalEdit {
@@ -163,7 +163,7 @@ button.goalEdit {
   display: grid;
   justify-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 1rem;
   color: #6e819b;
 }
 .dates i,
@@ -177,7 +177,7 @@ button.goalEdit {
   font-variant-numeric: tabular-nums;
   color: #3f5471;
   background: #f3f7fc;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .dates .today i {
   box-shadow: 0 0 0 2px #4485ed;
@@ -198,7 +198,7 @@ button.goalEdit {
   justify-content: center;
   gap: 6px;
   flex: 1;
-  font-size: 14px;
+  font-size: 1rem;
   min-height: 36px;
 }
 .shortcuts button + button {
@@ -225,7 +225,7 @@ button.goalEdit {
   padding: 14px 0;
   color: #2765c8;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 1rem;
 }
 .pathRow + .pathRow,
 .entryRow + .entryRow,
@@ -251,7 +251,7 @@ button.goalEdit {
 .pathRow strong,
 .entryRow strong {
   color: #19253b;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .pathRow small,
 .entryRow small {
@@ -281,7 +281,7 @@ button.goalEdit {
   color: #9cacbf;
 }
 .entryRow em {
-  font-size: 13px;
+  font-size: 1rem;
   color: #247663;
   border-radius: 10px;
   background: #e8f9ef;
@@ -337,7 +337,7 @@ button.goalEdit {
   flex: 1;
   display: grid;
   gap: 3px;
-  font-size: 14px;
+  font-size: 1rem;
   color: #627794;
 }
 .numbers b {
@@ -364,7 +364,7 @@ button.goalEdit {
 .prefNote strong {
   gap: 8px;
   color: #2458a8;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .prefNote strong svg:last-child {
   margin-left: auto;
@@ -382,7 +382,7 @@ button.goalEdit {
   color: #4a75ac;
 }
 .prefRow small {
-  font-size: 14px;
+  font-size: 1rem;
 }
 .prefForm {
   display: grid;
@@ -406,7 +406,7 @@ button.goalEdit {
   }
   .shortcuts button {
     gap: 4px;
-    font-size: 13px;
+    font-size: 1rem;
   }
   .dashboard {
     padding-inline: 14px;
@@ -433,7 +433,7 @@ button.goalEdit {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 1rem;
   line-height: 1;
   color: #2466ed;
   background: #eaf2ff;
@@ -448,7 +448,7 @@ button.goalEdit {
   overflow-wrap: anywhere;
 }
 .refList span {
-  font-size: 13px;
+  font-size: 1rem;
   color: #2765c8;
 }
 .refList strong {
@@ -458,7 +458,7 @@ button.goalEdit {
 .refList p {
   color: #63748d;
   margin: 0;
-  font-size: 14px;
+  font-size: 1rem;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -494,7 +494,7 @@ button.goalEdit {
 }
 .dashboard .dayHeading button {
   color: var(--pine);
-  font-size: .9rem;
+  font-size: 1rem;
   min-height: 40px;
   padding-left: 12px;
 }
@@ -516,7 +516,7 @@ button.goalEdit {
 .dashboard .agendaHeading small,
 .dashboard .agendaBasis {
   color: #506559;
-  font-size: .9375rem;
+  font-size: 1rem;
 }
 .dashboard .agendaTask p,
 .dashboard .agendaBasis p {

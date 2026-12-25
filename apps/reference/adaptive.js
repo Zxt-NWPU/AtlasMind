@@ -101,7 +101,7 @@ function livePractice(x) {
       "临场对练",
       "chat()",
       last
-        ? `<button class="textbtn" onclick="dialogueLog()">回看</button>`
+        ? `${ic("history","回看","dialogueLog()")}`
         : "",
     ) +
       `<main class="livePage">
@@ -117,7 +117,7 @@ function livePractice(x) {
  ${chart}<h2>${esc(chart ? x.prompt.slice(x.comparison.prefix.length) : x.prompt)}</h2>
  ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="${quick.length ? 2 : 4}" maxlength="2000" placeholder="${numeric ? "数值和单位" : "说说你的想法…"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div id="attached"></div>
- <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value) => `<button type="button" onclick="skillInput(this,${rhythm})">${value}</button>`).join("") : '<button onclick="choose()">' + icon('paper',17) + '附件</button><button onclick="recordVoice()">' + icon('mic',17) + '录音</button>'}
+ <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value) => `<button type="button" onclick="skillInput(this,${rhythm})">${value}</button>`).join("") : '<button aria-label="附件" onclick="choose()">' + icon('paper',17) + '</button><button aria-label="录音" onclick="recordVoice()">' + icon('mic',19) + '</button>'}
  <label><input type="checkbox" id="helped" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""} onchange="attempt.helped=this.checked;saveAttempt()">借助了提示</label></div>
  <button class="primary" onclick="liveSubmit(${round >= 5})">${round >= 5 ? "提交并点评" : "回答"}</button>
  <div class="liveMore">${round < 5 ? '<button onclick="liveSubmit(true)">答完这问就点评</button>' : ""}<button onclick="leaveLive()">结束对练</button></div>
@@ -130,7 +130,11 @@ function skillInput(button, replace) {
   const text = replace ? "" : field.value.trim().replace(/(?:个百分点|百分点|[%％])$/, "");
   field.value = text + button.textContent;
   field.dispatchEvent(new Event("input", { bubbles:true }));
-  if (!replace) field.focus();
+  // A completed answer should leave the submit button above the keyboard.
+  if (!replace && !text) {
+    field.focus();
+    field.setSelectionRange(0, 0);
+  } else field.blur();
 }
 function leaveLive() {
   sheet(
@@ -147,7 +151,7 @@ function portraitDesign() {
  <div class="artHeader">${portraitOf(s, 68)}<div><b>${esc(s.name || "新私教")}</b><p>${esc(s.personality || s.teaching || s.plan?.goal || "一起探索新的目标")}</p></div></div>
  <input id="artIdea" aria-label="形象灵感" placeholder="形象灵感（可选）" maxlength="100">
  <button class="primary autoArt" onclick="drawPortrait(3)">${icon("spark", 19)}让私教设计头像</button>
- <div class="artChoices">${["彩铅", "黏土", "复古"].map((k, i) => `<button onclick="drawPortrait(${i})">${k}</button>`).join("")}</div>
+ <div class="artChoices">${["暖光", "冷光", "柔光"].map((k, i) => `<button onclick="drawPortrait(${i})">${k}</button>`).join("")}</div>
  </div>`;
 }
 

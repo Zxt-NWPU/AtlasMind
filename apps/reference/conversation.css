@@ -1,0 +1,109 @@
+/* Conversation: the learning position is separate from the coach identity. */
+#app .chatTop { border-bottom:0; padding:7px 9px 5px 4px; }
+#app .chatTop b { font-size:1.16rem; letter-spacing:.01em; }
+#app .lessonBookmark {
+  flex:none; display:flex; gap:10px; align-items:center; width:auto; max-width:calc(100% - 32px);
+  margin:4px 16px 2px; min-height:50px; padding:7px 12px; color:#312f33; border-radius:16px;
+  background:#f5f4f2; font-size:1rem; font-weight:550;
+}
+#app .lessonBookmark i { display:grid; place-items:center; color:#9b502b; }
+#app .lessonBookmark span { text-align:left; min-width:0; flex:1; }
+#app .lessonBookmark b { font-weight:450; font-variant-numeric:tabular-nums; color:#635e59; }
+#app .lessonBookmark > svg { color:#746f69; }
+#app .chat.conversation { padding:20px 19px 18px; gap:20px; scroll-padding:20px; overscroll-behavior:contain; }
+#app .conversation .fromLearner .mine {
+  padding:11px 16px; border-radius:22px 22px 7px 22px; background:#f1f0ef; color:#242226; line-height:1.64;
+}
+#app .conversation .reply { color:#242326; line-height:1.74; letter-spacing:.01em; }
+#app .conversation .fromCoach .replyActions { color:#716e74; gap:2px; margin:3px 0 -7px -10px; }
+#app .replyActions button { color:inherit; width:44px; height:44px; }
+#app .replyBar { display:grid; align-items:start; margin-top:4px; }
+#app .replyBar > * { grid-area:1/1; }
+#app .conversation .fromCoach .replyBar .replyActions { z-index:1; justify-self:start; margin:0 0 0 -10px; }
+#app .replyContext { margin:0; color:#635e63; min-width:0; }
+#app .replyContext summary, #app .notebook summary {
+  display:flex; align-items:center; gap:9px; cursor:pointer; list-style:none;
+  font-size:1rem; font-weight:500; min-height:44px;
+}
+#app .replyContext summary::-webkit-details-marker, #app .notebook summary::-webkit-details-marker { display:none; }
+#app .replyContext summary { width:fit-content; margin-left:auto; background:#f7f6f5; border-radius:24px; padding:0 12px; }
+#app :is(.replyContext,.notebook)[open] summary svg:last-child { transform:rotate(90deg); }
+#app .replyContext>div { margin:9px 0 16px 9px; padding-left:15px; border-left:2px solid #e4ded9; }
+#app .replyContext p { margin:0 0 6px; line-height:1.6; font-size:1rem; }
+#app .replyContext button { display:flex; gap:6px; align-items:center; border-radius:22px; padding:0 13px; min-height:44px; background:#f4f2ef; }
+#app .notebook { flex:none; margin:-7px 0 2px; background:#fbf8f1; border-radius:20px; padding:6px 17px; color:#302e2a; }
+#app .notebook summary { font-size:1.12rem; font-weight:620; }
+#app .notebook summary svg:first-child { color:#91502c; }
+#app .notebook summary svg:last-child { margin-left:auto; }
+#app .notebook form { margin:0; padding:6px 0 10px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+#app .notebook label { display:block; color:#5b5147; font-size:1rem; line-height:1.5; }
+#app .notebook textarea { display:block; width:100%; resize:none; font:inherit; color:#282627; background:transparent;
+  border:0; border-radius:0; border-bottom:1px solid #c9bfb2; padding:7px 0; min-height:44px; }
+#app .notebook textarea:focus { outline:none; border-color:#995432; box-shadow:0 1px #995432; }
+#app .notebook button { justify-self:end; min-height:44px; padding:0 16px; display:flex; align-items:center; gap:7px;
+  background:#fff; color:#39312a; border-radius:26px; box-shadow:0 1px 3px #35261912; }
+#app form.chatComposer { background:#f6f5f4; border:1px solid transparent; border-radius:27px; padding:5px;
+  margin:6px 14px max(12px,env(safe-area-inset-bottom)); box-shadow:none; gap:1px; }
+#app form.chatComposer:focus-within { background:#fff; border-color:#d9d4d0; box-shadow:0 3px 12px #3b33320b; }
+#app form.chatComposer textarea { padding:10px 5px; background:transparent; }
+#app form.chatComposer .send { border:0; background:#28272a; }
+#app .chatComposer:has(textarea:placeholder-shown) .send { background:#ebe9e7; color:#777270; }
+#app #attached:not(:empty) ~ .chatComposer .send { background:#28272a; color:white; }
+#app .workingDots { width:6px; height:6px; margin:0 13px; border-radius:50%; background:currentColor; box-shadow:-9px 0,9px 0; }
+#app .live.trace summary { gap:9px; font-size:1rem; color:#686367; min-height:44px; }
+@media(max-width:355px) {
+  #app .chat.conversation { padding-inline:14px; }
+  #app .lessonBookmark { margin-inline:12px; max-width:calc(100% - 24px); }
+  #app form.chatComposer { margin-inline:8px; }
+  #app .replyContext summary { gap:5px; padding-inline:10px; }
+  #app .replyContext summary svg:first-child { display:none; }
+}
+@media(max-height:720px) {
+  #app .notebook { padding-block:2px; }
+  #app .notebook form { gap:7px; padding-block:2px 6px; }
+  #app .chat.conversation { gap:14px; padding-block:12px; }
+  #app .conversation .response .reply { line-height:1.54; }
+}
+@media(min-width:356px) {
+  #app .chat.conversation { mask-image:linear-gradient(transparent,#000 13px,#000 calc(100% - 5px),transparent); }
+}
+/* Natural map paper: keep diagrams in one coordinate frame. */
+#app .flightMap .graph {
+  background:radial-gradient(ellipse at 90% 0,#fff2e4ad,transparent 62%),#f7f6f3;
+}
+#app .flightMap .stars { opacity:.68; }
+#app .flightMap .surface .orbit {
+  box-shadow:0 2px 4px #3b312609,0 9px 17px #38261406; border-color:#e5e1dc; border-radius:19px;
+}
+#app .flightMap .surface .orbit i { background:#f5f2ed; color:#655447; }
+#app .flightMap .surface .orbit.selected {
+  color:white; background:#29282c; border-color:#29282c;
+  box-shadow:0 0 0 4px #fff,0 8px 18px #44321b21;
+}
+#app .flightMap .surface .orbit.selected i { background:#ffdbb5; color:#6e3516; }
+#app .flightMap .surface .orbit.here:not(.selected) { border-color:#c27440; }
+#app .flightMap .surface .orbit.passed:not(.selected) i { color:#514c49; background:#eeeae5; }
+#app .flightMap .edges > path { stroke:#bdb5af; }
+#app .flightMap .edges > path.linked { stroke:#897d75; }
+#app .atlasMap .mapBar { background:#f7f6f3; }
+#app .mapProgress { background:#eeeae6; }
+#app .mapProgress i { background:#ad6134; }
+#app .atlasMap .mapActions .mapAsk { flex:none; width:50px; color:#7c4425; background:#fbefde; }
+#app .atlasMap .mapActions .mapMore:not(.primary) { background:#f3f2f0; }
+#app .atlasMap .mapActions .primary { flex:1; }
+#app .atlasMap .mapDock { border-radius:26px 26px 0 0; }
+#app .atlasMap .mapGoal { color:#504d4a; }
+#app .atlasMap .mapTools :is(.mapSearch,.tab,.motionSwitch), #app .atlasMap .mapSwitch { background:#f5f4f2; }
+#app .mapScreen .flightMap { background:#f7f6f3; }
+#app .mapScreen .flightMap :is(.mapProgress i,.stars > g,.mapDock) { animation:none; }
+#app .mapScreen .orbit.selected::after { border-radius:inherit; animation-iteration-count:1; }
+#app .conversation .fromLearner:last-child .mine { animation:none; }
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.stillMap) #app :is(.notebook,.replyContext) summary svg:last-child { transition:transform .18s ease; }
+  html:not(.stillMap) #app :is(.notebook[open] form,.replyContext[open]>div) { animation:approach .21s ease-out; }
+  html:not(.stillMap) #app .workingDots { animation:inkWait 1.2s ease-in-out infinite alternate; }
+  html:not(.stillMap) #app :is(.lessonBookmark,.replyActions button,.mapAsk,.chatComposer .ic) { transition:background-color .18s,transform .17s; }
+  html:not(.stillMap) #app :is(.lessonBookmark,.replyActions button,.mapAsk,.chatComposer .ic):active { transform:scale(.967); }
+  html:not(.stillMap) #app .chatComposer { transition:background-color .18s,box-shadow .2s,border-color .18s; }
+}
+@keyframes inkWait { from {box-shadow:-9px 0 #766f6938,9px 0; } to {box-shadow:-9px 0,9px 0 #766f6938;} }

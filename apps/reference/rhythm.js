@@ -378,6 +378,7 @@ async function loadLetterHistory() {
       return;
     }
     if (!Array.isArray(rows)) throw new Error("来信记录不可用");
+    if (!rows.length && !main.querySelector(".letter")) return;
     const end = main.querySelector("[data-thread-end]");
     if (!end) return;
     const top = main.scrollTop, atBottom = main.scrollHeight - top - main.clientHeight < 32;
