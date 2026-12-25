@@ -270,7 +270,7 @@ async function openAgendaTask(t, box, current) {
 function pairs() {
   const groups = new Map();
   for (const e of events) {
-    if (!e.coach || !e.node || !e.scope || !e.outcome || e.rehearsal) continue;
+    if (!e.coach || !e.node || !e.scope || !e.outcome || e.rehearsal || e.skill_result) continue;
     const key = JSON.stringify([e.coach, e.node, e.scope]);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(e);
@@ -292,7 +292,7 @@ async function compareAttempts(i) {
     const data = await api("coaches/" + key);
     if (v !== view) return;
     const indexes = list.map(e => data.history.findIndex(r =>
-      r.id === e.turn && r.node === e.node && r.scope === e.scope && r.outcome && !r.exercise?.rehearsal
+      r.id === e.turn && r.node === e.node && r.scope === e.scope && r.outcome && !r.exercise?.rehearsal && !r.skill_result
     ));
     if (indexes.some(j => j < 0)) {
       await growth();
@@ -455,8 +455,8 @@ function milestones() {
     const improved = groups.filter(group => {
       const data = byCoach.get(group[0].coach);
       const valid = group.filter(e => data?.history.some(r => r.id === e.turn && r.node === e.node &&
-        r.scope === e.scope && r.reference?.quotable === true));
-      return valid.some((e, i) => e.outcome === "pass" && valid.slice(i + 1).some(x => x.outcome !== "pass"));
+        r.scope === e.scope && !r.skill_result && r.reference?.quotable === true));
+      return valid.some((e, i) => e.outcome === "pass" && valid.slice(i + 1).some(x => ["retry", "assisted"].includes(x.outcome)));
     }).length;
     const badge = $("[data-verified-badge]");
     if (badge && improved) {

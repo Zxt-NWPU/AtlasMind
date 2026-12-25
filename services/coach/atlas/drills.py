@@ -167,6 +167,16 @@ def record(state, before, decision, *, coached=False):
         )
         ex.update(_drill=card, case_kind=card["case"], review=True, path=[])
         event["issued"].update(case_kind=card["case"], review=True, path=[])
+        options = (
+            ["个百分点", "%"]
+            if card["skill"] == "paper"
+            else ["连上了", "停了", "没试"]
+            if card["case"] == "rhythm"
+            else None
+        )
+        if options:
+            ex["input_options"] = options
+            event["issued"]["input_options"] = list(options)
         if card["skill"] == "paper":
             chart = dict(
                 metric=card["metric"],

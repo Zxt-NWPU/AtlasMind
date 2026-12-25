@@ -28,6 +28,33 @@ def submit(c, p, state, text, **kw):
     )
 
 
+@pytest.mark.parametrize(
+    "guide,query,options",
+    [
+        ("paper", "来一道百分点题", ["个百分点", "%"]),
+        ("paper", "来一道增长率题", ["个百分点", "%"]),
+        ("uke", "帮我诊断扫弦停顿", ["连上了", "停了", "没试"]),
+        ("pitch", "练一次模拟答辩", None),
+    ],
+)
+def test_frozen_input_options_survive_resume_and_hints(core, guide, query, options):
+    c, _ = core
+    p, state = start(c, guide, query)
+    exercise = state["exercise"]
+    assert exercise.get("input_options") == options
+    assert not exercise["items"]
+    assert state["history"][-1]["issued"].get("input_options") == options
+    assert c.get(p + "/resume").json()["exercise"] == exercise
+    # Reading options never submits an answer or advances the main route.
+    fresh = c.get(p).json()
+    assert fresh["revision"] == state["revision"]
+    assert not fresh["done"] and not fresh["mastery"]
+    if guide != "pitch":
+        hinted = turn(c, p, state["revision"], "hint", exercise_id=exercise["id"])
+        assert hinted["exercise"]["input_options"] == options
+        assert hinted["exercise"]["id"] == exercise["id"]
+
+
 def test_server_card_recovery_and_hint(core):
     c, _ = core
     p, state = start(c, "paper", "来一道百分点题")

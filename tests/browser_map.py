@@ -134,6 +134,31 @@ def run(page):
     def back():
         assert page.evaluate("backInAtlas()")
 
+    # Old case-only results may omit review; they never unlock the main route.
+    enter("map3")
+    page.emulate_media(reduced_motion="no-preference")
+    animation = page.evaluate("""() => {
+      const original = s.history;
+      const latest = {id:'animation-check', node:'n0', outcome:'pass'};
+      const sparks = row => {
+        s.history = [row];
+        animatedMapCompletions.delete(cid);
+        return graphView('n0', true).includes('class="unlockSpark"');
+      };
+      try {
+        return {
+          main: sparks(latest),
+          review: sparks({...latest, review:true}),
+          caseOnly: sparks({...latest, skill_result:{scope:'case_only', case:'points', result:'pass'}})
+        };
+      } finally {
+        s.history = original;
+        animatedMapCompletions.delete(cid);
+      }
+    }""")
+    assert animation == {"main": True, "review": False, "caseOnly": False}, animation
+    page.emulate_media(reduced_motion="reduce")
+
     # All sizes, including a completed stage and a wide, merged route.
     for count in (1, 3, 12, 40):
         enter(f"map{count}")
@@ -216,10 +241,14 @@ def run(page):
     page.get_by_label("适应全图", exact=True).click()
     page.get_by_label("上一个节点").click()
     assert page.locator(".orbit.selected").get_attribute("data-node") in ("n1", "n2")
-    assert page.locator(".orbit.branch").evaluate_all("""els => els.length === 2 && els.every(el => {
+    # Selection is logical immediately; the viewport still animates into place.
+    page.wait_for_function("""() => {
+      const els = [...document.querySelectorAll('.orbit.branch')];
+      return els.length === 2 && els.every(el => {
         const r = el.getBoundingClientRect(), a = el.closest('.graph').getBoundingClientRect();
         return r.left >= a.left && r.right <= a.right;
-    })""")
+      });
+    }""")
     page.get_by_label("下一个节点").click()
     assert page.locator(".orbit.selected").get_attribute("data-node") == "n3"
     assert before_trace == page.evaluate(

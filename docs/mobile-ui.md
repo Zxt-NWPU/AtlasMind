@@ -68,3 +68,11 @@
 ## 第 18 轮对话与地图
 
 参见[用户痛点、竞品操作与验证方案](coach-loop.md)。对话引用 C1、S1，地图和动效引用 C2、C3，资料和上下文展示引用 H1。
+
+## Issue 16 · 白灰界面
+
+合入最新远端后的兼容修复、正式快捷选项接口与最终测试结果见[统一收尾记录](issue16-final.md)。
+
+本轮实际核对[豆包手机对话及返回截图](https://mbzhu.net/frontend/web/index.php?id=218&r=site/datashow)、[附件操作说明](https://post.smzdm.com/p/a5ren9wl/)和[长按操作说明](https://www.douyin.com/shipin/7642533656728913935)。采用白底、深灰文字、浅灰分隔和按需展开的工具。参考状态、修改前后截图及验收见[对话与界面](issue16-ui.md)、[专项练习](issue16-skills.md)、[小课连续性](issue16-continuity.md)。后两项由对应分组维护。
+
+地图节点另核对 [Duolingo 路径设计](https://blog.duolingo.com/new-duolingo-home-screen-design/)和[新课、已完成节点截图](https://blog.duolingo.com/ways-to-practice-in-duolingo/)。点击节点后按状态给出动作，保留 AtlasMind 的定位和状态属性。

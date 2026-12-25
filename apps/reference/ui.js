@@ -62,7 +62,7 @@ const paths = {
   more: "M5 12h.2M12 12h.2M19 12h.2",
 };
 const icon = (k, z = 24) =>
-  '<svg aria-hidden="true" width="' +
+  '<svg aria-hidden="true" focusable="false" width="' +
   z +
   '" height="' +
   z +
@@ -73,7 +73,7 @@ const icon = (k, z = 24) =>
   '"/></svg>';
 const ic = (k, label, act) =>
   '<button type="button" class="ic" aria-label="' +
-  label +
+  esc(label) +
   '" onclick="' +
   act +
   '">' +

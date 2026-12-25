@@ -1,12 +1,27 @@
 function markList(r) {
   if (!r.marks?.length) return "";
-  const labels = { met: "达标", partial: "再完善", missing: "待补充" };
+  const labels = r.skill_result?.case === "rhythm"
+    ? { met: "已记录", partial: "再完善", missing: "待补充" }
+    : { met: "达标", partial: "再完善", missing: "待补充" };
   const rows = r.marks.map((mark) => {
     const reason = mark.reason || "";
     return `<div><b class="${mark.result}">${labels[mark.result]}</b>${esc(mark.title)}
       ${reason ? `<p>${esc(reason)}</p>` : ""}</div>`;
   });
   return `<div class="rubric">${rows.join("")}</div>`;
+}
+function skillRecordLabel(row) {
+  if (row.skill_result?.scope !== "case_only") return attemptVerdict(row);
+  if (row.skill_result.case === "rhythm")
+    return row.outcome === "retry" ? "自述待补充" : row.outcome === "assisted" ? "受助自述" : "已记录自述";
+  if (row.outcome === "assisted" || (row.outcome === "pass" && row.helped)) return "本题受助完成";
+  if (row.outcome === "pass") return "本题独立完成";
+  return attemptVerdict(row);
+}
+function skillRecordNote(row) {
+  if (row.skill_result?.scope !== "case_only") return "";
+  return `<p class="skillRecordNote">${row.skill_result.case === "rhythm"
+    ? "仅记录本次对照自述，未验证演奏。" : "仅记录本题，不改变路线进度。"}</p>`;
 }
 function practiceId(x) {
   return x?.practice_id || x?.id;
@@ -21,7 +36,7 @@ function practiceRecords() {
     }) : "";
     return `<button class="practiceRecordRow" onclick="practiceDetail(${index})">
       <span><strong>${esc(title)}</strong><small>${esc(date)}</small></span>
-      <em>${esc(row.reference && row.reference.status !== "active" ? "历史点评已变化" : attemptVerdict(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
+      <em>${esc(row.reference && row.reference.status !== "active" ? "历史点评已变化" : skillRecordLabel(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
   }).join("");
   sheet("练习记录", `<div class="practiceRecordList">${list || "<p>完成一次练习后，可以在这里查看原题、点评和历史作答。</p>"}</div>`);
 }
@@ -32,7 +47,8 @@ function practiceDetail(i) {
   sheet("练习详情", `<div class="practiceDetail">
     <button class="practiceRecordBack" onclick="practiceRecords()">${icon("back", 16)}全部练习记录</button>
     ${row.reference && row.reference.status !== "active" ? '<p role="status">此记录的依据已变化，原作仅供历史回看。</p>' : ""}
-    <div class="nodeActions"><button class="lite" onclick="openEvidenceFromPractice(${i})">查看作答依据</button>
+    ${skillRecordNote(row)}
+    <div class="nodeActions">${row.skill_result?.scope === "case_only" ? "" : `<button class="lite" onclick="openEvidenceFromPractice(${i})">查看作答依据</button>`}
     ${row.project_offer ? `<button class="lite" onclick="openPracticeProject(${i})">查看实战提议</button>` : ""}</div>
     ${lesson(row, i)}
   </div>`);

@@ -496,6 +496,94 @@
   color: #855409;
   font-size: 1rem;
 }
+
+/* 专项与临场对练沿用页面滚动，保留作答和提示的可读顺序。 */
+#app .livePage {
+  --ink: #252930;
+  --sky: #454b54;
+  color: var(--ink);
+  background: #fff;
+  padding: 12px clamp(12px, 4vw, 20px) 24px;
+  overflow-wrap: anywhere;
+}
+#app .liveTitle {
+  color: #454b54;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 3px 0 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+#app .livePage .livePaper {
+  margin: 0;
+  padding: 14px 0 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  animation: none;
+}
+#app .livePage .caseChart { background: #f5f6f7; color: #252930; }
+#app .livePage .caseChart b { background: #828a95; }
+#app .livePage .caseChart div:last-child b { background: #454b54; }
+#app .livePaper h2 {
+  font-size: 1.2rem;
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+#app .livePaper textarea {
+  background: #fff;
+  border: 1px solid #d5d9df;
+  border-radius: 12px;
+  color: #252930;
+  font-size: 1rem;
+  max-width: 100%;
+  min-width: 0;
+}
+#app .livePaper textarea:focus-visible {
+  outline: 2px solid #59616c;
+  outline-offset: 2px;
+}
+#app .livePaper .askIndex {
+  color: #454b54;
+  flex-wrap: wrap;
+}
+#app .livePaper .askIndex i { border-color: #d5d9df; }
+#app .livePaper .askClue,
+#app .livePaper .clueText {
+  color: #454b54;
+  background: #f5f6f7;
+  border-radius: 10px;
+}
+#app .livePaper .answerExtras,
+#app .livePaper .liveMore {
+  color: #454b54;
+  flex-wrap: wrap;
+}
+#app .livePaper .answerExtras label { margin-left: auto; }
+#app .livePaper .caseChoices button {
+  color: #32353c;
+  background: #f1f3f6;
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app .livePaper .replyLead { color: #454b54; flex-wrap: wrap; }
+#app .livePaper .replyLead q { background: #f1f3f6; }
+#app .roundLog p { background: #f5f6f7; border-radius: 10px; }
+#app .roundLog li { border-color: #d5d9df; }
+#app .roundLog li:before { background: #747b85; }
+#app .roundLog li div { color: #454b54; }
+#app .skillRecordNote {
+  color: #454b54;
+  line-height: 1.55;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
 .paintStyles .paintWait {
   flex-direction: column;
   gap: 14px;

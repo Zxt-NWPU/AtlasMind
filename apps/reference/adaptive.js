@@ -80,6 +80,8 @@ function comparisonView(x) {
   const chart = x.comparison;
   if (!chart || !Array.isArray(chart.values) || chart.values.length !== 2 ||
       !chart.values.every(n => Number.isFinite(n) && n >= 0 && n <= 100) ||
+      typeof chart.metric !== "string" || !chart.metric.trim() ||
+      typeof x.prompt !== "string" || typeof chart.prefix !== "string" ||
       !x.prompt.startsWith(chart.prefix)) return "";
   return `<figure class="caseChart">
     <figcaption>模拟数据 · 同一批次的${esc(chart.metric)}</figcaption>
@@ -87,29 +89,37 @@ function comparisonView(x) {
       <i aria-hidden="true"><b style="width:${v}%"></b></i><strong>${v}%</strong></div>`).join("")}
   </figure>`;
 }
+// Dialogue cards may include a frozen list of input choices. Older cards do
+// not include one; keep the text field available without inventing choices.
+function skillChoices(x) {
+  const options = Array.isArray(x?.input_options) ? x.input_options : x?.items;
+  if (!x?.case_kind || !x.id || !Array.isArray(options) || options.length > 10 ||
+      !options.every(v => typeof v === "string" && v.trim() && v.length <= 100)) return [];
+  return [...new Set(options)];
+}
 function livePractice(x) {
   const chart = comparisonView(x);
-  const path = x.path || [],
+  const path = Array.isArray(x.path) ? x.path : [],
     last = path.at(-1),
     round = path.length + 1;
   const helped = x.assisted || attempt.helped;
   const numeric = ["points", "relative"].includes(x.case_kind);
   const rhythm = x.case_kind === "rhythm";
-  const quick = rhythm ? ["连上了","停了","没试"] : numeric ? ["个百分点","%"] : [];
+  const quick = skillChoices(x);
   page(
     head(
-      "临场对练",
+      x.case_kind ? "专项练习" : "临场对练",
       "chat()",
       last
         ? `${ic("history","回看","dialogueLog()")}`
         : "",
     ) +
       `<main class="livePage">
- <div class="liveSky"><span>${portraitOf(s, 68)}<i></i></span><div><h2>${esc(s.name)}</h2><p>${esc(x.case_kind ? x.title : node(x.node).title)}</p></div></div>
+ <div class="liveTitle">${esc(x.case_kind ? x.title || "专项练习" : node(x.node)?.title || x.title || "临场对练")}</div>
  <div class="livePaper">
  ${
    last
-     ? `<div class="replyLead"><span>${esc(methods[last.strategy])}</span>${last.anchor ? `<q>${esc(last.anchor)}</q>` : ""}</div>
+     ? `<div class="replyLead">${methods[last.strategy] ? `<span>${esc(methods[last.strategy])}</span>` : ""}${last.anchor ? `<q>${esc(last.anchor)}</q>` : ""}</div>
  <p class="coachAnswer">${esc(last.feedback)}</p>`
      : ""
  }
@@ -117,21 +127,27 @@ function livePractice(x) {
  ${chart}<h2>${esc(chart ? x.prompt.slice(x.comparison.prefix.length) : x.prompt)}</h2>
  ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="${quick.length ? 2 : 4}" maxlength="2000" placeholder="${numeric ? "数值和单位" : "说说你的想法…"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div id="attached"></div>
- <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value) => `<button type="button" onclick="skillInput(this,${rhythm})">${value}</button>`).join("") : '<button aria-label="附件" onclick="choose()">' + icon('paper',17) + '</button><button aria-label="录音" onclick="recordVoice()">' + icon('mic',19) + '</button>'}
+ <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value, i) => `<button type="button" data-exercise="${esc(x.id)}" data-skill-choice="${i}" onclick="skillInput(this)">${esc(value)}</button>`).join("") : numeric || rhythm ? "" : '<button type="button" aria-label="附件" onclick="choose()">' + icon('paper',17) + '</button><button type="button" aria-label="录音" onclick="recordVoice()">' + icon('mic',17) + '</button>'}
  <label><input type="checkbox" id="helped" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""} onchange="attempt.helped=this.checked;saveAttempt()">借助了提示</label></div>
  <button class="primary" onclick="liveSubmit(${round >= 5})">${round >= 5 ? "提交并点评" : "回答"}</button>
- <div class="liveMore">${round < 5 ? '<button onclick="liveSubmit(true)">答完这问就点评</button>' : ""}<button onclick="leaveLive()">结束对练</button></div>
+ <div class="liveMore">${round < 5 && !numeric && !rhythm ? '<button onclick="liveSubmit(true)">答完这问就点评</button>' : ""}<button onclick="leaveLive()">${x.case_kind ? "结束练习" : "结束对练"}</button></div>
  </div></main>`,
   );
   showFile();
 }
-function skillInput(button, replace) {
+function skillInput(button) {
   const field = $("#answer");
-  const text = replace ? "" : field.value.trim().replace(/(?:个百分点|百分点|[%％])$/, "");
-  field.value = text + button.textContent;
+  const x = s?.exercise, choices = skillChoices(x);
+  const value = choices[Number(button.dataset.skillChoice)];
+  if (!field || !value || button.dataset.exercise !== x?.id || attempt.id !== x.id) return;
+  let text = field.value.trim();
+  if (["points", "relative"].includes(x.case_kind)) {
+    const suffix = [...choices].sort((a, b) => b.length - a.length).find(v => text.endsWith(v));
+    if (suffix) text = text.slice(0, -suffix.length).trimEnd();
+    field.value = text + value;
+  } else field.value = value;
   field.dispatchEvent(new Event("input", { bubbles:true }));
-  // A completed answer should leave the submit button above the keyboard.
-  if (!replace && !text) {
+  if (["points", "relative"].includes(x.case_kind) && !text) {
     field.focus();
     field.setSelectionRange(0, 0);
   } else field.blur();
@@ -139,7 +155,7 @@ function skillInput(button, replace) {
 function leaveLive() {
   sheet(
     "结束这次对练？",
-    `<p>已提交的回答会保留，本轮不计通过。</p><div class="nodeActions"><button class="lite" onclick="closeSheet()">继续练</button><button class="primary" onclick="closeSheet();act('end_dialogue')">确认结束</button></div>`,
+    `<p>已提交的回答会保留，未提交的草稿不会写入记录。</p><div class="nodeActions"><button class="lite" onclick="closeSheet()">继续练</button><button class="primary" onclick="closeSheet();act('end_dialogue')">确认结束</button></div>`,
   );
 }
 function identityPanel() {

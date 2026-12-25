@@ -1,6 +1,14 @@
 // The resume endpoint owns the current exercise and lesson state. Controls send
 // explicit lesson actions to /turn without changing the ordinary chat draft.
 const studySending = new Set();
+// An in-memory route never contains lesson text and is never published to the OS.
+let studyActivity = null, studyActivitySeen = null, studyActivityRead = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !studyActivityOwner(studyActivity)) return;
+  if ($(".sheet .studyPanel [data-original].primary") && !studySending.has(studyKey(cid)))
+    void openStudySession();
+  else void studyReadActivity(studyContext());
+});
 function studySessionEntry() {
   if (!cid || !s?.plan || (!s.exercise?.criteria?.length && !s.lesson_session)) return "";
   return `<button type="button" class="chatMenuRow" onclick="closeSheet();openStudySession()">${icon("book")}<span>小课续练</span>${icon("next", 16)}</button>`;
@@ -9,9 +17,97 @@ function studyKey(coach) {
   return "studyRequest:" + JSON.stringify([account.name, coach]);
 }
 function studyContext() {
-  const owner = token, coach = cid, v = view;
+  const owner = token, name = account?.name, coach = cid, v = view;
+  const owned = () => token === owner && account?.name === name;
   return { coach, key: studyKey(coach), path: "coaches/" + encodeURIComponent(coach),
-    current: () => token === owner && cid === coach && view === v };
+    owned, current: () => owned() && cid === coach && view === v };
+}
+function studyActivityOwner(item) {
+  return item && token && account?.name === item.name && token === item.owner && cid === item.coach;
+}
+function studyActivityChanged(ctx, state, action) {
+  if (!ctx.current() || !Number.isInteger(state?.revision)) return;
+  if (state.revision < s.revision ||
+      (studyActivityOwner(studyActivitySeen) && state.revision < studyActivitySeen.revision)) return;
+  ++studyActivityRead;
+  studyActivity = null;
+  studyActivitySeen = { owner: token, name: account.name, coach: cid, revision: state.revision,
+    server_ms: 0, ended: action === "pause" || action === "stop" };
+}
+function studyActivityMatches(state, live) {
+  const lesson = state?.lesson_session, x = state?.exercise;
+  return !!(live && !state.pending && state.revision === live.revision &&
+    lesson?.status === "active" && x?.id && lesson.exercise === x.id &&
+    lesson.node === x.node && lesson.task && lesson.scope &&
+    Number.isInteger(lesson.turns) && live.round === lesson.turns + 1);
+}
+async function studyReadActivity(ctx, reportMissing = false) {
+  const serial = ++studyActivityRead, started = performance.now();
+  const current = () => ctx.current() && serial === studyActivityRead;
+  try {
+    const data = await api(ctx.path + "/live-activity");
+    if (!current()) return null;
+    const seen = studyActivityOwner(studyActivitySeen) ? studyActivitySeen : null;
+    if (data?.version !== 1 || !Number.isInteger(data.revision) ||
+        !Number.isSafeInteger(data.server_ms) || !["active", "end"].includes(data.state)) {
+      studyActivity = null;
+      return null;
+    }
+    if (seen && data.revision < seen.revision) { studyActivity = null; return null; }
+    if (data.state === "end") {
+      studyActivitySeen = { owner: token, name: account.name, coach: cid,
+        revision: data.revision, server_ms: Math.max(data.server_ms, seen?.server_ms || 0), ended: true };
+      studyActivity = null;
+      return null;
+    }
+    if (seen && data.revision === seen.revision && (seen.ended || data.server_ms < seen.server_ms)) {
+      studyActivity = null;
+      return null;
+    }
+    if (data.action !== "resume" || !/^[a-f0-9]{32}$/.test(data.activity || "") ||
+        !Number.isSafeInteger(data.since_ms) || !Number.isSafeInteger(data.expires_ms) ||
+        data.since_ms > data.server_ms || data.expires_ms <= data.server_ms ||
+        !Number.isInteger(data.round) || data.round < 1) {
+      studyActivity = null;
+      return null;
+    }
+    const previous = studyActivityOwner(studyActivity) && studyActivity.activity === data.activity ? studyActivity : null;
+    studyActivitySeen = { owner: token, name: account.name, coach: cid,
+      revision: data.revision, server_ms: data.server_ms, ended: false };
+    studyActivity = { ...data, owner: token, name: account.name, coach: cid,
+      route: previous?.route || launchId(), deadline: started + data.expires_ms - data.server_ms };
+    return studyActivity;
+  } catch (e) {
+    if (current()) studyActivity = null;
+    if (current() && reportMissing) throw e;
+    return null;
+  }
+}
+// Only an explicit local click may follow this route. Reads never resume a paused lesson.
+async function openStudyActivity(route) {
+  const selected = studyActivity;
+  if (!studyActivityOwner(selected) || selected.route !== route || performance.now() >= selected.deadline) {
+    toast("活动已结束，请从小课续练查看原题。");
+    return;
+  }
+  const ctx = studyContext(), panel = studyPanel(ctx, "返回当前练习", "<p role=status>正在核对活动…</p>");
+  try {
+    const live = await studyReadActivity(ctx, true);
+    if (!ctx.current() || !panel?.isConnected) return;
+    if (!live || live.route !== route || live.activity !== selected.activity) {
+      studyUnavailable(ctx, "活动已变化或结束，请重新读取小课。");
+      return;
+    }
+    const state = await api(ctx.path + "/resume");
+    if (!ctx.current() || !panel.isConnected) return;
+    if (!studyActivityMatches(state, live)) {
+      studyDraw(ctx, state, "活动已变化，请重新选择。");
+      return;
+    }
+    await studyOriginal(ctx, state, live, panel);
+  } catch (e) {
+    if (ctx.current() && panel.isConnected) studyUnavailable(ctx, undefined, e);
+  }
 }
 function studyPending(ctx) {
   try { return JSON.parse(sessionStorage.getItem(ctx.key) || "null"); }
@@ -37,14 +133,19 @@ async function openStudySession() {
     if (!ctx.current() || !panel?.isConnected) return;
     if (studyPending(ctx)) await studyCheck(ctx);
     else studyDraw(ctx, state);
-  } catch {
-    if (ctx.current() && panel?.isConnected) studyUnavailable(ctx);
+  } catch (e) {
+    if (ctx.current() && panel?.isConnected) studyUnavailable(ctx, undefined, e);
   }
 }
-function studyUnavailable(ctx) {
-  const panel = studyPanel(ctx, "小课续练", `<p>暂时无法读取原题。已有练习和作答仍可保留。</p>
-    <button type="button" class="lite" data-refresh>重新读取</button>`);
-  if (panel) panel.querySelector("[data-refresh]").onclick = openStudySession;
+function studyUnavailable(ctx, message = "暂时无法读取原题。已有练习和作答仍可保留。", error = null) {
+  const missing = error && [403, 404].includes(error.status);
+  if (missing) message = "这位私教已无法访问，请返回私教列表。";
+  const panel = studyPanel(ctx, "小课续练", `<p role="status">${esc(message)}</p>
+    ${missing ? '<button type="button" class="lite" data-list>返回私教列表</button>' :
+      '<button type="button" class="lite" data-refresh>重新读取</button>'}`);
+  if (!panel) return;
+  if (missing) panel.querySelector("[data-list]").onclick = () => { closeSheet(); home().catch(() => toast("暂时无法读取私教列表")); };
+  else panel.querySelector("[data-refresh]").onclick = openStudySession;
 }
 function studyDraw(ctx, state, message = "") {
   const x = state.exercise, lesson = state.lesson_session;
@@ -66,6 +167,7 @@ function studyDraw(ctx, state, message = "") {
     ${lesson?.status === "stale" ? "<p>原题、路线或依据已变化，请重新选择。</p>" : ""}
     ${!active && !canStart && lesson?.status !== "stale" ? "<p>当前没有可用的小课标准。</p>" : ""}
     <div class="studyActions">${x && !state.pending ? `<button type="button" class="lite" data-original>打开原练习</button>` : ""}
+    ${x?.case_kind === "rhythm" && !state.pending && typeof beatLab === "function" ? `<button type="button" class="lite" data-beat>用节拍器练习</button>` : ""}
     <button type="button" class="lite" data-refresh>重新读取</button></div>`);
   if (!panel) return;
   panel.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
@@ -76,13 +178,37 @@ function studyDraw(ctx, state, message = "") {
   panel.querySelector("[data-refresh]").onclick = openStudySession;
   const original = panel.querySelector("[data-original]");
   if (original) original.onclick = () => studyOriginal(ctx, state);
+  const beat = panel.querySelector("[data-beat]");
+  if (beat) beat.onclick = async () => {
+    if (beat.disabled) return;
+    beat.disabled = true;
+    try { if (await studyOriginal(ctx, state)) beatLab(); }
+    finally { if (beat.isConnected) beat.disabled = false; }
+  };
+  if (lesson?.status === "active" && original) void studyActivityEntry(ctx, state, panel, original);
 }
-async function studyOriginal(ctx, state) {
-  const panel = $(".sheet .studyPanel");
+async function studyActivityEntry(ctx, state, panel, button) {
+  const live = await studyReadActivity(ctx);
+  if (!ctx.current() || !panel.isConnected || !button.isConnected) return;
+  if (!live && studyActivityOwner(studyActivitySeen) && studyActivitySeen.ended &&
+      studyActivitySeen.revision === state.revision) {
+    const note = document.createElement("p");
+    note.setAttribute("role", "status");
+    note.textContent = "活动动态已结束，仍可打开原练习。";
+    button.closest(".studyActions").before(note);
+  }
+  if (!studyActivityMatches(state, live)) return;
+  button.className = "primary";
+  button.onclick = () => openStudyActivity(live.route);
+}
+async function studyOriginal(ctx, state, live = null, panel = $(".sheet .studyPanel")) {
   try {
     const fresh = await api(ctx.path);
     if (!ctx.current() || !panel?.isConnected) return;
-    if (!fresh.exercise || fresh.exercise.id !== state.exercise?.id) {
+    if (!fresh.exercise || fresh.revision !== state.revision || fresh.exercise.id !== state.exercise?.id ||
+        fresh.exercise.node !== state.exercise?.node || (live &&
+          (!studyActivityMatches(fresh, live) || !studyActivityOwner(studyActivity) ||
+            studyActivity.route !== live.route || performance.now() >= live.deadline))) {
       await openStudySession();
       return;
     }
@@ -90,7 +216,8 @@ async function studyOriginal(ctx, state) {
     s = fresh;
     closeSheet();
     exercise();
-  } catch { if (ctx.current()) toast("暂时无法打开原练习"); }
+    return true;
+  } catch (e) { if (ctx.current() && panel?.isConnected) studyUnavailable(ctx, undefined, e); }
 }
 async function studyStartRequest(ctx, state, action, criterion) {
   if (!ctx.current() || studySending.has(ctx.key) || studyPending(ctx)) return;
@@ -101,8 +228,14 @@ async function studyStartRequest(ctx, state, action, criterion) {
   try {
     const fresh = await api(ctx.path + "/resume");
     if (!ctx.current() || !panel?.isConnected) return;
+    const oldLesson = state.lesson_session, lesson = fresh.lesson_session;
+    const allowed = action === "start" ? !["active", "paused"].includes(lesson?.status) &&
+      criterion >= 0 && criterion < (fresh.exercise?.criteria?.length || 0) :
+      lesson?.actions?.includes(action) && lesson.exercise === fresh.exercise?.id &&
+      lesson.node === fresh.exercise?.node && lesson.task === oldLesson?.task && lesson.scope === oldLesson?.scope;
     if (fresh.revision !== state.revision || fresh.exercise?.id !== state.exercise?.id ||
-        fresh.pending || fresh.lesson_session?.status !== state.lesson_session?.status) {
+        fresh.exercise?.node !== state.exercise?.node || fresh.pending || !allowed ||
+        lesson?.status !== oldLesson?.status) {
       studyDraw(ctx, fresh, "原题或小课状态已变化，请重新选择。");
       return;
     }
@@ -111,7 +244,7 @@ async function studyStartRequest(ctx, state, action, criterion) {
     const pending = { payload, exercise: fresh.exercise?.id, node: fresh.exercise?.node };
     sessionStorage.setItem(ctx.key, JSON.stringify(pending));
     await studySend(ctx, pending, panel);
-  } catch { if (ctx.current()) studyUnavailable(ctx); }
+  } catch (e) { if (ctx.current() && panel?.isConnected) studyUnavailable(ctx, undefined, e); }
   finally {
     studySending.delete(ctx.key);
     if (panel?.isConnected) panel.querySelectorAll("button").forEach(b => b.disabled = false);
@@ -120,13 +253,16 @@ async function studyStartRequest(ctx, state, action, criterion) {
 async function studySend(ctx, pending, panel) {
   try {
     const changed = await api(ctx.path + "/turn", pending.payload);
+    studyActivityChanged(ctx, changed, pending.payload.lesson_action);
     studySync(ctx, changed);
     const fresh = await api(ctx.path + "/resume");
     sessionStorage.removeItem(ctx.key);
     if (ctx.current() && panel?.isConnected) studyDraw(ctx, fresh, "小课状态已更新。");
   } catch (e) {
     // A failed response can follow a committed request. Check the same ID first.
-    if (e.code === "request_conflict") {
+    if (e.code === "request_conflict" || (e.status === 409 && e.message === "请求编号冲突")) {
+      pending.conflict = true;
+      if (ctx.owned()) sessionStorage.setItem(ctx.key, JSON.stringify(pending));
       if (ctx.current() && panel?.isConnected) await studyCheck(ctx, true);
     } else if (e.status && e.status < 500 && e.status !== 409) {
       sessionStorage.removeItem(ctx.key);
@@ -140,6 +276,7 @@ async function studySend(ctx, pending, panel) {
 async function studyCheck(ctx, conflict = false) {
   const pending = studyPending(ctx);
   if (!pending) return openStudySession();
+  conflict = conflict || pending.conflict === true;
   const panel = studyPanel(ctx, "检查小课状态", `<p role="status">正在检查这次操作…</p>
     <div class="studyActions"><button type="button" class="lite" data-check>再次检查</button>
     <button type="button" class="lite" data-close>关闭</button></div>`);
@@ -151,12 +288,20 @@ async function studyCheck(ctx, conflict = false) {
     const receipt = await api(ctx.path + "/turns/" + encodeURIComponent(pending.payload.request_id));
     if (!ctx.current() || !panel.isConnected) return;
     if (conflict) {
-      sessionStorage.removeItem(ctx.key);
-      status.textContent = "请求编号冲突，请关闭后重新选择。";
+      const fresh = await api(ctx.path + "/resume");
+      if (!ctx.current() || !panel.isConnected) return;
+      status.textContent = "请求编号冲突，请重新选择。";
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "lite";
+      reset.textContent = "重新选择";
+      panel.querySelector(".studyActions").prepend(reset);
+      reset.onclick = () => { sessionStorage.removeItem(ctx.key); studyDraw(ctx, fresh, "请重新选择。"); };
       return;
     }
     if (receipt.status === "completed") {
       const changed = await api(ctx.path);
+      studyActivityChanged(ctx, changed, pending.payload.lesson_action);
       studySync(ctx, changed);
       const fresh = await api(ctx.path + "/resume");
       if (!ctx.current() || !panel.isConnected) return;

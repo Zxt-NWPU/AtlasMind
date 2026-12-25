@@ -283,8 +283,11 @@ def run(page):
     thread = page.locator(".conversation")
     assert thread.locator(".fromLearner").first.get_attribute("aria-label") == "测试用户"
     assert thread.locator(".fromCoach").first.get_attribute("aria-label")
-    assert thread.locator(".messageSender").count() == 0
-    assert thread.get_by_role("button",name="复制回复").first.is_visible()
+    assert thread.locator(".messageSender:visible").count() >= 2
+    assert thread.get_by_role("button",name="消息操作").first.is_visible()
+    thread.get_by_role("button",name="消息操作").first.click()
+    assert page.get_by_role("button",name="复制",exact=True).is_visible()
+    label("关闭")
     for width in (320, 390, 432):
         page.set_viewport_size({"width": width, "height": 820})
         assert thread.evaluate("""thread => {

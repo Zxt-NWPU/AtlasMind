@@ -1,7 +1,7 @@
 /* Phone controls and conversation. Status colour belongs to the action/state. */
-#app { --ink: var(--char); }
+#app { --ink: var(--char); background:#fff; }
 #app header.main { padding: 9px 12px 9px 20px; gap: 2px; }
-#app header.main h1 { font-size: 23px; letter-spacing: 0; }
+#app header.main h1 { font-size: 1.4375rem; letter-spacing: 0; }
 #app nav { border-color: var(--fine); padding-top: 6px; }
 #app nav button { font-size: 1rem; color: var(--muted); gap: 4px; }
 #app nav button svg { width: 23px; height: 23px; }
@@ -9,7 +9,7 @@
 #app button:focus-visible, #app select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 #app button.ic { color:var(--char); box-shadow:none; }
 #app .chatTop { padding:5px 6px 5px 2px; min-height:56px; gap:0; border-bottom:1px solid #f3f4f6; }
-#app .chatTop b { font-size:1.0625rem; font-weight:600; }
+#app .chatTop b { min-width:0; overflow-wrap:anywhere; font-size:1.0625rem; font-weight:600; }
 #app .chatTop .ic { display:grid; width:44px; height:44px; min-width:0; margin:0; padding:0; background:none; color:inherit; }
 #app .chatTop .av { margin-right:9px; }
 #app .chatTop .ic:active, .replyActions button:active { background:var(--leaf); border-radius:50%; }
@@ -18,21 +18,34 @@
 .conversation .fromCoach .messageBody { width:100%; }
 .conversation .response { color:inherit; padding:0; }
 .conversation .response .reply { line-height:1.76; font-size:1rem; padding:0; background:none; color:inherit; box-shadow:none; overflow-wrap:anywhere; }
-.replyActions { display:flex; align-items:center; margin:1px 0 -7px -11px; }
-.replyActions button { display:grid; place-items:center; width:42px; height:42px; color:#747986; border-radius:50%; }
+.replyActions { display:flex; align-items:center; margin:-6px -10px -6px auto; }
+#app .conversation .replyActions .messageMore { display:grid; place-items:center; width:44px; height:44px; min-width:44px; min-height:44px; color:var(--muted); border:0; background:none; border-radius:50%; }
+#app .conversation .replyActions .messageMore:hover { background:var(--leaf); }
 .replyActions button[data-playing] { color:var(--accent); }
+#app .conversation .messageSender { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:.8125rem; }
+#app .conversation .senderIdentity { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+#app .conversation .messageSender .av, #app .conversation .messageSender .generated { width:24px!important; height:24px!important; object-fit:cover; border-radius:50%; }
+#app .conversation .messageSender .senderInitial { width:24px; height:24px; font-size:.75rem; }
+#app .conversation .chatMessage.fromCoach + .chatMessage.fromCoach .senderIdentity,
+#app .conversation .chatMessage.fromLearner + .chatMessage.fromLearner .senderIdentity { display:none; }
+#app .conversation .chatMessage.fromCoach + .chatMessage.fromCoach .messageSender:not(:has(.replyActions)),
+#app .conversation .chatMessage.fromLearner + .chatMessage.fromLearner .messageSender { display:none; }
+#app .conversation .chatMessage, #app .conversation .messageBody, #app .conversation .response { min-width:0; }
+#app .conversation .response > .level { color:var(--muted); font-size:.875rem; margin-bottom:5px; }
 #app .conversation .activePractice { background:var(--sand); border:1px solid var(--fine); }
-#app form.chatComposer { display:grid; grid-template-columns:44px minmax(0,1fr) 44px 44px; align-items:end; gap:0; flex:none; margin:6px 12px 12px; padding:4px; border:1px solid #e0e2e7; border-radius:27px; background:white; box-shadow:0 2px 12px #18283a0c; }
+#app form.chatComposer { display:grid; grid-template-columns:44px minmax(0,1fr) 44px 44px; align-items:end; gap:0; flex:none; margin:6px 12px 12px; padding:4px; border:1px solid #e0e2e7; border-radius:27px; background:white; box-shadow:none; }
 #app form.chatComposer:focus-within { border-color:#aab0bc; }
-#app .chatComposer textarea { min-width:0; min-height:44px; font-size:1rem; line-height:24px; padding:10px 2px; color:var(--char); border:0; background:none; }
-#app .chatComposer .ic { width:44px; height:44px; border-radius:50%; padding:0; background:none; }
+#app .chatComposer textarea { min-width:0; min-height:44px; font-size:1rem; line-height:1.5; padding:10px 2px; color:var(--char); border:0; background:none; }
+#app .chatComposer .ic { width:44px; height:44px; border-radius:50%; padding:0; color:var(--char); background:none; }
+#app .chatComposer .ic:not(.send):hover { background:var(--leaf); }
+#app .chatComposer textarea::placeholder { color:var(--muted); }
 #app .chatComposer .ic.send { background:var(--char); color:white; border:4px solid white; }
 #app .chatComposer:has(textarea:placeholder-shown) .send { background:#e9ebef; color:#727785; }
 #app #attached:not(:empty) ~ .chatComposer .send { background:var(--char); color:white; }
-#app .chatMenu .uploadTools { display:flex; gap:6px; padding:0; }
-#app .chatMenu .uploadTools button { flex:1; min-width:0; font-size:1rem; color:inherit; }
-#app .chatMenu .uploadTools button svg { background:var(--sand); color:var(--char); border-radius:16px; }
-.chatMenu .chatMenuGrid .chatMenuRow { gap:10px; padding:8px 2px; font-size:1rem; }
+#app .chatMenu .uploadTools { display:flex; flex-wrap:wrap; gap:6px; padding:0; }
+#app .chatMenu .uploadTools button { flex:1 0 26%; min-width:0; min-height:52px; font-size:.875rem; color:var(--char); }
+#app .chatMenu .uploadTools button svg { background:var(--sand); color:var(--char); border-radius:12px; padding:5px; width:32px; height:32px; }
+.chatMenu .chatMenuGrid .chatMenuRow { gap:10px; padding:8px 2px; font-size:.9375rem; }
 .chatMenuGrid .chatMenuRow > svg:last-child:not(:first-child) { display:none; }
 .chatMenu .chatMenuRow, .chatMenu details > summary { color:var(--char); }
 .chatMenu .chatMenuRow svg { color:#373b45; }
@@ -82,7 +95,7 @@
 #app .profile .prefRow svg:first-child { color:var(--char); }
 #app .personal .prefRow span { flex:1; }
 #app .personal .prefRow svg:last-child { margin-left:auto; }
-#app .profile .identity .portrait { color:white; background:linear-gradient(135deg,#3c4356,#222630); }
+#app .profile .identity .portrait { color:white; background:var(--pine); }
 #app .profile .identity h1 { color:var(--char); }
 #app .personal .prefNote p { color:var(--muted); }
 #app .conversation .snapshot .strip { padding-block:8px; }
