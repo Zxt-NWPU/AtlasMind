@@ -84,3 +84,11 @@
 ## 第 22 轮 · 练习材料导入
 
 对照 [MuseScore 导出](https://handbook.musescore.org/file-management/file-export)、[Audacity 标签](https://manual.audacityteam.org/man/importing_and_exporting_labels.html)和 [Zotero 导出](https://www.zotero.org/support/kb/exporting)。沿用现有文件入口，增加未压缩 MusicXML 与题录文件，点标签复用 TXT。仅分析用户主动选择的材料，失败保留可更正原因。地图重构由 #17 跟进。
+
+## 第 23 轮 · 对话中的复习卡与日程
+
+- 查阅 [AnkiDroid 导入](https://docs.ankidroid.org/manual.html) 和 [Anki 牌组包](https://docs.ankiweb.net/importing/packaged-decks.html)。对话里只显示卡片数量，点开后先看题、点题翻答案，勾选独立于翻面，确认后保存牌组或导入文本。用户能剔除不准的卡。
+- 查阅 [Google 日历导入](https://support.google.com/calendar/answer/37118?hl=zh-Hans)、[Android 日历编辑器](https://developer.android.com/guide/components/intents-common#Calendar) 和 [系统文件选择器](https://developer.android.com/training/data-storage/shared/documents-files)。沿用先预览日程、再交给系统确认的流程。单次可在系统日历编辑，批量保存 ICS，过期时段不可选。
+- 对照 [GitHub 变更审阅](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/reviewing-proposed-changes-in-a-pull-request)，沿用消息来源入口回到原始变更，统计和检查分开陈述。保留检查缺失状态。
+
+沿用白底、墨灰正文、蓝色选择态和细分隔，复用消息附件和底部面板。左对齐题目与日期，操作放在底部。主界面不叠加说明或新的常驻工具栏。

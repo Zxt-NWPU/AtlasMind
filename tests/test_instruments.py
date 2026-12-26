@@ -114,7 +114,22 @@ def test_mcp_transport():
             await session.initialize()
             assert {item.name for item in (await session.list_tools()).tools} == set(
                 tools.REGISTRY
-            ) | {"lesson_method", "practice_report", "public_reference"}
+            ) | {
+                "lesson_method",
+                "practice_report",
+                "public_reference",
+                "anki_deck",
+                "calendar_events",
+            }
+            result = await session.call_tool(
+                "anki_deck", {"cards": [{"front": "边界？", "back": "空列表"}]}
+            )
+            assert not result.isError and "空列表" in str(result.content)
+            result = await session.call_tool(
+                "calendar_events",
+                {"sessions": [{"title": "换例", "day": 1, "clock": "19:00"}]},
+            )
+            assert not result.isError and "BEGIN:VEVENT" in str(result.content)
             result = await session.call_tool("lesson_method", {"topic": "钢琴调音"})
             assert not result.isError and "调音" in str(result.content)
             result = await session.call_tool(

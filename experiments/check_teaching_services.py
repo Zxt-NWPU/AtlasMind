@@ -45,6 +45,7 @@ async def check(online):
                 ("crossref", "10.1038/nature12373"),
                 ("pypi", "httpx"),
                 ("learn", "csharp_async"),
+                ("github", "https://github.com/octocat/Hello-World/pull/12045"),
             ]:
                 response = await client.call_tool(
                     "public_reference", dict(source=source, identifier=identifier)
@@ -55,7 +56,7 @@ async def check(online):
                 ok = bool(records) and not response.isError
                 print(source, len(records), records[0]["url"] if ok else "unavailable")
                 results.append(ok)
-        return len(tools) == 8 and len(data["cards"]) == 24 and all(results)
+        return len(tools) == 11 and len(data["cards"]) == 38 and all(results)
 
 
 if __name__ == "__main__":

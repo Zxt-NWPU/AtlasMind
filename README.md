@@ -1,6 +1,6 @@
 # AtlasMind
 
-[教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [教学实测对照](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md) · [逐题数据](experiments/coach_bench/results.json)
+[Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [教学实测对照](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md) · [逐题数据](experiments/coach_bench/results.json)
 
 把「我想学会」变成「我能独立完成」。为一项长期能力创建一位 AI 私教，从一次对话开始，用后续练习和作品调整学习路线。
 

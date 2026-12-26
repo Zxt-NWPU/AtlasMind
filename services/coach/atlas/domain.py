@@ -212,6 +212,7 @@ class Decision(Record):
     marks: list[Mark] = Field(default_factory=list, max_length=5)
     _steps: list[str] = PrivateAttr(default_factory=list)
     _lesson_path: dict | None = PrivateAttr(default=None)
+    _kit: dict | None = PrivateAttr(default=None)
     _lab: dict | None = PrivateAttr(default=None)
     _changes: list[str] = PrivateAttr(default_factory=list)
     approach: str | None = Field(default=None, max_length=240)
@@ -660,6 +661,8 @@ def apply(s, t, d, profile, media=None):
             row["approach"] = d.approach
         if d._steps:
             row["steps"] = d._steps
+        if d._kit and d.action == "teach":
+            row["_kit"] = d._kit
         if d._lesson_path and d.action == "teach" and not d.routine and not d.temporary:
             row["_lesson_path"] = d._lesson_path
         if (

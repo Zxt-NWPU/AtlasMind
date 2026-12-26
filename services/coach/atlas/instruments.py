@@ -140,7 +140,38 @@ class Instrument:
     example: str
 
 
+def contrast_ratio(values):
+    def luminance(rgb):
+        def linear(pair):
+            v = int(pair, 16) / 255
+            return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+        return sum(
+            w * linear(rgb[i : i + 2])
+            for i, w in ((0, 0.2126), (2, 0.7152), (4, 0.0722))
+        )
+
+    dark, light = sorted(map(luminance, values))
+    ratio = (light + 0.05) / (dark + 0.05)
+    return dict(
+        value=f"{ratio:.3f}",
+        unit=":1",
+        normal_aa=ratio >= 4.5,
+        method="两色相对亮度各加 0.05 后用亮色除以暗色",
+        boundary="按未舍入值判断普通正文 AA 的 4.5:1 阈值。仅限一组不透明纯色，不能证明整个页面可访问。",
+    )
+
+
 REGISTRY = {
+    "contrast_ratio": Instrument(
+        "核对正文对比度",
+        r"(?:文字|前景|正文)(?:色)?\s*[:为]?\s*#([a-f0-9]{6})"
+        + BREAK
+        + r"背景(?:色)?\s*[:为]?\s*#([a-f0-9]{6})(?![a-f0-9])",
+        contrast_ratio,
+        "保留背景色，只换文字色，重新核对一次。",
+        "文字 #767676，背景 #FFFFFF。",
+    ),
     "tuning": Instrument(
         "核对调音偏差",
         r"(?:基准|目标)(?:频率|音)?\s*[:为]?\s*"
@@ -239,6 +270,11 @@ def resolve(item, text):
     check(len(hits) == 1, "请提供一组完整、带单位的原始记录")
     start, end = hits[0].span()
     outside = body[:start] + body[end:]
+    if item.calculate is contrast_ratio:
+        check(
+            not re.search(r"#[0-9a-f]{3}|渐变|透明|叠加|图片背景", outside, re.I),
+            "需要一组确定的纯色",
+        )
     check(
         not re.search(
             r"更正|改为|作废|撤回|说错|不是|另一次|(?:实验组|对照组|实际付费|试用|优化前|优化后|实测)\s*(?:从|为|:)?\s*\d|\d\s*(?:BPM|Hz)",

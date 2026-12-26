@@ -429,9 +429,9 @@ function lesson(r, i, inChat = false) {
     ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}">${r.skill_result ? header : ""}<div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div><div class="replyBar">${replyContext(r)}</div>${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
     : `<article class="response">${header}${details}<div class="reply">${withRefs(r, i)}</div>
       ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${historyFixedActions(r)}${replyTools(r, i)}</article>`;
-  const artifact = r.artifact
+  const artifact = reviewEntries(r) + (r.artifact
       ? `<button class="file" onclick="showDoc(${i})">${icon("book")}<span>${esc(r.artifact.title)}</span>${icon("next", 18)}</button>`
-      : "";
+      : "");
   return inChat
     ? chatMessage(materials + answer, true) + chatMessage(reply + artifact, false, r.id)
     : materials + question + task + answer + reply + artifact;

@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr, ValidationError
 
 from . import (
+    review_kit,
     adjustments,
     drills,
     teaching,
@@ -210,6 +211,8 @@ def history_view(state, rows, now):
     result = []
     for row in rows:
         item = {k: v for k, v in row.items() if not k.startswith("_")}
+        if kit := review_kit.visible(state, row, hidden):
+            item["kit"] = kit
         if row.get("id") and row.get("outcome"):
             item["reference"] = evidence.reference(state, row, hidden)
         if row.get("adjustment_offer"):
@@ -923,6 +926,34 @@ def recover_session(cid: str, user=Depends(owner)):
         if letter := appointments.latest(con, cid, state):
             result["letter"] = letter
         return result
+
+
+@app.post("/api/coaches/{cid}/history/{rid}/export")
+def export_review(cid: str, rid: Key, body: review_kit.Export, user=Depends(owner)):
+    with db() as con:
+        state = read(con, user, cid)
+    if state["revision"] != body.revision:
+        raise HTTPException(409, "学习记录有更新，请刷新后重新选择")
+    row = next((r for r in state["history"] if r.get("id") == rid), {})
+    items = review_kit.visible(state, row, evidence.unavailable_sources(state))
+    if not items:
+        raise HTTPException(404, "这份复习已失效")
+    try:
+        data, ext, mime = review_kit.export(
+            items, body, cid, state.get("name") or "复习"
+        )
+    except ValueError as problem:
+        raise HTTPException(422, str(problem)) from problem
+    except ImportError as problem:
+        raise HTTPException(503, "暂时无法打包，请选用文本导入") from problem
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="AtlasMind.{ext}"',
+        },
+    )
 
 
 @app.get("/api/coaches/{cid}/history")
@@ -1663,7 +1694,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         ):
             raise HTTPException(422, "引用的消息不存在")
         if t.topic_node and (t.topic_node not in s["route"] or s.get("pending")):
-            raise HTTPException(422,"请选择当前路线里的节点")
+            raise HTTPException(422, "请选择当前路线里的节点")
         key = (user, cid, t.request_id)
         if t.command in ("talk", "submit", "interview", "hint") and not t._invitation:
             with db() as con:

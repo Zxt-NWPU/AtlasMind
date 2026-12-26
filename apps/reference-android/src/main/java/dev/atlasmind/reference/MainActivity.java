@@ -14,6 +14,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.provider.CalendarContract;
+import android.widget.Toast;
+import android.util.Base64;
+import java.io.OutputStream;
 import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
@@ -28,6 +32,7 @@ public class MainActivity extends Activity {
     private LessonNotice lessonNotice;
     private ValueCallback<Uri[]> files;
     private PermissionRequest recording;
+    private byte[] reviewFile;
     private final Handler main = new Handler(Looper.getMainLooper());
     private String reminderAccount;
     private String reminderCoach;
@@ -138,6 +143,38 @@ public class MainActivity extends Activity {
     }
 
     private final class DeviceReminderBridge {
+        @JavascriptInterface public void saveReview(String ext, String encoded) {
+            runOnUiThread(() -> {
+                if (page == null || !HOME.equals(page.getUrl()) || reviewFile != null ||
+                    ext == null || !ext.matches("apkg|txt|ics") || encoded == null || encoded.length() > 300000) return;
+                try {
+                    reviewFile = Base64.decode(encoded, Base64.NO_WRAP);
+                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    save.addCategory(Intent.CATEGORY_OPENABLE);
+                    save.setType(ext.equals("ics") ? "text/calendar" : ext.equals("txt") ? "text/plain" : "application/octet-stream");
+                    save.putExtra(Intent.EXTRA_TITLE, "AtlasMind." + ext);
+                    startActivityForResult(save, 11);
+                } catch (RuntimeException e) {
+                    reviewFile = null;
+                    Toast.makeText(MainActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        @JavascriptInterface public void editReview(String title, long start, long end) {
+            runOnUiThread(() -> {
+                long now = System.currentTimeMillis();
+                if (page == null || !HOME.equals(page.getUrl()) || title == null || title.length() > 160 ||
+                    start <= now || start > now + 62L * 86400000 || end <= start || end - start > 7200000) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                        .putExtra(CalendarContract.Events.TITLE, title)
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end));
+                } catch (RuntimeException e) {
+                    Toast.makeText(MainActivity.this, "无法打开日历，请保存日历文件", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
         @JavascriptInterface public String lessonState() {
             return lessonNotice.read();
         }
@@ -246,6 +283,23 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onActivityResult(int code, int status, Intent data) {
+        if (code == 11) {
+            byte[] bytes = reviewFile;
+            reviewFile = null;
+            Uri uri = data == null ? null : data.getData();
+            if (status != RESULT_OK || bytes == null || uri == null || !"content".equals(uri.getScheme())) return;
+            new Thread(() -> {
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new java.io.IOException();
+                    out.write(bytes);
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, "文件保存失败，请重试", Toast.LENGTH_SHORT).show());
+                    return;
+                }
+                runOnUiThread(() -> Toast.makeText(this, "文件已保存", Toast.LENGTH_SHORT).show());
+            }).start();
+            return;
+        }
         if (code == 7 && files != null) {
             java.util.ArrayList<Uri> selected = new java.util.ArrayList<>();
             if (status == RESULT_OK && data != null) {

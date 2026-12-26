@@ -2,9 +2,17 @@
 
 from mcp.server.fastmcp import FastMCP
 from atlas.instruments import REGISTRY, measure
-from atlas import handbook, practice_files, public_sources
+from atlas import handbook, practice_files, public_sources, review_kit
+import time
+import base64
 
 server = FastMCP("AtlasMind 教学测量")
+
+
+@server.tool()
+def contrast_ratio(record: str) -> dict:
+    """核对一对不透明正文和背景色的 WCAG 对比度。例 文字 #767676，背景 #FFFFFF。"""
+    return measure("contrast_ratio", record)
 
 
 @server.tool()
@@ -39,10 +47,43 @@ def practice_report(kind: str, content: str) -> dict:
 
 @server.tool()
 async def public_reference(source: str, identifier: str) -> list[dict]:
-    """向 crossref 发送 DOI、pypi 发送发行名或向 learn 发送目录中的固定公开主题。"""
+    """crossref 查 DOI，pypi 查发行名，learn 查固定主题，github 仅读一条用户提供的公开 PR 或完整提交链接的变更统计和检查。"""
     import asyncio
 
     return await asyncio.to_thread(public_sources.lookup, source, identifier)
+
+
+@server.tool()
+def anki_deck(cards: list[review_kit.Recall], packaged: bool = False) -> dict:
+    """把学员确认的问答卡转换为 Anki 导入文本。packaged=true 返回 apkg 的 Base64。不会写入文件或访问账户。"""
+    items = review_kit.Deck(cards=cards).model_dump()["cards"]
+    if packaged:
+        return dict(
+            filename="AtlasMind.apkg",
+            base64=base64.b64encode(review_kit.package(items, "mcp")).decode(),
+        )
+    return dict(filename="AtlasMind.txt", text=review_kit.plain(items).decode())
+
+
+@server.tool()
+def calendar_events(sessions: list[review_kit.Session]) -> dict:
+    """生成待确认的 ICS 文本。day 为距今天数，clock 必填，北京时间 HH:MM。不会访问用户日历。"""
+    events = review_kit.arrange(review_kit.Schedule(sessions=sessions), time.time())
+    return dict(
+        filename="AtlasMind.ics",
+        text=review_kit.calendar(events, "mcp").decode(),
+        events=events,
+    )
+
+
+@server.prompt()
+def review_changes() -> str:
+    """从一次公开变更开始做回归测试练习。"""
+    return (
+        "用 public_reference 的 github 核对用户明确提供的单条公开链接。没有检查记录不能判通过。"
+        "从 lesson_method 查回归测试。先让学员说明失败输入和预期行为，再核对实际结果。"
+        "按需用 anki_deck 导出一个反例和一张换例卡，用 calendar_events 安排延迟重测。请用户确认后自行导入。"
+    )
 
 
 @server.resource("atlasmind://teaching/library")

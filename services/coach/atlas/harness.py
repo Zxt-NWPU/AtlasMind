@@ -172,6 +172,7 @@ def plan(c, model, agent, data, activity):
     labs = {}
     if (
         flow
+        and not agent.review_tools
         and (
             not flow.get("hint_only")
             or re.search("记录单|记录表|让我填", agent.message)

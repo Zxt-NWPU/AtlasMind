@@ -4,3 +4,4 @@ httpx==0.28.1
 uvicorn==0.48.0
 Pillow==11.3.0
 pypdf==6.7.5
+genanki==0.13.1

@@ -11,6 +11,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from .domain import check
+from . import github_review
 
 UA = "AtlasMind/1.0 (https://github.com/Zxt-NWPU/AtlasMind)"
 LEARN = "https://learn.microsoft.com/api/mcp"
@@ -26,6 +27,7 @@ TOPICS = {
     "vscode": (r"VS\s*Code|Visual Studio Code", "Visual Studio Code debugging"),
 }
 NAMES = {
+    "github": "GitHub 改动与检查",
     "crossref": "Crossref 题录",
     "pypi": "PyPI 发行信息",
     "learn": "Microsoft Learn 文档",
@@ -38,6 +40,8 @@ MENTIONS = {
 
 
 def requested(message, options):
+    if "github" in options:
+        return "github"
     if len(options) != 1 or not re.search(
         r"查|搜索|检索|核对|核验|核实|引用|最新版本", message
     ):
@@ -57,6 +61,8 @@ def offers(message):
     ):
         return {}
     chosen = {}
+    if link := github_review.offered(message):
+        return {"github": link}
     identifiers = re.findall(r"(?<![a-z0-9.])" + DOI, message, re.I)
     if len(identifiers) == 1 and re.search(
         "DOI|题录|核实|核验|Crossref|查文献", message, re.I
@@ -187,6 +193,8 @@ async def microsoft(topic):
 
 def lookup(source, key):
     try:
+        if source == "github":
+            return github_review.lookup(key)
         if source == "learn" and key in TOPICS:
             # Only fixed public topics are cached. Identifiers and learner text never enter this cache.
             with _lock:

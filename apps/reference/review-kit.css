@@ -1,0 +1,70 @@
+#app .conversation .file.reviewEntry {
+  background: #f1f4f8;
+  color: #203148;
+  min-height: 50px;
+}
+.panel:has(.reviewList) {
+  display: flex;
+  flex-direction: column;
+  max-height: min(80dvh, 680px);
+  overflow: hidden;
+}
+.reviewList {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reviewPick {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr);
+  align-items: start;
+  border-bottom: 1px solid #e9edf2;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.reviewPick > label:first-child {
+  display: grid;
+  place-items: center;
+  min-height: 54px;
+}
+.reviewPick input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: #235ed1;
+  cursor: pointer;
+}
+.reviewPick summary, .reviewPick label[for] {
+  padding: 14px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.reviewPick summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reviewPick summary::-webkit-details-marker { display: none; }
+.reviewPick svg { flex: none; color: #64728a; transition: transform .18s; }
+.reviewPick details[open] svg { transform: rotate(90deg); }
+.reviewPick p { margin: 0 0 16px; color: #45546b; }
+.panel .reviewPick time { display: block; font-weight: 600; color: inherit; font-size: 16px; }
+.reviewPick:has(input[data-expired]) { color: #697383; }
+.reviewActions { display: flex; gap: 10px; padding-top: 16px; }
+.panel .reviewActions button {
+  margin: 0;
+  padding: 0 12px;
+  min-height: 48px;
+  flex: auto;
+  color: #1b263b;
+  background: #f1f4f8;
+  border-radius: 24px;
+  font-size: 16px;
+}
+.panel .reviewActions button:last-child { background: #1b263b; color: white; }
+.reviewActions button:disabled { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .reviewPick svg { transition: none; } }

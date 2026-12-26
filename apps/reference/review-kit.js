@@ -1,0 +1,78 @@
+function reviewEntries(row) {
+  if (!row.kit) return "";
+  const { cards, sessions } = row.kit;
+  function entry(type, glyph, label) {
+    return `<button class="file reviewEntry" data-record="${esc(row.id)}" onclick="reviewPreview(this.dataset.record,'${type}')">${icon(glyph)}<span>${label}</span>${icon("next",18)}</button>`;
+  }
+  return (cards ? entry("cards","book",cards.length+" 张复习卡") : "") +
+    (sessions ? entry("sessions","calendar",sessions.length+" 次复习日程") : "");
+}
+
+function reviewPreview(id, type) {
+  const items = s.history.find(r => r.id === id)?.kit?.[type];
+  if (!items) return toast("请重新打开这条消息");
+  const cards = type === "cards";
+  const coach = cid, session = token, screen = view, revision = s.revision;
+  const clock = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const rows = items.map((item, i) => {
+    const expired = !cards && item.start * 1000 <= Date.now();
+    const body = cards
+      ? `<details><summary>${esc(item.front)}${icon("next",18)}</summary><p>${esc(item.back)}</p></details>`
+      : `<label for="pick${i}"><time>${clock.format(item.start * 1000)} · ${expired ? "已过期" : (item.end-item.start)/60+" 分钟"}</time>${esc(item.title)}</label>`;
+    return `<div class="reviewPick"><label><input type="checkbox" id="pick${i}" value="${i}" aria-label="选择第 ${i+1} 项" ${expired ? "disabled" : "checked"}></label>${body}</div>`;
+  }).join("");
+  const actions = cards
+    ? '<button data-save="txt">导出文本</button><button data-save="anki">Anki 牌组</button>'
+    : (window.AtlasDevice?.editReview ? '<button data-save="event">打开日历</button>' : '') +
+      '<button data-save="calendar">保存日历文件</button>';
+  closeSheet();
+  sheet(cards ? "复习卡" : "复习日程 · 北京时间",
+    `<div class="reviewList">${rows}</div><div class="reviewActions">${actions}</div>`);
+  const panel = $(".sheet .panel");
+  const buttons = panel.querySelectorAll("[data-save]");
+  const selected = () => Array.from(panel.querySelectorAll("input:checked"), el => Number(el.value));
+  const active = () => panel.isConnected && session === token && coach === cid && screen === view;
+  let busy = false;
+  function update() {
+    const count = selected().length;
+    buttons.forEach(b => b.disabled = busy || !count);
+    if (buttons[0].dataset.save === "event") buttons[0].hidden = count !== 1;
+    const main = buttons[buttons.length-1];
+    main.textContent = (cards ? "Anki 牌组" : "日历文件") + (count ? " ("+count+")" : "");
+    panel.querySelectorAll("input:not([data-expired])").forEach(el => el.disabled = busy);
+  }
+  panel.querySelectorAll("input:disabled").forEach(el => el.dataset.expired = "1");
+  panel.addEventListener("change", update);
+  update();
+  buttons.forEach(button => button.onclick = async () => {
+    if (busy || !active()) return;
+    const kind = button.dataset.save;
+    const payload = { kind, revision, selected: selected() };
+    busy = true;
+    update();
+    try {
+      const blob = await api("coaches/"+coach+"/history/"+encodeURIComponent(id)+"/export", payload, true);
+      if (!active()) return;
+      if (kind === "event") {
+        const event = JSON.parse(await blob.text());
+        if (active()) window.AtlasDevice.editReview(event.title, event.start*1000, event.end*1000);
+        return;
+      }
+      const ext = {anki:"apkg",txt:"txt",calendar:"ics"}[kind];
+      if (window.AtlasDevice?.saveReview) {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let raw = "";
+        for (const byte of bytes) raw += String.fromCharCode(byte);
+        if (active()) window.AtlasDevice.saveReview(ext, btoa(raw));
+      } else download(blob, "AtlasMind."+ext);
+    } catch (error) {
+      if (active()) toast(error.message);
+    } finally {
+      busy = false;
+      if (active()) update();
+    }
+  });
+}

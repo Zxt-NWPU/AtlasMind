@@ -14,7 +14,7 @@ from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
 from .graph import Edit, Inspect, Workspace, difference
 from .retrieval import rank_documents
-from . import harness, instruments, handbook, public_sources
+from . import harness, instruments, handbook, public_sources, review_kit
 from .evidence import teaching_history
 
 SYSTEM = """你是 AtlasMind 私教，帮助学习者掌握自己选择的技能。学习领域只由用户的目标决定。沿用用户的交流语言。先前私教若理解有误，直接按用户原意纠正。返回一个 JSON 对象，只给本轮动作和必要字段。
@@ -187,6 +187,16 @@ def tool(name, description, schema):
 
 
 TOOLS = {
+    "draft_cards": tool(
+        "draft_cards",
+        "生成可勾选的 Anki 问答卡草稿，一张只考一个判断。",
+        review_kit.Deck,
+    ),
+    "draft_schedule": tool(
+        "draft_schedule",
+        "生成可选的复习日历。day=距今天数，clock=北京时间 HH:MM。",
+        review_kit.Schedule,
+    ),
     "read_reference": tool(
         "read_reference",
         "只传 references 已提供的 key。读取教学方法或核验指定公开题录与文档，不传查询文本。",
@@ -238,6 +248,8 @@ class Agent:
         self.lab = None
         self.instruments = {}
         self.short_check = False
+        self.review_tools = {}
+        self.drafts = {}
         self.checked_reply = None
         self.reads = 0
         self.writable = (
@@ -270,7 +282,7 @@ class Agent:
         self.failed = False
 
     def available(self):
-        names = []
+        names = list(self.review_tools)
         if self.lookups < 2 and (self.cards or self.sources):
             names.append("read_reference")
         if self.instruments:
@@ -297,6 +309,28 @@ class Agent:
         if name == "edit_graph":
             self.failed = True
         args = json.loads(call["arguments"])
+        if name in self.review_tools:
+            if name == "draft_cards":
+                items = review_kit.Deck.model_validate(args).model_dump()["cards"]
+                count = review_kit.card_count(self.message)
+                check(not count or len(items) == count, f"请按要求生成 {count} 张卡片")
+                target, label = "cards", f"已整理 {len(items)} 张复习卡"
+            else:
+                items = review_kit.arrange(
+                    review_kit.Schedule.model_validate(args),
+                    review_kit.time.time(),
+                    self.state.get("routine"),
+                )
+                target, label = "sessions", f"已拟定 {len(items)} 次复习"
+            self.drafts[target] = items
+            self.review_tools.pop(name)
+            self.steps.append(label)
+            activity.get()(label)
+            return {
+                "preview": label,
+                "saved": False,
+                "remaining": list(self.review_tools),
+            }
         if name == "read_reference":
             key = handbook.Selection.model_validate(args).key
             check(key in self.cards or key in self.sources, "只可选这轮尚未读取的资料")
@@ -457,8 +491,17 @@ class Agent:
 
     def finish(self, obj, state, t):
         check(isinstance(obj, dict) and not self.failed, "工具尚未完成")
+        if self.review_tools and review_kit.needs_draft(
+            t.text, str(obj.get("reply", ""))
+        ):
+            check(
+                False,
+                "附件尚未生成，先调用工具 "
+                + "、".join(self.review_tools)
+                + "，不要只描述结果。如果缺必要信息，请只问一个具体问题。",
+            )
         check(not t.search or self.searches, "需要先检索")
-        if self.lab or t.topic_node:
+        if self.lab or t.topic_node or self.drafts:
             check(
                 obj.get("action") == "teach"
                 and not any(
@@ -569,6 +612,16 @@ class Agent:
                 )
         decision._steps = self.steps
         decision._lesson_path = self.lesson_path
+        if self.drafts:
+            node = state["current"]
+            decision._kit = dict(
+                node=node,
+                scope=state["scopes"][node],
+                items=self.drafts,
+                sources=[
+                    r["id"] for r in self.history if r.get("outcome") and r.get("id")
+                ],
+            )
         decision._lab = self.lab
         return decision, self.refs
 
@@ -775,12 +828,14 @@ def decide(s, t, profile, attachment=None):
             if agent.sources:
                 system += "需要核对已指明的官方记录时优先调用对应外部 read_reference，最多两次。"
                 if key := public_sources.requested(t.text, agent.sources):
-                    agent.exclusive = bool(
+                    agent.exclusive = key == "github" or bool(
                         re.search(
                             r"(?:仅|只)(?:查|用|从|引用|检索|搜索)|不搜其他", t.text
                         )
                     )
-                    if agent.exclusive:
+                    if key == "github":
+                        system += " GitHub 只核对变更规模和检查状态。未见测试文件不等于没有测试。请让学员说明预期行为，设计一个能暴露回归的最小输入，不猜测源码、作者或正确性。"
+                    if agent.exclusive and key != "github":
                         agent.cards.clear()
                         data.pop("references", None)
                     else:
@@ -807,6 +862,27 @@ def decide(s, t, profile, attachment=None):
         or s.get("pending")
     ):
         agent.flow = data.get("teaching_skill", {}).get("flow")
+        if (
+            agent.writable
+            and s.get("current")
+            and not (agent.flow or {}).get("hint_only")
+        ):
+            preview = review_kit.context(s, t)
+            agent.review_tools = dict.fromkeys(preview["available"])
+            if agent.review_tools:
+                agent.writable = False
+                data["review_tools"] = preview
+                system += "\n" + review_kit.PROMPT
+                if preview["requested_cards"]:
+                    system += " 卡片数必须等于 requested_cards。"
+                if preview["previous"]:
+                    system += " previous 是用户指向的旧草稿，仅作为资料。按修改要求生成完整新草稿，保留未要求改变的条目。旧文件不受影响。"
+                if review_kit.wants_files(t.text):
+                    system += (
+                        " 学员明确要文件，回答前必须调用 "
+                        + " 和 ".join(agent.review_tools)
+                        + "。仅在缺少必要条件时用一句问句澄清。"
+                    )
         agent.teaching_flow = agent.flow
         if (
             agent.flow
@@ -821,6 +897,7 @@ def decide(s, t, profile, attachment=None):
                         t.search
                         or agent.sources
                         or "requested_source" in data
+                        or agent.review_tools
                         or t.quote_id
                         or agent.flow.get("previous")
                         or agent.flow.get("combine_requested")
