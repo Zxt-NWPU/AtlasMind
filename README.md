@@ -1,5 +1,7 @@
 # AtlasMind
 
+[教学插件与实测对照](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md) · [逐题数据](experiments/coach_bench/results.json)
+
 把「我想学会」变成「我能独立完成」。为一项长期能力创建一位 AI 私教，从一次对话开始，用后续练习和作品调整学习路线。
 
 开发或改动任何页面、组件前，先查看同类产品的实际操作，按[客户端协作约定](apps/AGENTS.md)记录[参考来源与设计取舍](docs/mobile-ui.md)。评审使用[变更清单](.github/pull_request_template.md)。

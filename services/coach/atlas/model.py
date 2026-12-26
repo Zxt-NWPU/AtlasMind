@@ -14,7 +14,7 @@ from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
 from .graph import Edit, Inspect, Workspace, difference
 from .retrieval import rank_documents
-from . import harness
+from . import harness, instruments
 from .evidence import teaching_history
 
 SYSTEM = """你是 AtlasMind 私教，帮助学习者掌握自己选择的技能。学习领域只由用户的目标决定。沿用用户的交流语言。先前私教若理解有误，直接按用户原意纠正。返回一个 JSON 对象，只给本轮动作和必要字段。
@@ -187,6 +187,11 @@ def tool(name, description, schema):
 
 
 TOOLS = {
+    "measure": tool(
+        "measure",
+        "用当前学员原始输入复算。只传 instruments 中的 method，不传数字。",
+        instruments.Use,
+    ),
     "read_turn": tool(
         "read_turn",
         "按本轮可见记录的 ref 读取原句。side 选 user 或 reply，长文按 next_offset 续读。",
@@ -226,6 +231,9 @@ class Agent:
         self.state = s
         self.history = teaching_history(s)
         self.lab = None
+        self.instruments = {}
+        self.short_check = False
+        self.checked_reply = None
         self.reads = 0
         self.writable = (
             t.command == "talk"
@@ -253,6 +261,8 @@ class Agent:
 
     def available(self):
         names = []
+        if self.instruments:
+            names.append("measure")
         if self.flow:
             names.append("compose_skills")
         if self.online and self.searches < 2:
@@ -275,6 +285,16 @@ class Agent:
         if name == "edit_graph":
             self.failed = True
         args = json.loads(call["arguments"])
+        if name == "measure":
+            key = instruments.Use.model_validate(args).method
+            check(key in self.instruments, "此项没有完整数据")
+            result = instruments.measure(key, self.message)
+            self.steps.append(
+                self.instruments[key] + " · " + result["value"] + result["unit"]
+            )
+            self.instruments = {}
+            activity.get()(self.steps[-1])
+            return result
         if name == "read_turn":
             result = harness.read(self.history, harness.ReadTurn.model_validate(args))
             self.reads += 1
@@ -697,6 +717,26 @@ def decide(s, t, profile, attachment=None):
     ):
         agent.flow = data.get("teaching_skill", {}).get("flow")
         agent.teaching_flow = agent.flow
+        if (
+            agent.flow
+            and not agent.flow.get("hint_only")
+            and not (t.uploads or attachment)
+        ):
+            agent.instruments = instruments.candidates(t.text)
+            if agent.instruments:
+                agent.short_check = bool(
+                    bool(s.get("plan"))
+                    and not (
+                        t.search
+                        or t.quote_id
+                        or agent.flow.get("previous")
+                        or agent.flow.get("combine_requested")
+                        or agent.flow.get("sample_limits")
+                    )
+                    and instruments.concise_request(t.text)
+                )
+                data["instruments"] = agent.instruments
+                system += "\n" + instruments.PROMPT
         if agent.flow:
             system += skill_flow.CONTINUATION
             if agent.flow.get("combine_requested"):
@@ -779,6 +819,10 @@ def decide(s, t, profile, attachment=None):
             data["coaching_pass"] = harness.plan(
                 c, cfg["model"], agent, data, activity.get()
             )
+            if agent.checked_reply:
+                return agent.finish(
+                    dict(action="teach", reply=agent.checked_reply), s, t
+                )
             if agent.lab:
                 agent.writable = False
             if isinstance(user["content"], list):

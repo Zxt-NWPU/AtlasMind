@@ -88,7 +88,9 @@ async function api(path, data, blob = false) {
       error.status = response.status;
       throw error;
     }
-    return await (blob ? response.blob() : response.json());
+    const result = await (blob ? response.blob() : response.json());
+    if (data) window.lessonNotices?.changed(path);
+    return result;
   } catch (error) {
     if (error.name === "AbortError") {
       const interrupted = new Error("连接中断或超时，请核对请求结果后重试。");
@@ -102,6 +104,7 @@ async function api(path, data, blob = false) {
   }
 }
 function clearSession(preserveRequests = false) {
+  window.lessonNotices?.clear();
   apiRequests.forEach(controller => controller.abort());
   apiRequests.clear();
   if (!preserveRequests && typeof historyClearRequests === "function") historyClearRequests();
@@ -853,8 +856,13 @@ async function logout() {
 }
 async function boot() {
   cfg = await api("config");
-  if (token) await home();
-  else login();
+  if (token) {
+    await home();
+    window.lessonNotices?.event("boot");
+  } else {
+    window.lessonNotices?.clear();
+    login();
+  }
 }
 boot();
 

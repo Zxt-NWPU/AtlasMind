@@ -35,6 +35,21 @@ def scripted(state, turn, *_args):
 
 
 def run(page, base):
+    # Only the OS bridge is simulated. Use the real session and authenticated API.
+    page.add_init_script("""window.AtlasDevice = {
+      lessonState() {
+        const state = JSON.parse(sessionStorage.demoNotice || '{}');
+        if (state.activity) sessionStorage.demoNotice = JSON.stringify({...state, open:false});
+        return JSON.stringify(state);
+      },
+      allowLesson(id) { window.lessonNotices.event(window.deny ? 'denied' : 'approved', id); },
+      showLesson(coach,activity,round,revision,ttl) {
+        if (ttl <= 0 || ttl > 900000) throw Error('invalid TTL');
+        sessionStorage.demoNotice = JSON.stringify({coach, activity, round, revision});
+        return true;
+      },
+      clearLesson() { delete sessionStorage.demoNotice; }
+    }""")
     page.set_default_timeout(8000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -110,8 +125,42 @@ def run(page, base):
     state = request.get(path + "/resume", headers=headers).json()
     assert state["lesson_session"]["task"] == exercise["id"]
     assert state["lesson_session"]["hint_level"] == 2
+    page.evaluate("window.deny = true")
+    page.get_by_text("通知栏续练", exact=True).click()
+    page.get_by_text("未开启续练通知", exact=True).wait_for()
+    page.evaluate("window.deny = false")
+    page.get_by_text("通知栏续练", exact=True).click()
+    page.get_by_text("关闭续练通知", exact=True).wait_for()
+    assert page.evaluate("JSON.parse(sessionStorage.demoNotice).coach") == coach
+    page.set_viewport_size({"width": 320, "height": 710})
+    assert page.locator(".studyPanel").evaluate("e => e.scrollWidth <= e.clientWidth")
+    if os.environ.get("ATLAS_STUDY_SHOT"):
+        page.locator("#notice").wait_for(state="hidden")
+        page.screenshot(path=os.environ["ATLAS_STUDY_SHOT"])
+    page.evaluate("sessionStorage.demoNotice = JSON.stringify({...JSON.parse(sessionStorage.demoNotice),open:true})")
+    page.reload()
+    page.locator("#options, .livePaper, #answer").first.wait_for()
+    assert page.evaluate("s.exercise.id") == exercise["id"] and len(posts)==1
+    # A foreign coach and an obsolete revision must never open a practice.
+    page.evaluate("""async () => {
+      const saved = JSON.parse(sessionStorage.demoNotice);
+      sessionStorage.demoNotice = JSON.stringify({...saved,coach:"f".repeat(32),open:true});
+      await lessonNotices.event('open');
+      if (sessionStorage.demoNotice) throw Error('foreign notification retained');
+      sessionStorage.demoNotice = JSON.stringify({...saved,revision:saved.revision+1,open:true});
+      await lessonNotices.event('open');
+      if (sessionStorage.demoNotice) throw Error('stale response consumed');
+      sessionStorage.demoNotice = JSON.stringify({...saved,open:false});
+      await lessonNotices.event('resume');
+    }""")
+    assert page.evaluate("s.exercise.id") == exercise["id"] and len(posts)==1
+    page.get_by_label("返回", exact=True).first.click()
+    page.get_by_label("更多工具").click()
+    page.get_by_text("小课续练", exact=True).click()
     page.get_by_text("暂停小课", exact=True).click()
     page.get_by_text("继续小课", exact=True).wait_for()
+    page.wait_for_function("!sessionStorage.demoNotice")
+    page.set_viewport_size({"width": 390, "height": 820})
     page.get_by_text("继续小课", exact=True).click()
     page.get_by_text("暂停小课", exact=True).wait_for()
     page.get_by_text("结束小课", exact=True).click()

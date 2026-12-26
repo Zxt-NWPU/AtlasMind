@@ -68,3 +68,7 @@
 ## 第 18 轮对话与地图
 
 参见[用户痛点、竞品操作与验证方案](coach-loop.md)。对话引用 C1、S1，地图和动效引用 C2、C3，资料和上下文展示引用 H1。
+
+## 第 21 轮 · 离开小课再回来
+
+核对了 [OPPO 服务接入准备](https://open.oppomobile.com/documentation/page/info?id=13572)、[OPPO 任务模板](https://open.oppomobile.com/documentation/page/info?id=13567)、[Android 通知授权时机](https://developer.android.com/develop/ui/compose/notifications/notification-permission)和[实时活动的适用条件](https://developer.android.com/develop/ui/views/notifications/live-update)。仅在用户开始小课后显示设备入口。用低打扰普通通知保留“返回练习”，拒绝权限就退回应用内。锁屏隐藏通知内容。通知点击恢复原题前重新核对有效期、账号和练习，暂停和退出马上撤下。未获准前，OPPO 的模板仅用于离线联调。

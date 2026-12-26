@@ -48,6 +48,7 @@ function studyUnavailable(ctx) {
 }
 function studyDraw(ctx, state, message = "") {
   const x = state.exercise, lesson = state.lesson_session;
+  if (window.lessonNotices?.available) window.lessonNotices.event("panel");
   const active = lesson && ["active", "paused"].includes(lesson.status);
   const canStart = !state.pending && Array.isArray(x?.criteria) && x.criteria.length && !active;
   const labels = { pause: "暂停小课", resume: "继续小课", stop: "结束小课" };
@@ -66,6 +67,7 @@ function studyDraw(ctx, state, message = "") {
     ${lesson?.status === "stale" ? "<p>原题、路线或依据已变化，请重新选择。</p>" : ""}
     ${!active && !canStart && lesson?.status !== "stale" ? "<p>当前没有可用的小课标准。</p>" : ""}
     <div class="studyActions">${x && !state.pending ? `<button type="button" class="lite" data-original>打开原练习</button>` : ""}
+    ${lesson?.status === "active" && window.lessonNotices?.available ? `<button type="button" class="lite" data-notice>通知栏续练</button>` : ""}
     <button type="button" class="lite" data-refresh>重新读取</button></div>`);
   if (!panel) return;
   panel.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
@@ -75,6 +77,11 @@ function studyDraw(ctx, state, message = "") {
   });
   panel.querySelector("[data-refresh]").onclick = openStudySession;
   const original = panel.querySelector("[data-original]");
+  const notice = panel.querySelector("[data-notice]");
+  if (notice) {
+    window.lessonNotices.updateButton();
+    notice.onclick = () => window.lessonNotices.toggle(ctx, state, notice);
+  }
   if (original) original.onclick = () => studyOriginal(ctx, state);
 }
 async function studyOriginal(ctx, state) {
@@ -123,7 +130,7 @@ async function studySend(ctx, pending, panel) {
     studySync(ctx, changed);
     const fresh = await api(ctx.path + "/resume");
     sessionStorage.removeItem(ctx.key);
-    if (ctx.current() && panel?.isConnected) studyDraw(ctx, fresh, "小课状态已更新。");
+    if (ctx.current() && panel?.isConnected) studyDraw(ctx, fresh);
   } catch (e) {
     // A failed response can follow a committed request. Check the same ID first.
     if (e.code === "request_conflict") {

@@ -171,6 +171,7 @@ async function agendaFetch(path, data, current = null) {
       error.prerequisites = detail?.prerequisites;
       throw error;
     }
+    if (data && owner === token) window.lessonNotices?.changed(path);
     return body;
   } finally { clearTimeout(timer); if (watch !== null) clearInterval(watch); }
 }

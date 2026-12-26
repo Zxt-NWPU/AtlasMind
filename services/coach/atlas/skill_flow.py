@@ -430,7 +430,13 @@ def prepare(state, turn, node, policy, data):
     if mode == "talk" and not task:
         if limits := sample_limits(text):
             flow["sample_limits"] = limits
-        if len(methods) > 1 and re.search(r"先.{1,32}(?:再|然后)|组合教法", text):
+        # Ordering an answer is a formatting request, not a sequence of lessons.
+        sequence = re.sub(
+            r"先[^。！？\n]{0,16}(?:结果|数值|结论|答案|数字)[^。！？\n]{0,8}(?:再|然后)(?:解释|说明|分析|讲)",
+            "",
+            text,
+        )
+        if len(methods) > 1 and re.search(r"先.{1,32}(?:再|然后)|组合教法", sequence):
             flow["combine_requested"] = True
         previous = previous_plan(state, target, criteria)
         if previous:

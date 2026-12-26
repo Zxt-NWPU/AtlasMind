@@ -1,6 +1,13 @@
 package dev.atlasmind.reference;
 
 import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+import java.util.UUID;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -18,6 +25,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "http://127.0.0.1:18762/";
     private WebView page;
+    private LessonNotice lessonNotice;
     private ValueCallback<Uri[]> files;
     private PermissionRequest recording;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -42,6 +50,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        lessonNotice = new LessonNotice(this);
         page.addJavascriptInterface(new DeviceReminderBridge(), "AtlasDevice");
         PracticeReminder.createChannel(this);
         page.setWebViewClient(new WebViewClient() {
@@ -119,7 +128,38 @@ public class MainActivity extends Activity {
             "}", null);
     }
 
+    private void lessonEvent(String event, String id) {
+        WebView target = page;
+        if (target != null && HOME.equals(target.getUrl())) {
+            if ("approved".equals(event)) lessonNotice.approved = id;
+            target.evaluateJavascript("window.lessonNotices?.event(" + JSONObject.quote(event)
+                + "," + JSONObject.quote(id) + ")", null);
+        }
+    }
+
     private final class DeviceReminderBridge {
+        @JavascriptInterface public String lessonState() {
+            return lessonNotice.read();
+        }
+        @JavascriptInterface public void allowLesson(String id) {
+            runOnUiThread(() -> {
+                if (page == null || !HOME.equals(page.getUrl()) || !LessonNotice.valid(id)) return;
+                new AlertDialog.Builder(MainActivity.this).setTitle("在通知栏保留本次练习？")
+                    .setNegativeButton("取消", (dialog, which) -> lessonEvent("cancel", id))
+                    .setOnCancelListener(dialog -> lessonEvent("cancel", id))
+                    .setPositiveButton("开启", (dialog, which) -> {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            lessonNotice.waiting = id;
+                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 10);
+                        } else lessonEvent("approved", id);
+                    }).show();
+            });
+        }
+        @JavascriptInterface public boolean showLesson(String coach, String id, int round, long revision, long ttl) {
+            return lessonNotice.publish(coach, id, round, revision, ttl);
+        }
+        @JavascriptInterface public void clearLesson() { lessonNotice.clear(); }
         @JavascriptInterface public void sync(String data) {
             runOnUiThread(() -> {
                 if (page == null || !HOME.equals(page.getUrl()) || data == null || data.length() > 30000) return;
@@ -142,6 +182,10 @@ public class MainActivity extends Activity {
     }
 
     private void processReminderIntent(Intent intent) {
+        if (lessonNotice != null && lessonNotice.receive(intent)) {
+            lessonEvent("open", "");
+            return;
+        }
         if (PracticeReminder.SETTINGS.equals(intent.getAction())) {
             boolean enabled = PracticeReminder.enabled(this);
             new AlertDialog.Builder(this).setTitle("练习提醒")
@@ -185,6 +229,12 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
         super.onRequestPermissionsResult(code, names, grants);
+        if (code == 10 && lessonNotice != null && lessonNotice.waiting != null) {
+            String id = lessonNotice.waiting;
+            lessonNotice.waiting = null;
+            lessonEvent(grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED
+                ? "approved" : "denied", id);
+        }
         if (code == 9 && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
             PracticeReminder.enable(this, true);
             refreshReminders();
@@ -220,5 +270,90 @@ public class MainActivity extends Activity {
         page.destroy();
         page = null;
         super.onDestroy();
+    }
+}
+
+// One opt-in lesson at a time. The notification URI contains only a random nonce.
+// Keep this companion in the same source unit for the standalone Android shell.
+final class LessonNotice {
+    private static final String CHANNEL = "atlas.lesson";
+    private static final String OPEN = "dev.atlasmind.action.RESUME_LESSON";
+    private static final int ID = 21735;
+    private final Activity host;
+    private final SharedPreferences prefs;
+    private final NotificationManager manager;
+    private boolean clicked;
+    volatile String approved, waiting;
+
+    LessonNotice(Activity owner) {
+        host = owner;
+        prefs = owner.getSharedPreferences(CHANNEL, Activity.MODE_PRIVATE);
+        manager = owner.getSystemService(NotificationManager.class);
+    }
+    static boolean valid(String s) { return s != null && s.matches("[0-9a-f]{32}"); }
+    private boolean live() {
+        long now = SystemClock.elapsedRealtime();
+        return now >= prefs.getLong("since", Long.MAX_VALUE) && now < prefs.getLong("until", 0)
+            && System.currentTimeMillis() < prefs.getLong("wall", 0);
+    }
+    synchronized boolean receive(Intent intent) {
+        if (!OPEN.equals(intent.getAction()) || !live() || intent.getData() == null ||
+            !intent.getData().toString().equals(prefs.getString("uri", ""))) return false;
+        prefs.edit().remove("uri").apply();
+        clicked = true;
+        return true;
+    }
+    synchronized String read() {
+        if (!live()) {
+            if (prefs.contains("activity")) clear();
+            return "{}";
+        }
+        JSONObject data = new JSONObject();
+        try {
+            data.put("activity", prefs.getString("activity", ""));
+            data.put("coach", prefs.getString("coach", ""));
+            data.put("revision", prefs.getLong("revision", -1));
+            data.put("open", clicked);
+        } catch (org.json.JSONException ignored) { return "{}"; }
+        clicked = false;
+        return data.toString();
+    }
+    synchronized void clear() {
+        approved = waiting = null;
+        clicked = false;
+        prefs.edit().clear().apply();
+        manager.cancel(ID);
+    }
+    synchronized boolean publish(String coach, String id, int round, long revision, long ttl) {
+        if (!valid(coach) || !valid(id) || ttl <= 0 || ttl > 900000 || round < 1 ||
+            round > 999 || revision < 0 || !manager.areNotificationsEnabled()) return false;
+        boolean same = id.equals(prefs.getString("activity", "")) && coach.equals(prefs.getString("coach", ""));
+        if (!(same && live()) && !id.equals(approved)) return false;
+        if (same && revision < prefs.getLong("revision", -1)) return false;
+        approved = null;
+        long now = SystemClock.elapsedRealtime();
+        if (same && live() && revision == prefs.getLong("revision", -1))
+            ttl = Math.min(ttl, prefs.getLong("until", 0) - now);
+        if (ttl <= 0) return false;
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "小课续练", NotificationManager.IMPORTANCE_LOW);
+        channel.setShowBadge(false);
+        manager.createNotificationChannel(channel);
+        if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+        String uri = "atlasmind://lesson/" + UUID.randomUUID();
+        Intent open = new Intent(host, host.getClass()).setAction(OPEN).setData(Uri.parse(uri))
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(host, ID, open,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
+        Notification notice = new Notification.Builder(host, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("练习中 · 第 " + round + " 问").setContentText("返回原题")
+            .setContentIntent(tap).setVisibility(Notification.VISIBILITY_SECRET)
+            .setOnlyAlertOnce(true).setOngoing(true).setTimeoutAfter(ttl).build();
+        try { manager.notify(ID, notice); }
+        catch (SecurityException ignored) { return false; }
+        prefs.edit().putString("activity", id).putString("coach", coach).putString("uri", uri)
+            .putLong("revision", revision).putLong("since", now).putLong("until", now + ttl)
+            .putLong("wall", System.currentTimeMillis() + ttl).apply();
+        return true;
     }
 }

@@ -6,6 +6,7 @@ from test_api import core as core
 from test_adaptive import stream, turn, finish, data
 from test_coach_continuity import clock
 from test_discovery import add, other_client
+from experiments.coloros import Preview
 
 
 def test_lesson_activity_is_minimal_and_read_only(core, monkeypatch):
@@ -21,6 +22,10 @@ def test_lesson_activity_is_minimal_and_read_only(core, monkeypatch):
     res = c.get(url)
     assert "no-store" in res.headers["cache-control"]
     live = res.json()
+    preview = Preview()
+    first = preview.render(live, live["server_ms"])
+    assert first["intentAction"]["actionStatus"] == 0
+    assert live["activity"] not in str(first)
     assert set(live) == {
         "version",
         "revision",
@@ -39,11 +44,17 @@ def test_lesson_activity_is_minimal_and_read_only(core, monkeypatch):
     updated = c.get(url).json()
     assert updated["round"] == 2 and updated["activity"] == live["activity"]
     assert updated["expires_ms"] > live["expires_ms"]
+    second_card = preview.render(updated, updated["server_ms"])
+    assert second_card["intentAction"]["actionStatus"] == 1
+    assert second_card["intentEntity"]["entityId"] == first["intentEntity"]["entityId"]
     turn(c, p, 3, "talk", lesson_action="pause")
     assert c.get(url).json()["state"] == "end"
+    assert preview.render(c.get(url).json(), int(now.now * 1000))["intentAction"]["actionStatus"] == 2
     now.now += 86400
     turn(c, p, 4, "talk", lesson_action="resume")
     assert c.get(url).json()["since_ms"] == int(now.now * 1000)
+    resumed = preview.render(c.get(url).json(), int(now.now * 1000))
+    assert resumed["intentEntity"]["entityId"] != first["intentEntity"]["entityId"]
     now.now += live_activity.TTL
     assert c.get(url).json()["state"] == "end"
     assert c.get(p + "/resume").json()["exercise"] == second["exercise"]
