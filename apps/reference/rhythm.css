@@ -5,7 +5,7 @@
   --leaf: #f1f3f6;
   --sand: #f8f9fb;
   --fine: #e9eaee;
-  --accent: #316bee;
+  --accent: #424852;
   --muted: #696f7b;
 }
 body #app {
@@ -751,3 +751,741 @@ nav .hasLetter:after {
 #app .recallContent .memoryEntry { grid-template-columns: minmax(0, 1fr) auto; }
 #app .recallContent .memoryEntry button { max-width: 100%; white-space: normal; }
 #app .comparisons .comparePicker select { max-width: 100%; }
+
+/* === Refined visual polish: Browser surfaces, Conversation & Knowledge Map === */
+#app ::selection {
+  background: #d3ebdf;
+  color: #163d2e;
+}
+
+#app textarea,
+#app input {
+  caret-color: var(--pine);
+}
+
+/* 1. Conversation Screen (私教对话界面) */
+#app:has(.chat.conversation) {
+  background: #f6f7f3;
+}
+
+#app:has(.chat.conversation) > header {
+  background: #ffffff;
+  padding: 10px 12px 6px;
+  min-height: 54px;
+}
+
+#app:has(.chat.conversation) > header .ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--char);
+  transition: background-color 160ms ease-out;
+}
+
+#app:has(.chat.conversation) > header .ic:hover {
+  background: var(--leaf);
+}
+
+#app:has(.chat.conversation) > header .av {
+  box-shadow: none;
+}
+
+#app:has(.chat.conversation) > header b {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--char);
+}
+
+#app .conversationBar {
+  background: #ffffff;
+  padding: 4px 14px 11px;
+  gap: 8px;
+  border-bottom: 1px solid var(--fine);
+  box-shadow: none;
+  position: relative;
+  z-index: 2;
+}
+
+#app .conversationBar .stage {
+  background: var(--leaf);
+  color: var(--char);
+  border-radius: 12px;
+  padding: 6px 11px;
+  min-height: 38px;
+  font-size: 13.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  gap: 7px;
+  transition: background-color 160ms ease-out;
+}
+
+#app .conversationBar .stage:hover {
+  background: #e6e8eb;
+}
+
+#app .conversationBar .stage svg:first-child {
+  color: var(--pine);
+}
+
+#app .practiceRecordsLink {
+  background: var(--leaf);
+  color: var(--char);
+  border-radius: 12px;
+  padding: 0 11px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 550;
+  transition: background-color 160ms ease-out;
+}
+
+#app .practiceRecordsLink:hover {
+  background: #e6e8eb;
+}
+
+#app .chat.conversation {
+  background: #fff;
+  padding: 18px 16px 22px;
+  gap: 18px;
+}
+
+#app .conversation .chatMessage {
+  gap: 5px;
+}
+
+#app .conversation .messageSender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-inline: 2px;
+}
+
+#app .conversation .senderName {
+  font-weight: 500;
+}
+
+#app .conversation .messageSender .av {
+  width: 22px !important;
+  height: 22px !important;
+  box-shadow: none;
+}
+
+#app .conversation .senderInitial {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  background: #555961;
+}
+
+#app .conversation .fromCoach .messageBody {
+  max-width: 100%;
+}
+
+#app .conversation .fromCoach .response {
+  padding-inline-end: 0;
+}
+
+#app .conversation .fromCoach .response .reply {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--char);
+  font-size: 1rem;
+  line-height: 1.72;
+  box-shadow: none;
+}
+
+#app .conversation .fromCoach .response .reply b,
+#app .conversation .fromCoach .response .reply strong {
+  color: var(--char);
+  font-weight: 650;
+}
+
+#app .conversation .fromCoach .response .reply code {
+  color: var(--char);
+  background: var(--leaf);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 0.92em;
+}
+
+#app .conversation .fromCoach .response .reply pre {
+  background: var(--leaf);
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: var(--char);
+}
+
+#app .conversation .fromLearner .mine {
+  background: #f0f1f3;
+  color: var(--char);
+  border-radius: 16px 6px 16px 16px;
+  padding: 10px 15px;
+  font-size: 15px;
+  line-height: 1.62;
+  box-shadow: none;
+}
+
+#app .conversation .fromLearner .mine blockquote {
+  color: var(--muted);
+  border-left: 2px solid #c4c7cd;
+  margin: 0 0 6px;
+  padding-left: 8px;
+  font-size: 13px;
+}
+
+#app .conversation .messageMore {
+  min-width: 30px;
+  min-height: 32px;
+  border-radius: 10px;
+  color: #6b8077;
+}
+
+#app .conversation .activePractice {
+  background: #ffffff;
+  border: 0;
+  border-radius: 16px;
+  padding: 13px 15px;
+  box-shadow: 0 4px 16px rgba(24, 52, 42, 0.075);
+  gap: 12px;
+}
+
+#app .conversation .activePractice small {
+  color: #4f6b60;
+  font-weight: 500;
+}
+
+#app .conversation .activePractice strong {
+  font-size: 15.5px;
+  color: var(--char);
+}
+
+#app .conversation .activePractice b {
+  background: var(--pine);
+  color: #ffffff;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#app .conversation .activePractice svg {
+  display: none;
+}
+
+#app .conversation .snapshot {
+  border: 0;
+  border-radius: 18px;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.94), rgba(235, 245, 239, 0.92)),
+    url(valley.svg) center bottom / 100% auto no-repeat;
+  box-shadow: 0 5px 18px rgba(24, 52, 42, 0.075);
+}
+
+#app .conversation .snapshot .link {
+  color: var(--pine);
+  background: rgba(255, 255, 255, 0.88);
+  font-weight: 600;
+}
+
+#app .conversation .strip span + span:before {
+  border-top-color: #93b8a8;
+}
+
+#app .conversation .strip i {
+  color: #356d59;
+  box-shadow: 0 3px 10px rgba(24, 52, 42, 0.1);
+}
+
+#app .conversation .strip .here i {
+  background: linear-gradient(145deg, #2d8568, #1d5945);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(34, 104, 81, 0.16), 0 4px 12px rgba(24, 78, 59, 0.24);
+}
+
+#app .conversation .strip .here b {
+  color: var(--pine);
+  font-weight: 600;
+}
+
+#app .conversation .file {
+  background: #edf5ef;
+  color: #1c5340;
+  border-radius: 14px;
+  padding: 11px 14px;
+}
+
+#app .conversation .trial {
+  background: #ffffff;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 5px 18px rgba(24, 52, 42, 0.08);
+}
+
+#app form.chatComposer {
+  background: #ffffff;
+  border-top: 1px solid #e8ece6;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  gap: 8px;
+  align-items: flex-end;
+}
+
+#app .chatComposer textarea {
+  background: #f3f5f1;
+  border: 1px solid transparent;
+  border-radius: 21px;
+  padding: 9px 14px;
+  min-height: 40px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--char);
+  scrollbar-width: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+#app .chatComposer textarea::-webkit-scrollbar {
+  display: none;
+}
+
+#app .chatComposer textarea::placeholder {
+  color: #6b7d75;
+}
+
+#app .chatComposer textarea:focus {
+  background: #ffffff;
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px rgba(34, 104, 81, 0.1);
+}
+
+#app .chatComposer .ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f3f5f1;
+  color: #2f4d41;
+  margin-bottom: 1px;
+  transition: background-color 160ms ease-out, transform 140ms ease-out;
+}
+
+#app .chatComposer .ic:hover {
+  background: #e6f0ea;
+}
+
+#app .chatComposer .send {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--pine);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(34, 104, 81, 0.24);
+  margin-bottom: 1px;
+}
+
+#app .chatComposer .send:hover {
+  background: #1b5642;
+}
+
+/* 2. Knowledge Map Screen (知识地图界面) */
+#app .mapScreen > header {
+  background: #ffffff;
+  padding: 10px 14px 6px;
+  min-height: 54px;
+}
+
+#app .mapScreen > header .ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #2c433a;
+}
+
+#app .mapScreen > header .ic:hover {
+  background: #eef4ef;
+}
+
+#app .mapScreen > header b {
+  font-size: 17.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+#app .mapScreen > header .textbtn {
+  margin-right: 0;
+  padding: 0 13px;
+  min-height: 34px;
+  border-radius: 9999px;
+  background: var(--leaf);
+  color: var(--pine);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 160ms ease-out;
+}
+
+#app .mapScreen > header .textbtn:hover {
+  background: #dfeee4;
+}
+
+#app .atlasMap:not(.flightMap):not(.linear) {
+  background: #fafafa;
+}
+
+#app .atlasMap:not(.flightMap) .mapTools {
+  background: #ffffff;
+  padding: 4px 14px 10px;
+  border-bottom: 1px solid #e7ece6;
+  display: grid;
+  gap: 8px;
+  position: relative;
+  z-index: 3;
+}
+
+#app .atlasMap:not(.flightMap) .mapTools .tab {
+  background: var(--leaf);
+  padding: 3px;
+  border-radius: 14px;
+  margin: 0;
+  width: 100%;
+}
+
+#app .atlasMap:not(.flightMap) .mapTools .tab button {
+  min-height: 34px;
+  border-radius: 11px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+#app .atlasMap:not(.flightMap) .mapTools .tab button.on {
+  background: #ffffff;
+  color: var(--pine) !important;
+  font-weight: 650;
+  box-shadow: 0 2px 6px rgba(24, 52, 42, 0.08);
+}
+
+#app .atlasMap:not(.flightMap) .mapSearch {
+  background: var(--sand);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 3px 11px;
+  color: var(--char);
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+#app .atlasMap:not(.flightMap) .mapSearch:focus-within {
+  background: #ffffff;
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px rgba(34, 104, 81, 0.09);
+}
+
+#app .atlasMap:not(.flightMap) .mapSearch input {
+  min-height: 30px;
+  font-size: 0.92rem;
+}
+
+#app .atlasMap:not(.flightMap) .mapMatches:not([hidden]) {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+#app .atlasMap:not(.flightMap) .mapLocators {
+  gap: 6px 8px;
+  margin-top: 0;
+  align-items: center;
+}
+
+#app .atlasMap:not(.flightMap) .mapLocators button {
+  background: var(--leaf);
+  color: var(--char);
+  border-radius: 9999px;
+  padding: 0 11px;
+  min-height: 32px;
+  font-size: 0.84rem;
+  font-weight: 550;
+  transition: background-color 160ms ease-out;
+}
+
+#app .atlasMap:not(.flightMap) .mapLocators button:not(:disabled):hover {
+  background: #e3e5e8;
+}
+
+#app .atlasMap:not(.flightMap) .mapLocators button:disabled {
+  background: #f5f5f6;
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+#app .atlasMap:not(.flightMap) .mapComplete {
+  margin-left: auto;
+  background: #dcf4e7;
+  color: #175c40;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 9999px;
+}
+
+/* Soft botanical-cartography skill-tree canvas */
+#app .atlasMap:not(.flightMap):not(.linear) .graph {
+  background: #fafafa;
+}
+
+#app .atlasMap:not(.flightMap):not(.linear) .graph::before {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#e2e3e5 1px, transparent 1px) center / 22px 22px;
+  mask-image: linear-gradient(transparent 0%, #000 14%, #000 84%, transparent 100%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+#app .atlasMap:not(.flightMap):not(.linear) .graph::after {
+  display: none;
+  content: "";
+  position: absolute;
+  inset: auto 0 -4% 0;
+  height: 54%;
+  background: url(valley.svg) center bottom / 100% auto no-repeat;
+  opacity: 0.2;
+  mask-image: linear-gradient(transparent 14%, rgba(0, 0, 0, 0.9) 100%);
+  pointer-events: none;
+}
+
+/* Precision luminous skill-tree edges */
+#app .atlasMap:not(.flightMap) .edges > path {
+  stroke: #b9bdc3;
+  stroke-width: 1.9;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+  transition: stroke 200ms ease-out;
+}
+
+#app .atlasMap:not(.flightMap) .edges > path.crossed {
+  stroke: #525760;
+  stroke-width: 2.3;
+  stroke-dasharray: none;
+  filter: none;
+}
+
+/* Medallion nodes */
+#app .atlasMap:not(.flightMap) .orbit {
+  gap: 7px;
+  cursor: pointer;
+}
+
+#app .atlasMap:not(.flightMap) .orbit i {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  color: #656971;
+  border: 1.5px solid #cdd0d5;
+  box-shadow: none;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease-out;
+}
+
+#app .atlasMap:not(.flightMap) .orbit.passed i {
+  background: #e7e9ec;
+  color: #30343a;
+  border: 1.75px solid #878c95;
+  box-shadow: none;
+}
+
+#app .atlasMap:not(.flightMap) .orbit.here i {
+  width: 50px;
+  height: 50px;
+  background: var(--pine);
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 4px #dce0e4;
+}
+
+#app .atlasMap:not(.flightMap) .orbit.selected i {
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 5.5px #5a5f67;
+}
+
+#app .atlasMap:not(.flightMap) .orbit strong {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  border-radius: 10px;
+  padding: 4px 9px;
+  font-size: 0.84rem;
+  line-height: 1.32;
+  color: var(--char);
+  box-shadow: none;
+  max-width: 100%;
+}
+
+#app .atlasMap:not(.flightMap) .orbit.selected strong {
+  background: #ffffff;
+  color: var(--char);
+  box-shadow: none;
+}
+
+#app .atlasMap:not(.flightMap) .orbit em {
+  top: -7px;
+  right: 8px;
+  background: #fef0d3;
+  color: #7c4510;
+  border: 1px solid #f4d79f;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+}
+
+/* Floating zoom capsule */
+#app .atlasMap:not(.flightMap) .zoom {
+  right: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--fine);
+  border-radius: 16px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+#app .atlasMap:not(.flightMap) .zoom button {
+  color: var(--char);
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+}
+
+#app .atlasMap:not(.flightMap) .zoom button + button {
+  border-top: 1px solid var(--fine);
+}
+
+#app .atlasMap:not(.flightMap) .zoom button:hover {
+  background: var(--leaf);
+}
+
+/* Elevated bottom node dock */
+#app .atlasMap:not(.flightMap) .mapDock {
+  border-radius: 24px 24px 0 0;
+  padding: 14px 18px calc(15px + env(safe-area-inset-bottom));
+  background: #ffffff;
+  box-shadow: 0 -1px 0 var(--fine);
+  position: relative;
+  z-index: 3;
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle {
+  gap: 8px;
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle span {
+  background: var(--leaf);
+  color: var(--char);
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle span[data-status="正在练"] {
+  background: #fef3d6;
+  color: #82520b;
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle span[data-status="已通过"] {
+  background: #e7e9ec;
+  color: #353940;
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle span[data-status="待解锁"] {
+  background: var(--leaf);
+  color: var(--muted);
+}
+
+#app .atlasMap:not(.flightMap) .dockTitle h3 {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--char);
+}
+
+#app .atlasMap:not(.flightMap) .mapGoal {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+#app .atlasMap:not(.flightMap) .mapActions {
+  margin-top: 12px;
+  gap: 10px;
+}
+
+#app .atlasMap:not(.flightMap) .mapActions .primary {
+  background: var(--pine);
+  color: #ffffff;
+  border-radius: 14px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#app .atlasMap:not(.flightMap) .mapActions .primary:hover {
+  background: #383c43;
+}
+
+#app .atlasMap:not(.flightMap) .mapActions .mapMore:not(.primary) {
+  background: var(--leaf);
+  color: var(--char);
+  border-radius: 14px;
+  padding: 0 14px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+#app .atlasMap:not(.flightMap) .mapActions .mapMore:not(.primary):hover {
+  background: #e3e5e8;
+}
+
+/* Linear timeline view polish */
+#app .atlasMap:not(.flightMap).linear {
+  background: #f6f7f3;
+}
+
+#app .atlasMap:not(.flightMap) .timeline {
+  padding: 14px 16px 20px;
+}
+
+#app .atlasMap:not(.flightMap) .timeline h2 {
+  font-size: 18px;
+  font-weight: 650;
+  margin: 2px 4px 12px;
+  color: var(--char);
+}
+
+#app .atlasMap:not(.flightMap) .timeline .step {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 8px rgba(24, 52, 42, 0.04);
+}
+
+#app .atlasMap:not(.flightMap) .timeline .step:not(:last-child):after {
+  left: 30px;
+  top: calc(100% - 6px);
+  height: 14px;
+  border-left: 2px solid #cfe0d6;
+}
+
+#app .atlasMap:not(.flightMap) .timeline .step.selected {
+  background: #e9f4ee;
+  box-shadow: 0 3px 12px rgba(34, 104, 81, 0.1);
+}

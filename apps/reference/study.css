@@ -21,6 +21,11 @@
   padding: 5px 0;
 }
 .studyPanel input { flex: 0 0 auto; }
+.studyPanel input[type="radio"] { accent-color: var(--char, #25282c); }
+.studyPanel :focus-visible {
+  outline: 2px solid var(--char, #25282c);
+  outline-offset: 2px;
+}
 .studyActions {
   display: flex;
   flex-wrap: wrap;
@@ -30,4 +35,14 @@
   min-height: 44px;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.studyPanel button.lite {
+  background: #fff;
+  border: 1px solid var(--fine);
+  color: var(--char);
+  box-shadow: none;
+}
+.studyPanel button.primary { box-shadow: none; }
+.studyPanel .studyActions button {
+  max-width: 100%;
 }

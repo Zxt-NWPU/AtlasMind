@@ -25,8 +25,16 @@ const verdict = {
   assisted: "借助提示完成",
 };
 function attemptVerdict(r) {
-  if (r.skill_result && r.outcome === "pass")
-    return r.skill_result.case === "rhythm" ? "已完成对照" : "本题答对";
+  if (r.skill_result) {
+    const result = r.skill_result.result || r.outcome;
+    if (r.skill_result.case === "rhythm")
+      return "节拍自述" + (result === "retry" ? "待补充" : "已记录") + "，不代表演奏达标";
+    if (result === "assisted" || (result === "pass" && (r.helped || r.skill_result.helped)))
+      return "本题借助提示完成";
+    if (result === "pass") return "本题独立答对";
+    if (result === "retry") return "本题还需练习";
+    return "本次专项结果";
+  }
   return (r.rehearsal || r.exercise?.rehearsal) && r.outcome === "pass"
     ? "本次达标"
     : verdict[r.outcome];
@@ -277,10 +285,15 @@ function withRefs(r, i) {
     )
     .join("");
 }
-function chatMessage(content, own = false) {
+function chatMessage(content, own = false, turn = null) {
   if (!content) return "";
   const name = own ? account?.name || "我" : s.name || "私教";
+  const avatar = own
+    ? `<span class="senderInitial" aria-hidden="true">${esc(Array.from(name)[0] || "我")}</span>`
+    : s.picture || Number.isInteger(s.avatar) ? portraitOf(s, 24) : icon("user", 22);
   return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}" role="group" aria-label="${esc(name)}">
+    <div class="messageSender"><span class="senderIdentity" aria-hidden="true">${avatar}<span class="senderName">${esc(name)}</span></span>
+      ${turn ? chatReplyMenu(turn) : ""}</div>
     <div class="messageBody">${content}</div>
   </div>`;
 }
@@ -293,11 +306,9 @@ function replyTools(r, i) {
     ${r.sources?.length ? `<button class="refs" onclick="sources(${i})">${r.sources.length} 份资料</button>` : ""}
   </div>`;
 }
-function chatReplyMenu(i) {
-  const id = esc(s.history[i].id);
+function chatReplyMenu(turn) {
+  const id = esc(turn);
   return `<div class="replyActions">
-    <button type="button" aria-label="朗读回复" data-turn="${id}" onclick="speak(historyIndex(this.dataset.turn),this)">${icon("speaker",19)}</button>
-    <button type="button" aria-label="复制回复" data-turn="${id}" onclick="copyReply(historyIndex(this.dataset.turn))">${icon("copy",18)}</button>
     <button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${id}" onclick="messageOptions(this.dataset.turn)">${icon("more",19)}</button>
   </div>`;
 }
@@ -356,7 +367,7 @@ function messageOptions(turn) {
       '查看参考资料（' + r.sources.length + '）</button>' : "") +
     trace(r, i) +
     (r.outcome ? '<button class="chatMenuRow" data-msg-action="practice">' + icon("book", 18) + '练习详情</button>' : "") +
-    (typeof evidenceMenuItem === "function" ? evidenceMenuItem(i) : "") +
+    (!r.skill_result && typeof evidenceMenuItem === "function" ? evidenceMenuItem(i) : "") +
     (r.command === "hint" && r.question ? '<details class="messageTask"><summary>查看原题</summary><p>' +
       esc(r.question) + '</p></details>' : "") + '</div>');
   const panel = $(".sheet");
@@ -415,14 +426,14 @@ function lesson(r, i, inChat = false) {
     ? `<div class="level">${outcome}</div>`
     : "";
   const reply = inChat
-    ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}"><div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div><div class="replyBar">${chatReplyMenu(i)}${replyContext(r)}</div>${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
+    ? `<article class="response" data-message-index="${i}" data-message-id="${esc(r.id)}">${r.skill_result ? header : ""}<div class="reply" title="长按或右键打开消息操作">${withRefs(r, i)}</div><div class="replyBar">${replyContext(r)}</div>${adjustmentLink(r)}${typeof projectMessageEntry === "function" ? projectMessageEntry(i) : ""}</article>`
     : `<article class="response">${header}${details}<div class="reply">${withRefs(r, i)}</div>
       ${feedback}${strategyView(r, i)}${practiceActions(r, i)}${historyFixedActions(r)}${replyTools(r, i)}</article>`;
   const artifact = r.artifact
       ? `<button class="file" onclick="showDoc(${i})">${icon("book")}<span>${esc(r.artifact.title)}</span>${icon("next", 18)}</button>`
       : "";
   return inChat
-    ? chatMessage(materials + answer, true) + chatMessage(reply + artifact)
+    ? chatMessage(materials + answer, true) + chatMessage(reply + artifact, false, r.id)
     : materials + question + task + answer + reply + artifact;
 }
 function sources(i, focus) {
@@ -569,9 +580,30 @@ function helpAt(i) {
 }
 function startSkill(i) {
   const entry = s.practice_shortcuts?.[i];
-  if (!entry || s.pending || s.exercise) return;
+  if (!entry) return;
+  if (s.pending || s.exercise) return toast("请先完成或暂停当前练习");
   closeSheet();
   act("talk", entry.command);
+}
+function chatPhotoCapture() {
+  if (!accepts("photo")) return;
+  closeSheet();
+  const input = document.createElement("input"), target = basket();
+  input.type = "file";
+  input.accept = "image/*";
+  input.setAttribute("capture", "environment");
+  input.onchange = () => attach(input.files, target);
+  input.click();
+}
+function chatAttachmentMenu() {
+  const items = [
+    ["photo", "照片", "photo"], ["folder", "文件", "docs"],
+    ["wave", "音频", "sound"], ["film", "视频", "film"],
+  ];
+  return `<div class="uploadTools">${items.filter(([, , kind]) => accepts(kind)).map(([symbol, label, kind]) =>
+    `<button type="button" onclick="choose('${kind}')">${icon(symbol, 22)}${label}</button>`
+  ).join("")}${accepts("photo") ? `<button type="button" onclick="chatPhotoCapture()">${icon("photo", 22)}拍摄</button>` : ""}
+    <button type="button" onclick="recordVoice()">${icon("mic", 22)}录音</button></div>`;
 }
 function toolsMenu() {
   const ex = s.exercise, last = s.history.at(-1);
@@ -593,7 +625,7 @@ function toolsMenu() {
   sheet(
     "更多工具",
     `<div class="chatMenu">
-      <section aria-label="发送附件">${uploadTools(false)}</section>
+      <section aria-label="发送附件">${chatAttachmentMenu()}</section>
       <section aria-label="练习"><div class="chatMenuGrid">${practice}</div>
         <details><summary>${icon("folder",20)}更多练法</summary><div class="chatMenuGrid">
           ${(s.practice_shortcuts || []).map(({case: key}, i) => {

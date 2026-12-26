@@ -329,7 +329,7 @@ function graphView(focus, all) {
   const latest = s.history.at(-1);
   const trace = mapMode === "trace";
   let trails = "", aircraft = "";
-  const animate = latest?.outcome === "pass" && !latest.review &&
+  const animate = latest?.outcome === "pass" && !latest.review && !latest.skill_result &&
     animatedMapCompletions.get(cid) !== latest.id &&
     !mapStill();
   let animated = false, edges = "", nodes = "";
@@ -448,7 +448,7 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
           <button aria-label="放大" onclick="scaleBy(1.35)">${icon("add",21)}</button></div>`}
       </div>
       <section class="mapDock">
-        <div class="mapMeta"><span>${mode==="trace" ? node(traceGoal).requires.length ? "先修路径" : "后续路径" : statusOf(focus)}</span>
+        <div class="mapMeta"><span data-status="${statusOf(focus)}">${mode==="trace" ? node(traceGoal).requires.length ? "先修路径" : "后续路径" : statusOf(focus)}</span>
           ${mode==="trace" ? flightControls(focus) : `
           <div class="mapProgress" role="progressbar" aria-label="已通过节点" aria-valuenow="${s.done.length}" aria-valuemin="0" aria-valuemax="${s.route.length}"><i style="width:${100*s.done.length/s.route.length}%"></i></div>${s.done.length}/${s.route.length}`}
         </div>

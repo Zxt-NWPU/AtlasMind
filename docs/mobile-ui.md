@@ -72,3 +72,11 @@
 ## 第 21 轮 · 离开小课再回来
 
 核对了 [OPPO 服务接入准备](https://open.oppomobile.com/documentation/page/info?id=13572)、[OPPO 任务模板](https://open.oppomobile.com/documentation/page/info?id=13567)、[Android 通知授权时机](https://developer.android.com/develop/ui/compose/notifications/notification-permission)和[实时活动的适用条件](https://developer.android.com/develop/ui/views/notifications/live-update)。仅在用户开始小课后显示设备入口。用低打扰普通通知保留“返回练习”，拒绝权限就退回应用内。锁屏隐藏通知内容。通知点击恢复原题前重新核对有效期、账号和练习，暂停和退出马上撤下。未获准前，OPPO 的模板仅用于离线联调。
+
+## Issue 16 · 白灰界面
+
+合入最新远端后的兼容修复、正式快捷选项接口与最终测试结果见[统一收尾记录](issue16-final.md)。
+
+本轮实际核对[豆包手机对话及返回截图](https://mbzhu.net/frontend/web/index.php?id=218&r=site/datashow)、[附件操作说明](https://post.smzdm.com/p/a5ren9wl/)和[长按操作说明](https://www.douyin.com/shipin/7642533656728913935)。采用白底、深灰文字、浅灰分隔和按需展开的工具。参考状态、修改前后截图及验收见[对话与界面](issue16-ui.md)、[专项练习](issue16-skills.md)、[小课连续性](issue16-continuity.md)。后两项由对应分组维护。
+
+地图节点另核对 [Duolingo 路径设计](https://blog.duolingo.com/new-duolingo-home-screen-design/)和[新课、已完成节点截图](https://blog.duolingo.com/ways-to-practice-in-duolingo/)。点击节点后按状态给出动作，保留 AtlasMind 的定位和状态属性。

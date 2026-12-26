@@ -50,24 +50,26 @@ def run(page, base, guide, width):
     if guide == "pitch":
         assert page.get_by_text("模拟答辩 ·", exact=False).count()
         assert page.get_by_role("button", name="附件").count()
+        assert not errors, errors
         return
     assert not page.get_by_role("button", name="附件").count()
+    expected = ["个百分点", "%"] if guide == "paper" else ["连上了", "停了", "没试"]
+    assert page.locator(".caseChoices button").all_text_contents() == expected
     if guide == "paper":
-        page.locator("#answer").fill("10")
-        click("%")
+        page.locator("#answer").fill("10%")
         click("回答")
         page.locator(".coachAnswer").wait_for()
         assert page.locator("#helped").is_checked()
-        page.locator("#answer").fill("10")
-        click("个百分点")
+        page.locator("#answer").fill("10个百分点")
         assert page.locator("#answer").input_value() == "10个百分点"
-        assert not page.locator("#answer").evaluate("el => el === document.activeElement")
+        # Typing stays editable; only an explicit shortcut may dismiss the keyboard.
+        assert page.locator("#answer").evaluate("el => el === document.activeElement")
     else:
-        click("连上了")
+        page.locator("#answer").fill("连上了")
         click("回答")
         page.locator(".coachAnswer").wait_for()
         assert "右手" in page.locator(".livePaper>h2").inner_text()
-        click("停了")
+        page.locator("#answer").fill("停了")
     shot(guide + "-retry")
     click("回答")
     again = "换一题" if guide == "paper" else "再试一次"

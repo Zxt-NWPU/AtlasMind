@@ -34,5 +34,6 @@
 
 - 私教视图可能带有 practice_shortcuts。条目含 case 和 command。界面将前者映射为短名称，用普通 talk 提交后者作为 text。不得提交自造的题面、标准答案和技能标识。保留原请求编号与会话 revision，响应丢失时只核对回执。
 - 活动题的 case_kind 可以是 defense、points、relative 或 rhythm。前者允许稿件和附件，另外三类为文字短答。comparison 内的 metric、values 和 prefix 用于同尺度条形图。图表不可用时回退完整 prompt。提交时继续核对 exercise_id。只有点击回答才发送。
+- 新签发的数值与节拍专项带有可选的 input_options 字符串数组，由服务端冻结在原题及 issued 快照中，并随续题、提示、恢复返回。客户端只展示接口中的枚举；点选只编辑草稿，提交仍需用户确认。它不包含数值答案，也不替代答题或改变评分。旧题没有该字段时保留文字输入，不在客户端补造选项。
 - 历史和日记的 skill_result 可能为空。scope 为 case_only 时，本题成绩不代表节点达标。以服务端 done 和 mastery 为准。继续练习先请求最新会话，避免覆盖在做的题。
 - 读取当前小课动态使用登录态 GET /api/coaches/{cid}/live-activity。不得在系统层展示原题和用户身份。详见[活动生命周期与过期处理](../docs/oppo-live.md)及[教学引擎说明](../docs/teaching-engine.md)。

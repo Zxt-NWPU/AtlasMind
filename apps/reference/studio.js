@@ -284,7 +284,7 @@ async function openEntry(i) {
       `<main class="chat journalPost">
         ${row.reference && row.reference.status !== "active" ? '<p role="status">依据已变化，原作仅供历史回看。</p>' : ""}
         ${lesson(row, idx)}
-        ${row.outcome ? `<button class="lite" onclick="openEvidence(cid,'${row.id}',()=>openEntry(${i}))">查看作答依据</button>` : ""}
+        ${row.outcome && !row.skill_result && row.reference?.status === "active" && row.reference?.quotable === true ? `<button class="lite" onclick="openEvidence(cid,'${row.id}',()=>openEntry(${i}))">查看作答依据</button>` : ""}
         ${row.project_offer ? `<button class="lite" onclick="openProjectOffer('${row.id}',()=>openEntry(${i}))">查看实战提议</button>` : ""}
         ${mapLink(cid, row.node, null, row.scope)}<button class="primary" onclick="chat()">回到对话</button></main>`,
   );
