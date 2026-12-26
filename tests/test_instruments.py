@@ -122,9 +122,26 @@ def test_mcp_transport():
                 "calendar_events",
                 "inspect_record",
                 "compare_readings",
+                "match_resources",
+                "select_probe",
             }
             prompts = {p.name for p in (await session.list_prompts()).prompts}
             assert {"coach_review", "review_changes", "follow_up"} == prompts
+            links = await session.call_tool(
+                "match_resources", dict(topics=["休止后的再进入"])
+            )
+            assert not links.isError and "www.w3.org" in str(links.content)
+            probe = await session.call_tool(
+                "select_probe",
+                dict(
+                    causes=["节拍", "换弦"],
+                    questions=[
+                        dict(question="单弦也会停吗？", yes=[0.9, 0.1]),
+                        dict(question="喜欢这首曲子吗？", yes=[0.5, 0.5]),
+                    ],
+                ),
+            )
+            assert not probe.isError and "单弦也会停吗" in str(probe.content)
             record = "TP=37，FP=8，FN=11。讲了120个词，用时45秒"
             report = await session.call_tool("inspect_record", dict(record=record))
             assert (

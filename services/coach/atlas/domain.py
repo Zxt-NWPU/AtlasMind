@@ -199,7 +199,16 @@ class AdjustmentIntent(Record):
     target: Short | None = None
 
 
+class NodeSources(Record):
+    node: Key
+    sources: list[Annotated[StrictInt, Field(ge=1)]] = Field(min_length=1, max_length=3)
+    focus: Short | None = None
+
+
 class Decision(Record):
+    node_sources: list[NodeSources] = Field(default_factory=list, max_length=80)
+    _materials: dict = PrivateAttr(default_factory=dict)
+    _probe: bool = PrivateAttr(default=False)
     temporary: list[AdjustmentIntent] = Field(default_factory=list, max_length=3)
     project: dict | None = None
     routine: Routine | None = None
@@ -427,6 +436,7 @@ def install(s, plan):
     before = s["plan"]
     scopes = s.setdefault("scopes", {})
     if before:
+        s["_previous_library"] = s.get("_library", {})
         s["previous"] = {
             k: deepcopy(s[k]) for k in ("plan", "done", "skipped", "route", "scopes")
         }
@@ -447,6 +457,9 @@ def install(s, plan):
         for n in plan.nodes
     }
     s.update(plan=plan.model_dump(), route=plan.route(), exercise=None, pending=None)
+    s["_library"] = {
+        k: v for k, v in s.get("_library", {}).items() if k in s["scopes"].values()
+    }
     locate(s)
     if exercise and exercise["node"] == s["current"] and s["current"] in carry:
         s["exercise"] = exercise
@@ -593,8 +606,10 @@ def control(s, t):
         return "已恢复全局偏好。"
     if c in ("confirm", "cancel"):
         check(s["pending"], "当前没有待确认的变更")
+        materials = s.pop("_pending_library", {})
         if c == "confirm":
             install(s, Plan.model_validate(s["pending"]))
+            store_materials(s, materials)
         s["pending"] = None
         return (
             "已更换路线，之前的作品仍可查看。" if c == "confirm" else "保留原来的路线。"
@@ -602,6 +617,7 @@ def control(s, t):
     if c == "undo":
         check(s["previous"] and not s["pending"], "当前没有可撤销的调整")
         s.update(s["previous"])
+        s["_library"] = s.pop("_previous_library", {})
         s.update(previous=None, exercise=None)
         locate(s)
         return "恢复到了调整前的路线。"
@@ -616,6 +632,16 @@ def control(s, t):
         s.update(previous={"skipped": prev}, exercise=None)
         return "先试另一项，跳过的任务会保留。"
     raise ValueError("未知操作")
+
+
+def store_materials(s, materials):
+    for node_id, links in materials.items():
+        scope = s["scopes"][node_id]
+        library = s.setdefault("_library", {})
+        seen = {r["url"] for r in links}
+        library[scope] = (
+            links + [r for r in library.get(scope, []) if r["url"] not in seen]
+        )[:6]
 
 
 def apply(s, t, d, profile, media=None):
@@ -650,6 +676,8 @@ def apply(s, t, d, profile, media=None):
                 "查资料只能讲解指定节点",
             )
         row.update(reply=d.reply, suggestions=d.suggestions)
+        if d._probe:
+            row["_probe"] = True
         if (
             d.routine
             and t.command == "talk"
@@ -784,7 +812,8 @@ def apply(s, t, d, profile, media=None):
             row["issued"] = public_exercise(s["exercise"])
         if s["plan"] and t.command == "talk":
             row["focus"] = (
-                t.resource_node
+                t.topic_node
+                or t.resource_node
                 or t.review_node
                 or (s["exercise"] or {}).get("node")
                 or s["current"]
@@ -802,5 +831,10 @@ def apply(s, t, d, profile, media=None):
                 s["teaching"] = d.teaching
         if d.personal and not t.resource_node:
             s["personal"] = d.personal
+        if d._materials:
+            if s["pending"]:
+                s["_pending_library"] = d._materials
+            else:
+                store_materials(s, d._materials)
     s["history"].append(row)
     s["revision"] += 1

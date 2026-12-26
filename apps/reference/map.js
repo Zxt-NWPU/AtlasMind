@@ -470,13 +470,15 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
         el.animate([{opacity:.45,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:175,easing}));
   }
 }
-function askNode(id) {
+function askNode(id, reading = false) {
   if (busy || !node(id) || s.pending) return;
   mapCommit();
   chat();
   const field = $("#text");
   if (field) {
-    const prompt = "帮我讲讲「" + node(id).title + "」";
+    const prompt = reading
+      ? "请结合我之前的尝试，带我跟着「" + node(id).title + "」的节点资料练一步。"
+      : "帮我讲讲「" + node(id).title + "」";
     const draft=field.value.startsWith(prompt) ? field.value : prompt + (field.value ? "\n" + field.value : "");
     if (draft.length > field.maxLength) return toast("草稿太长了，请先精简几句");
     field.value = draft;

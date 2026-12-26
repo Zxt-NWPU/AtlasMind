@@ -1,6 +1,8 @@
 # AtlasMind
 
-[多工具复测与竞品对照](docs/evidence-24.md) · [Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [早期教学实测](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md)
+[节点资料与诊断追问](docs/node-readings.md) · [多工具复测与竞品对照](docs/evidence-24.md) · [Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [早期教学实测](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md)
+
+打开知识地图，点节点进入详情。点资料标题打开原站，点「跟着练」把当前节点带入对话。自建私教可以直接说“我会基础语法，想用 pandas 分析订单。帮我安排三步，配官方文档和练法。”
 
 试试把同一次作业中的多个问题交给私教。例如“TP=37，FP=8，FN=11。讲了120个词，用时45秒。请分别核对正类 F1 和平均语速。”下次发来同口径数据时，补一句“对照上次复测两个指标”。在对话中点「查看复算」可以核对两次输入、算法与读数。
 

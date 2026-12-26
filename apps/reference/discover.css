@@ -1219,6 +1219,47 @@ nav button.on svg {
 .studyKit {
   scroll-margin-bottom: 80px;
 }
+.nodeReadings {
+  margin: 16px 0;
+  padding: 0 16px;
+  background: #f5f7fa;
+  border-radius: 19px;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  color: #283449;
+}
+.nodeReadings a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #214f95;
+  text-decoration: none;
+  line-height: 1.5;
+  padding: 14px 0;
+}
+.nodeReadings a span span { display: block; color: #52637a; }
+.nodeReadings a svg { flex: none; }
+.nodeReadings a:hover b, .nodeReadings a:focus-visible b { text-decoration: underline; }
+.readActions { display: flex; align-items: flex-start; flex-wrap: wrap; }
+.readActions:has(> *) { border-top: 1px solid #dde3eb; padding: 5px 0; }
+.readActions details { flex: 1 0 8em; min-width: 0; }
+.readActions details[open] { flex-basis: 100%; }
+.readActions summary { cursor: pointer; line-height: 44px; }
+.readActions p { margin: 4px 0 12px; line-height: 1.6; }
+.readActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: white;
+  border-radius: 24px;
+  margin-left: auto;
+  font-size: inherit;
+  color: #214f95;
+}
 
 .stageEnd {
   text-align: center;

@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  external: "M13 4h7v7M20 4 9 15M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",
   pause:"M8 6v12m8-12v12",
   plusCircle:"M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM7.8 12h8.4M12 7.8v8.4",
   history:"M3 11a9 9 0 1 1 2.7 7.5M3 5v6h6M12 7v5l3 2",

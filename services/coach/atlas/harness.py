@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from .domain import Record, check
+from . import probes
 from .retrieval import rank_documents, terms
 from .skill_flow import Compose
 
@@ -155,6 +156,9 @@ class Route(Record):
     also_measure: list[str] = Field(default_factory=list, max_length=2)
     reference: str | None = Field(default=None, max_length=48)
     inspect_attempts: bool = False
+    inspect_materials: bool = False
+    probe: probes.Options | None = None
+    public_catalogues: list[str] = Field(default_factory=list, max_length=2)
     quick_question: str | None = Field(default=None, max_length=100)
 
 
@@ -225,6 +229,20 @@ def plan(c, model, agent, data, activity):
     )
     activity("正在选择练法" if agent.workspace else "正在梳理目标")
     routing = ROUTER
+    if "select_probe" in agent.available() and not agent.short_check:
+        routing += """
+若学员要求先区分几种卡住原因，选择 intent=probe，优先附 probe，不发记录单。probe 为 {"causes":["原因一","原因二"],"questions":[{"question":"包含操作条件的独立是非问句？","yes":[0.9,0.1],"seconds":15},{"question":"另一种短验证？","yes":[0.5,0.5],"seconds":20}]}。按实际情况估计每个原因下回答是的概率。仅在确实需要区分原因时给两种不同问法。"""
+    if data.get("last_probe"):
+        brief["last_probe"] = data["last_probe"]
+        routing += "\n若学员回应 last_probe，按这次真实回答重选 compose，不重复诊断。"
+    if agent.sources and not agent.short_check and not agent.exclusive:
+        brief["public_catalogues"] = list(agent.sources)
+        routing += "\n有需要核对的外部事实时，public_catalogues 可从提供的服务键中选一至两项。只填键，系统按原话中的公开标识读取。可配合资料、原作、测量和教法使用。"
+    if agent.target in agent.readable and not agent.short_check:
+        brief["reading_titles"] = [
+            r["title"] for r in agent.saved_sources[agent.target]
+        ]
+        routing += "\n用户想跟着节点资料练习时可选 inspect_materials=true，看阅读任务。可同时 inspect_attempts=true 结合之前薄弱点，按需组合 compose。"
     if not agent.short_check and (
         agent.cards or agent.instruments or agent.review_tools
     ):
@@ -275,13 +293,30 @@ def plan(c, model, agent, data, activity):
     except (ValueError, TypeError, IndexError, KeyError):
         return dict(status="重新依据原话决定，调度建议无效")
     result = dict(intent=route.intent)
+    if not agent.short_check and not agent.exclusive:
+        for name in route.public_catalogues:
+            if name in agent.sources and "read_reference" in agent.available():
+                result.setdefault("public_records", {})[name] = agent.run(
+                    c, dict(name="read_reference", arguments=json.dumps(dict(key=name)))
+                )
+                data.get("references", {}).pop(name, None)
+    if (
+        route.inspect_materials
+        and agent.target in agent.readable
+        and not agent.short_check
+    ):
+        result["materials"] = agent.run(
+            c, dict(name="read_node_sources", arguments="{}")
+        )
     if (
         route.inspect_attempts
         and agent.workspace
-        and agent.state.get("current")
+        and agent.target
         and not agent.short_check
     ):
-        result["attempts"] = agent.run(c, dict(name="read_attempts", arguments="{}"))
+        result["attempts"] = agent.run(
+            c, dict(name="read_attempts", arguments=json.dumps(dict(id=agent.target)))
+        )
     if (
         route.reference in agent.cards
         and "read_reference" in agent.available()
@@ -318,7 +353,17 @@ def plan(c, model, agent, data, activity):
         result["original"] = agent.run(
             c, dict(name="read_turn", arguments=json.dumps(dict(ref=route.read_ref)))
         )
-    if route.compose and flow:
+    if (
+        route.intent == "probe"
+        and route.probe
+        and "select_probe" in agent.available()
+        and not agent.short_check
+        and "measurement" not in result
+    ):
+        result["probe"] = agent.run(
+            c, dict(name="select_probe", arguments=route.probe.model_dump_json())
+        )
+    if route.compose and flow and not agent.selected_question:
         try:
             result["plan"] = agent.run(
                 c,
@@ -328,6 +373,7 @@ def plan(c, model, agent, data, activity):
             result["retry"] = "请按已有标准和可用教法重新调用 compose_skills"
     if (
         "measurement" not in result
+        and "probe" not in result
         and route.lab in labs
         and route.intent in ("practice", "probe")
     ):

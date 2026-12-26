@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr, ValidationError
 
 from . import (
+    node_library,
     review_kit,
     measurement_log,
     adjustments,
@@ -174,6 +175,7 @@ def read(con, user, cid):
 def coach_view(state):
     public = {k: v for k, v in state.items() if not k.startswith("_")}
     if state["plan"]:
+        public["node_resources"] = node_library.view(state)
         public["plan"] = {
             **state["plan"],
             "nodes": [

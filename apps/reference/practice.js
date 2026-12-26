@@ -168,6 +168,7 @@ function nodeLesson(id) {
     `<div class="lessonPane"><div class="lessonMeta">${icon("map", 16)} 第 ${s.route.indexOf(id) + 1} 步 · ${statusOf(id)} ${l ? "· " + l.minutes + " 分钟" : ""}</div>
  ${before.length ? `<div class="reqLine">先修 ${before.map((k) => `<button onclick="nodeLesson('${k}')">${esc(node(k).title)}</button>`).join("")}</div>` : ""}
  ${!$(".atlasMap") ? practiceMapLink(id) : ""}
+ ${nodeReadings(id)}
  ${(s.learning?.[id]?.gaps || []).map((gap, i) =>
    gap.source ? `<button class="mapGap" onclick="nodeGapEvidence('${id}',${i})">${icon("book", 16)}待巩固 · ${esc(gap.title)}${icon("next", 15)}</button>` :
      `<p class="mapGap">待巩固 · ${esc(gap.title)}</p>`
@@ -559,14 +560,35 @@ function growthLab() {
   const n = passedChallenges().length;
   return `<button class="growthHighlight" onclick="${n ? "achievements('growth')" : "lab()"}">${sticker(n ? 4 : 8, 38)}<span><b>${n ? "通过 " + n + " 次挑战" : "去训练室热身"}</b></span>${icon("next", 17)}</button>`;
 }
+function nodeReadings(id) {
+  const rows = s.node_resources?.[id];
+  if (!Array.isArray(rows) || !rows.length) return "";
+  const link = (r) => {
+    const label = esc(r.title) + " · " + esc(r.host);
+    return `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}（在新窗口打开）"><span><b>${esc(r.title)}</b><span>${esc(r.host)}</span></span>${icon("external", 19)}</a>`;
+  };
+  const hasTask = rows.some((r) => r.focus);
+  const practice = !s.pending && !s.exercise;
+  const title = rows.length > 1 ? "更多资料 · " + (rows.length - 1) : "阅读任务";
+  return `<section class="nodeReadings" aria-label="节点资料">
+    ${link(rows[0])}
+    <div class="readActions">
+      ${hasTask || rows.length > 1 ? `<details><summary>${title}</summary>
+        ${rows[0].focus ? `<p>${esc(rows[0].focus)}</p>` : ""}
+        ${rows.slice(1).map((r,i) => link(r) + (r.focus && r.focus !== rows[i].focus ? `<p>${esc(r.focus)}</p>` : "")).join("")}
+      </details>` : ""}
+      ${practice ? `<button onclick="askNode('${id}',true)">${icon("play", 18)}跟着练</button>` : ""}
+    </div></section>`;
+}
 function nodeMaterials(id, history) {
   const scope = s.scopes?.[id],
     note = s.notes?.[scope];
-  const refs = new Map();
+  const links = s.node_resources?.[id], refs = new Map();
+  const pinned = new Set(Array.isArray(links) ? links.map(r => r.url) : []);
   for (const row of history) {
-    if (!scope || scope !== row.scope) continue;
+    if (!scope || scope !== row.scope || row.created || row.proposal || row.changes) continue;
     row.sources?.forEach((x, k) => {
-      if (!refs.has(x.url)) refs.set(x.url, { title: x.title, i: row.i, k });
+      if (!pinned.has(x.url) && !refs.has(x.url)) refs.set(x.url, { title: x.title, i: row.i, k });
     });
   }
   return `<div class="studyKit">

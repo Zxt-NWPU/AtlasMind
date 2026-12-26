@@ -2,12 +2,28 @@
 
 from mcp.server.fastmcp import FastMCP
 from atlas.instruments import REGISTRY, measure, candidates
-from atlas import measurement_log
+from atlas import measurement_log, node_library, probes
 from atlas import handbook, practice_files, public_sources, review_kit
 import time
 import base64
 
 server = FastMCP("AtlasMind 教学测量")
+
+
+@server.tool()
+def match_resources(topics: list[str]) -> list[dict]:
+    """按节点主题批量匹配内置资料。编号只在本次返回内有效。"""
+    return node_library.match(node_library.Topics(topics=topics), [])
+
+
+@server.tool()
+def select_probe(
+    causes: list[str], questions: list[probes.Question], asked: list[str] | None = None
+) -> dict:
+    """从多个是非问题中选择一项。yes 按 causes 顺序给估计概率，asked 传已问过的原句。"""
+    return probes.choose(
+        probes.Options(causes=causes, questions=questions), asked or []
+    )
 
 
 @server.tool()

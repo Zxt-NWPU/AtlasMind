@@ -4,6 +4,12 @@
 
 ## 本轮参考
 
+### 节点内直接阅读
+
+- [Moodle 课程网址](https://docs.moodle.org/503/en/URL_resource) 将外部资源放在具体学习活动里。节点详情沿用同一入口，点标题直接打开原站，减少在对话里翻找引用的步骤。
+- [GOV.UK 链接](https://design-system.service.gov.uk/styles/links/) 用能单独读懂的标题表示目标，保留站点域名和外链图标，长标题换行，避免一排同名按钮。
+- [GOV.UK 详情展开](https://design-system.service.gov.uk/components/details/) 默认只显示最相关的资料，阅读任务与其他来源按需展开。展开后使用正文大小，节点原有练习入口保持可达。
+
 本轮查阅公开的手机界面截图、产品体验记录和官方帮助。没有登录第三方账号。外部界面只用于比对操作。
 
 | 页面或组件 | 参考 | AtlasMind 的取舍 |

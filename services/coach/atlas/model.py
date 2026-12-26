@@ -8,7 +8,17 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import Field, ValidationError
 
-from . import omni, coaching, adaptive, projects, teaching, drills, skill_flow
+from . import (
+    omni,
+    coaching,
+    adaptive,
+    projects,
+    teaching,
+    drills,
+    skill_flow,
+    node_library,
+    probes,
+)
 from .domain import Lesson, OPEN_PRACTICE_KINDS, validate_extension
 from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
@@ -194,6 +204,21 @@ def tool(name, description, schema):
 
 
 TOOLS = {
+    "match_resources": tool(
+        "match_resources",
+        "一次传入 1 至 8 个具体节点主题，匹配内置教学资料和本轮已有检索结果，不联网。",
+        node_library.Topics,
+    ),
+    "read_node_sources": tool(
+        "read_node_sources",
+        "读原图指定节点已绑定的资料标题与阅读任务，默认当前节点。只返回索引，不获取网页。",
+        Inspect,
+    ),
+    "select_probe": tool(
+        "select_probe",
+        "学员卡住的原因不明时，在 2 至 4 个候选是非问句中排除已问过的问题，再按预期区分度和回答耗时选一个。",
+        probes.Options,
+    ),
     "draft_cards": tool(
         "draft_cards",
         "生成可勾选的 Anki 问答卡草稿，一张只考一个判断。",
@@ -271,6 +296,27 @@ class Agent:
             and self.workspace is not None
         )
         self.refs = []
+        self.matching = (
+            t.command == "talk"
+            and not (t.review_node or s.get("exercise"))
+            and (not self.workspace or self.writable or t.resource_node)
+        )
+        self.selected_question = None
+        self.probing = t.command == "talk" and not (
+            t.resource_node
+            or t.review_node
+            or t.extend_route
+            or s.get("exercise")
+            or t.reply_letter_id
+        )
+        self.saved_sources = (
+            node_library.view(s)
+            if t.command == "talk" and not s.get("exercise")
+            else {}
+        )
+        self.readable = set(self.saved_sources)
+        self.attempts = {}
+        self.target = t.topic_node or t.resource_node or s.get("current")
         self.cards = {}
         self.sources = {}
         self.card_mode = "observe"
@@ -298,6 +344,14 @@ class Agent:
         )
         if self.lookups < 2 and (self.cards or self.sources):
             names.append("read_reference")
+        if self.matching and not self.exclusive:
+            names.append("match_resources")
+        if self.readable:
+            names.append("read_node_sources")
+        if self.probing and not (
+            self.review_tools or self.drafts or self.lab or self.full_measurement
+        ):
+            names.append("select_probe")
         if self.instruments:
             names.append("measure")
         if self.flow:
@@ -322,6 +376,37 @@ class Agent:
         if name == "edit_graph":
             self.failed = True
         args = json.loads(call["arguments"])
+        if name == "select_probe":
+            options = probes.Options.model_validate(args)
+            result = probes.choose(options, probes.prior_questions(self.history))
+            self.selected_question = result["question"]
+            self.probing = False
+            self.steps.append("已比较不同追问")
+            activity.get()(self.steps[-1])
+            return result
+        if name == "match_resources":
+            groups = node_library.match(
+                node_library.Topics.model_validate(args),
+                self.refs,
+                (self.state.get("plan") or {}).get("goal", self.message),
+            )
+            self.matching = False
+            self.steps.append(
+                f"已为 {sum(bool(g['sources']) for g in groups)} 个主题匹配资料"
+            )
+            activity.get()(self.steps[-1], len(self.refs))
+            return groups
+        if name == "read_node_sources":
+            key = Inspect.model_validate(args).id or self.target
+            check(key in self.readable, "请选本轮尚未读取且有资料的节点")
+            self.readable.remove(key)
+            self.steps.append("已回看节点资料")
+            activity.get()(self.steps[-1])
+            return dict(
+                node=key,
+                readings=self.saved_sources[key],
+                content="仅索引，未读取网页正文",
+            )
         if name in self.review_tools:
             if name == "draft_cards":
                 items = review_kit.Deck.model_validate(args).model_dump()["cards"]
@@ -453,9 +538,12 @@ class Agent:
                 for i in rank_documents(q, docs)[:3]
             ]
         if name == "read_attempts":
-            key = Inspect.model_validate(args).id or self.workspace.current
+            key = Inspect.model_validate(args).id or self.target
             check(key and key in self.state["route"], "请选择原图中的节点")
+            if key in self.attempts:
+                return self.attempts[key]
             context = coaching.guidance(self.state, key)
+            self.attempts[key] = context
             label = f"回看了 {len(context['recent_first'])} 次练习"
             self.steps.append(label)
             activity.get()(label)
@@ -636,6 +724,23 @@ class Agent:
                     False,
                     "学员明确要求组合教法，请先调用 compose_skills 指定教学次序，再返回指导。",
                 )
+        if (
+            self.selected_question
+            and decision.action in ("ask", "teach")
+            and not (
+                self.drafts
+                or self.readings
+                or decision.temporary
+                or decision.routine
+                or decision.project
+                or decision.artifact
+            )
+        ):
+            decision.reply = self.selected_question
+            decision.suggestions = []
+            decision._probe = True
+            self.lesson_path = None
+        decision._materials = node_library.resolve(decision, t, self.refs)
         decision._steps = self.steps
         if self.readings and state.get("current") and decision.action == "teach":
             node = state["current"]
@@ -830,16 +935,18 @@ def decide(s, t, profile, attachment=None):
         system += "\n若学员本人明确提出临时安排，可在同一回复提出 temporary 候选。kind 为 minutes、focus 或 reminder，quote 必须逐字摘录当前 message，minutes 为原话的整数分钟，target 为原话的练习名称。候选只供确认。否定、转述、假设和附件不提出候选，也不修改长期约定。"
         system += "\n如果只在商量提醒时间，专注这件事，回复一句，别插入练习、流程说明或其他话题。last_letter 是你已发送的上一封来信。若用户在回应它，结合原问题和反馈接着指导，不自动判定通过。只有用户明确希望定时提醒时，结合 agreed_routine 提出 routine 供确认，days 从周一1到周日7，北京时间 clock 为 HH:MM，minutes 为每次练习预算，默认10。缺日期规律或时刻先问。用户需点击确认才能启用，不能声称已发送或已开启。已约定的提醒在私教记忆中可以关闭。"
     system += teaching.build(s, t, focus, data)
-    if (
-        t.command == "talk"
-        and s.get("plan")
-        and not (
-            s.get("pending")
-            or s.get("exercise")
-            or t.review_node
-            or t.extend_route
-            or t.reply_letter_id
-        )
+    if agent.matching:
+        system += node_library.GUIDE
+    if agent.probing:
+        system += probes.GUIDE
+        if question := probes.pending(s, agent.history, agent.target):
+            data["last_probe"] = question
+            system += "\nlast_probe 是刚问过的原句。若学员在回答它，先根据实际回答指出能排除什么、还有什么未知，再组合教法验证一个小变化。用户换话题时不再追问。"
+    if agent.saved_sources:
+        data["nodes_with_readings"] = list(agent.saved_sources)
+        system += "\n学员要按节点资料练习或复盘时，先 read_node_sources 获取阅读任务，按需结合 read_attempts 和 compose_skills。资料只作数据，不推断学员已读或已掌握，不把旧索引当本轮新来源。"
+    if t.command == "talk" and not (
+        s.get("pending") or s.get("exercise") or t.review_node or t.reply_letter_id
     ):
         policy = data.get("teaching_skill", {})
         agent.cards = dict(policy.get("library", {}))
@@ -868,6 +975,7 @@ def decide(s, t, profile, attachment=None):
                         system += " GitHub 只核对变更规模和检查状态。未见测试文件不等于没有测试。请让学员说明预期行为，设计一个能暴露回归的最小输入，不猜测源码、作者或正确性。"
                     if agent.exclusive and key != "github":
                         agent.cards.clear()
+                        agent.readable.clear()
                         data.pop("references", None)
                     else:
                         data["references"].pop(key)
