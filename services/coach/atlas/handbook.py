@@ -25,6 +25,83 @@ UNITS = "https://www.nist.gov/pml/owm/metric-si/si-units"
 PLAIN = "https://digital.gov/guides/plain-language"
 RECALL = "https://www.learningscientists.org/blog/2016/6/23-1"
 CARDS = {
+    "rests": Card(
+        "音乐",
+        "休止后的再进入",
+        "休止符|空拍|漏拍|休止后",
+        "isolate_variable",
+        "休止占用时值，发声动作停下后内在拍点仍继续。",
+        "先按拍点默数休止，再只拍重新进入的一拍。",
+        "给出休止长度与下一次起音位置。",
+        "保持拍号，换一个休止位置再预测起音。",
+        "https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/rest/",
+    ),
+    "parametrize": Card(
+        "编程",
+        "把边界整理成用例表",
+        "参数化测试|pytest.mark.parametrize|测试用例表",
+        "scaffold",
+        "把变化的输入与预期行为成对列出，单个失败行应当可定位。",
+        "先写正常、空值、临界值三行，说明哪些前提相同。",
+        "每行都能单独指出失败条件和预期。",
+        "增加一行同一输入但不同配置的例子。",
+        "https://docs.pytest.org/en/stable/how-to/parametrize.html",
+    ),
+    "confusion": Card(
+        "数据",
+        "区分漏报和误报",
+        "混淆矩阵|误报|漏报|正类|F1分数|F1 值|TP\\s*[:=]",
+        "compare_quantities",
+        "精确率和召回率使用不同分母，F1 对漏报和误报都敏感。",
+        "固定正类，先标出漏报的位置，再只增加一个漏报。",
+        "说明哪些指标会变化和分母如何变。",
+        "交换正负类，指出还缺哪个计数。",
+        "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.precision_recall_fscore_support.html",
+    ),
+    "trial_flow": Card(
+        "科研",
+        "跟踪试验参与者",
+        "试验流程|随访脱落|失访率|CONSORT",
+        "defend_claim",
+        "分组时的人数和实际进入分析的人数可能不同。",
+        "从一项试验按组列出分配、随访和分析人数，保留未说明的缺口。",
+        "各组分母与排除原因能追溯到原文。",
+        "更换随访时点再核对分母。",
+        "https://www.consort-spirit.org/",
+    ),
+    "pacing": Card(
+        "表达",
+        "用录音检查停顿",
+        "语速|每分钟多少词|演讲停顿|讲了\\d+个词",
+        "observe",
+        "平均语速不足以确定听众在哪一句失去线索。",
+        "标出最密集的一句，再录一次，在关键信息前留停顿。",
+        "听者能复述停顿后的关键词。",
+        "换一名听者，在同样时长下重试。",
+        "https://www.toastmasters.org/resources/public-speaking-tips",
+    ),
+    "delayed": Card(
+        "学习方法",
+        "隔天独立重做",
+        "隔天独立|延迟重测|延迟复测|闭卷重做",
+        "transfer",
+        "刚看过解析后再做和隔天无提示重做要分开记录。",
+        "约定一次无提示重做，先写理由，再看答案。",
+        "能说明哪一步独立完成，哪一步借助提示。",
+        "换情境保留同一判据，检查旧错误是否复现。",
+        "https://www.learningscientists.org/blog/2016/7/21-1",
+    ),
+    "hit_target": Card(
+        "产品设计",
+        "检查相邻点击区域",
+        "点按区域|点击热区|触控目标|误触",
+        "isolate_variable",
+        "图标可见尺寸和实际可点击区域可能不同。",
+        "标出两个真实点击区域，保持图标不变，只调整间距。",
+        "报告目标尺寸、相邻间距和误触发生位置。",
+        "换成窄屏并放大字体，再查一次相邻操作。",
+        "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+    ),
     "regression": Card(
         "编程",
         "找一个会失败的输入",
@@ -462,6 +539,8 @@ def recommend(task, message, limit=3):
         return [r[0] for r in sorted(scores, key=lambda x: (-x[1], -x[2]))]
 
     explicit = rank(message)
+    # A delivery format like Anki should not crowd a second subject out of the shortlist.
+    explicit.sort(key=lambda key: CARDS[key].field == "学习方法")
     prior = rank(task)
     fields = {CARDS[k].field for k in explicit} - {"学习方法"}
     selected = explicit + [k for k in prior if not fields or CARDS[k].field in fields]

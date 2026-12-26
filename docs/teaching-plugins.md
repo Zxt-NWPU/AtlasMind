@@ -2,6 +2,8 @@
 
 第 23 轮已接入 [Anki、日历、GitHub 和对比度测量](practice-integrations.md)。本页保留第 22 轮的实验基线。
 
+第 24 轮增加语速、F1 和[多指标复测](evidence-24.md)。MCP 客户端可先调用 inspect_record 获取候选，再选择 speech_pace 或 classification 等指标。复测时 compare_readings 接收 method、previous 和 current，要求两条原始记录基准可比。follow_up 提示模板把复测接到换例练习和导出。当前 15 个工具、2 个资源、3 个提示模板。
+
 ## 可以在私教对话里直接试
 
 | 输入或操作 | 预期行为 | 不足时怎么办 |

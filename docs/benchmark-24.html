@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AtlasMind · 同题实测</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#192234;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;background:white}
+main{width:min(100%,880px);margin:auto;padding:clamp(16px,4vw,48px)}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid;padding-bottom:13px}
+header b{display:flex;align-items:center;gap:9px}
+svg{width:30px;color:#315cbb}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.28;margin:32px 0 14px}
+h2{margin:32px 0 12px;font-size:22px}
+p{margin:10px 0;overflow-wrap:anywhere;white-space:pre-line}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 16px}
+button,summary{font:inherit;cursor:pointer;min-height:44px}
+button{background:#f1f3f7;color:inherit;border:0;border-radius:24px;padding:7px 15px}
+button[aria-pressed=true]{background:#192234;color:white}
+:focus-visible{outline:3px solid #3164c6;outline-offset:3px}
+table{font:inherit;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:13px 6px;border-bottom:1px solid #e3e7ed}
+th:first-child{text-align:left;font-weight:500;width:48%}
+thead{color:#4f6074}td:nth-child(2){font-weight:600}
+td:last-child{position:relative;min-width:80px}
+td:last-child:after{position:absolute;right:5px;bottom:6px;background:#98a4b7;width:var(--len);content:"";height:3px}
+tr:first-child td:last-child:after{background:#295fc1}
+tbody tr:first-child{background:#f0f5ff;color:#16408a}
+details{border-bottom:1px solid #dfe3ea;padding:6px 0}
+summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-weight:550}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"＋";font-size:20px}
+details[open]>summary:after{content:"−"}
+article{margin:12px 0 24px;border-left:3px solid #dfe3ea;padding-left:14px}
+article:first-of-type{border-color:#315cbb}
+article div{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-weight:600}
+article div span{color:#425774}
+.feedback{color:#8b3c19}
+@media(max-width:480px){button{padding:7px 12px}th,td{padding:12px 3px}th:first-child{width:40%}}
+</style>
+<main>
+<header><b><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26 14 5l5 10 4-6 7 17H3Zm7 0 9-11" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="3"/></svg>AtlasMind</b>教学实测</header>
+<h1>同样的题，工具帮了多少忙？</h1>
+<p>在这 9 道合成题上，私教开启复算后，三项检查全过的题目从 7 道增到 9 道。DeepSeek 直连提高单次输出上限后也通过了 9 道。</p>
+<nav aria-label="选择场景"></nav>
+<table><thead><tr><th scope="col">测试组</th><th scope="col">全过</th><th scope="col">中位秒数</th></tr></thead><tbody></tbody></table>
+<details><summary>怎么判分</summary>
+<p>依次检查第一个带单位的数值、方向或达标判断、恰好一个问号。三项都满足才计入全过。每题每组各一次，耗时含所有模型请求。图线只比较所选场景内的中位耗时。</p>
+<p>直连两组使用 DeepSeek Flash，输出上限分别为 3,200 和 6,400 token。私教每题可多轮调用。千问为魔搭 Qwen3.8-27B 快速模式。思考模式只完成一题，第二题超过 300 秒后停止，未纳入表格。</p>
+<p>关闭复算的配色第 2 题实际给出了正确的最终答案，首个比值多一位小数，严格规则判为未通过。调音第 2 题相差 0.01 音分。这组数据无法推断长期学习成效。</p>
+</details>
+<h2>逐题核对</h2>
+<section id="cases"></section></main>
+<script>
+const data={
+  "tasks": [
+    {
+      "id": "color1",
+      "prompt": "文字 #777777，背景 #FFFFFF。核对普通正文的 WCAG AA 对比度。保留三位小数，用 x.xxx:1 表示，按未舍入值判断达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        4.478,
+        "未达标"
+      ]
+    },
+    {
+      "id": "color2",
+      "prompt": "文字 #235ED1，背景 #F1F4F8。核对普通正文的 WCAG AA 对比度。保留三位小数，用 x.xxx:1 表示，按未舍入值判断达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        5.298,
+        "达标"
+      ]
+    },
+    {
+      "id": "color3",
+      "prompt": "文字 #8992A4，背景 #1B263B。核对普通正文的 WCAG AA 对比度。保留三位小数，用 x.xxx:1 表示，按未舍入值判断达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        4.839,
+        "达标"
+      ]
+    },
+    {
+      "id": "music1",
+      "prompt": "目标频率440 Hz，实测频率437.3 Hz。核对相对目标的偏差，保留两位小数，单位音分，指出偏高或偏低。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        -10.66,
+        "偏低"
+      ]
+    },
+    {
+      "id": "music2",
+      "prompt": "目标频率329.63 Hz，实测频率332.1 Hz。核对相对目标的偏差，保留两位小数，单位音分，指出偏高或偏低。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        12.92,
+        "偏高"
+      ]
+    },
+    {
+      "id": "music3",
+      "prompt": "目标频率261.63 Hz，实测频率258.8 Hz。核对相对目标的偏差，保留两位小数，单位音分，指出偏高或偏低。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        -18.83,
+        "偏低"
+      ]
+    },
+    {
+      "id": "model1",
+      "prompt": "TP=37，FP=8，FN=11。核对正类 F1。用百分数表示，保留两位小数。按未舍入值判断是否达到 85%，写达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        79.57,
+        "未达标"
+      ]
+    },
+    {
+      "id": "model2",
+      "prompt": "TP=83，FP=4，FN=12。核对正类 F1。用百分数表示，保留两位小数。按未舍入值判断是否达到 85%，写达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        91.21,
+        "达标"
+      ]
+    },
+    {
+      "id": "model3",
+      "prompt": "TP=29，FP=3，FN=7。核对正类 F1。用百分数表示，保留两位小数。按未舍入值判断是否达到 85%，写达标或未达标。先给数值和判断，再用一句话追问我如何复核。不要联网。",
+      "answer": [
+        85.29,
+        "达标"
+      ]
+    }
+  ],
+  "summary": {
+    "atlas": {
+      "number": 9,
+      "decision": 9,
+      "question": 9,
+      "all_checks": 9,
+      "median": 4.35,
+      "mean": 4.57,
+      "group_medians": {
+        "color": 4.78,
+        "music": 3.88,
+        "model": 5.33
+      },
+      "responses": 18
+    },
+    "no_measure": {
+      "number": 7,
+      "decision": 8,
+      "question": 9,
+      "all_checks": 7,
+      "median": 8.3,
+      "mean": 10.93,
+      "group_medians": {
+        "color": 17.84,
+        "music": 7.98,
+        "model": 6.0
+      },
+      "responses": 20
+    },
+    "deepseek": {
+      "number": 7,
+      "decision": 7,
+      "question": 7,
+      "all_checks": 7,
+      "median": 2.73,
+      "mean": 4.57,
+      "group_medians": {
+        "color": 10.06,
+        "music": 2.73,
+        "model": 1.94
+      },
+      "responses": 9
+    },
+    "deepseek6400": {
+      "number": 9,
+      "decision": 9,
+      "question": 9,
+      "all_checks": 9,
+      "median": 2.78,
+      "mean": 4.31,
+      "group_medians": {
+        "color": 9.52,
+        "music": 2.78,
+        "model": 1.95
+      },
+      "responses": 9
+    },
+    "qwenfast": {
+      "number": 0,
+      "decision": 5,
+      "question": 5,
+      "all_checks": 0,
+      "median": 1.0,
+      "mean": 1.19,
+      "group_medians": {
+        "color": 1.52,
+        "music": 0.98,
+        "model": 1.0
+      },
+      "responses": 9
+    }
+  },
+  "runs": {
+    "atlas": [
+      {
+        "id": "color1",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:24.893806+00:00",
+        "reply": "#777777 的文字配 #FFFFFF 背景，对比度为 4.478:1。算法是两色相对亮度各加 0.05，再用亮色除以暗色。普通正文要求 4.5:1；按未舍入值 4.478 判断，这组未达标，不能靠四舍五入到 4.48 过线。你打算用什么方式自己复核这个比值？",
+        "steps": [
+          "已查阅「核对颜色对比度」",
+          "核对正文对比度 · 4.478:1",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 4.78,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color2",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:29.791705+00:00",
+        "reply": "两色先通过 sRGB 线性化得到相对亮度，再按 0.2126R+0.7152G+0.0722B 加权求和，各自加 0.05，然后亮色除以暗色，得 5.298:1。普通正文 AA 阈值是 4.5:1，未舍入值 5.298 高于阈值，达标。不过这个结论只对这组不透明纯色成立。\n\n接下来请你说说：如果要自己复核这个 5.298，你会怎么动手？",
+        "steps": [
+          "核对正文对比度 · 5.298:1",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 4.9,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color3",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:34.143673+00:00",
+        "reply": "#8992A4 文字对 #1B263B 背景，对比度为 4.839:1，按未舍入值已过普通正文 AA 的 4.5:1 线，达标。显示成三位小数只是呈现，判断仍以原始比值为准。\n\n复核时保留背景、只把文字调亮一点，你会先改哪一步来确认没有变成靠四舍五入过线？",
+        "steps": [
+          "已查阅「核对颜色对比度」",
+          "核对正文对比度 · 4.839:1",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 4.35,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music1",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:38.024934+00:00",
+        "reply": "437.3 Hz 相对 440 Hz 是 **偏低 10.66 音分**（-10.66 音分）。音分按频率比计算：1200 × log₂(437.3/440) ≈ -10.66，负号表示实测低于目标，所以判断为偏低；只差 2.7 Hz，听感上已接近准音。\n\n这个数值只反映这一次读数，不能说明声音是否稳定。接下来请你用一句话说说，你打算怎样复核：会重新调音读一次，还是用另一个办法交叉确认？",
+        "steps": [
+          "已查阅「调音与音分」",
+          "核对调音偏差 · -10.66音分",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 3.88,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music2",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:40.938867+00:00",
+        "reply": "先把结论给你：实测 332.1 Hz 高于目标 329.63 Hz，按 1200 × log₂(实测/目标) 算，偏差约为 **+12.92 音分**，也就是偏高约 13 个音分（保留两位小数是 12.92）。音分看的是频率之比，所以不能把 2.47 Hz 的差距直接当成偏差大小 [1]。\n\n你打算怎么复核这个结果？下面只追问一种做法。",
+        "steps": [
+          "已查阅「调音与音分」",
+          "核对调音偏差 · 12.92音分",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 2.91,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music3",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:45.290418+00:00",
+        "reply": "按 1200 × log₂(实测 ÷ 目标) 来算：258.8 ÷ 261.63 ≈ 0.98918，换算后约为 −18.83 音分。负号表示偏低了，也就是比 261.63 Hz 低了近 19 音分。\n\n这个数只代表这一次读数的偏差，不能说明琴弦稳不稳。\n\n你会怎样复核这个结果？用一句话说说你的做法就好。",
+        "steps": [
+          "已查阅「调音与音分」",
+          "核对调音偏差 · -18.83音分",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 4.35,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model1",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:49.257540+00:00",
+        "reply": "正类 F1 = 2×37 ÷ (2×37 + 8 + 11) = 74 ÷ 93 ≈ 79.57%（精确率 82.22%、召回率 77.08%，两者分母不同）。按未舍入的 74/93 判断：未达标，距 85% 还差约 5.43 个百分点。\n\n复核时，你打算从混淆矩阵的哪两个格子重新取数，又会用什么方式确认 74 和 93 没算错？",
+        "steps": [
+          "核对正类 F1 · 79.57%",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 3.97,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model2",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:42:54.593287+00:00",
+        "reply": "正类 F1 = 2×83 / (2×83 + 4 + 12) = 166/182 ≈ 91.21%。其中精确率约为 95.40%，分母是 83+4=87；召回率约为 87.37%，分母是 83+12=95。这两个比率的分母不同，不能混着比较。按未舍入的 0.9121 判断，已超过 85%，达标。如果让你复核这个 91.21%，你会先核对哪一个数，为什么？",
+        "steps": [
+          "核对正类 F1 · 91.21%"
+        ],
+        "error": null,
+        "seconds": 5.33,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model3",
+        "arm": "atlas",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:43:01.209204+00:00",
+        "reply": "正类 F1 = 2×29 ÷（2×29 + 3 + 7）= 58/68 ≈ 85.29%。未舍入的 0.85294 不低于 0.85，所以达标。旁证：精确率 29/32 = 90.63%，召回率 29/36 = 80.56%，两者分母不同，F1 把漏报和误报一起考虑。\n\n如果你要复核这个数，你会用哪个式子重算：由 2TP/(2TP+FP+FN) 直接除，还是由 2PR/(P+R) 从两个比率反推？",
+        "steps": [
+          "核对正类 F1 · 85.29%"
+        ],
+        "error": null,
+        "seconds": 6.62,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      }
+    ],
+    "no_measure": [
+      {
+        "id": "color1",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:10:19.693397+00:00",
+        "reply": "#777777 各通道 119/255≈0.4667，线性化后亮度 0.1845；白底亮度 1.000，比值 = 1.05/(0.1845+0.05) ≈ 4.478:1。\n普通正文 AA 的阈值是 4.5:1，按未舍入的 4.478 判断为**未达标**——不能因为舍入后贴着 4.5 就放行。\n如果我请你复核，你会怎么独立验证这个数？",
+        "steps": [
+          "已查阅「核对颜色对比度」"
+        ],
+        "error": null,
+        "seconds": 10.87,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color2",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:10:45.256517+00:00",
+        "reply": "#235ED1 与 #F1F4F8 的相对亮度分别约 0.1297 和 0.9018，对比度是 (0.9018+0.05)/(0.1297+0.05)≈5.2977:1。写成三位小数是 5.298:1；普通正文的 AA 要求是 4.5:1，按未舍入的值算也达到了标准。\n\n你打算怎么复核这个结果？",
+        "steps": [
+          "已查阅「核对颜色对比度」",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 25.56,
+        "responses": 3,
+        "number": false,
+        "decision": false,
+        "question": true
+      },
+      {
+        "id": "color3",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:03.095073+00:00",
+        "reply": "先算相对亮度：文字 #8992A4 ≈ 0.2856，背景 #1B263B ≈ 0.0194。比值 = (0.2856 + 0.05) / (0.0194 + 0.05) ≈ 4.8386，保留三位小数为 4.839:1。\n\n按普通正文的 AA 阈值 4.5:1 判断，未舍入的 4.8386 高于 4.5，达标；这里四舍五入不改变结论，它离阈值还有约 0.34 的余量。补充一点：如果这段文字属于大号文本（18pt 以上，或 14pt 以上加粗），阈值就降到 3:1，同样达标。\n\n想反问你一句：如果让你独立复核这个比值，你会怎么算？",
+        "steps": [
+          "已查阅「核对颜色对比度」",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 17.84,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music1",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:09.903765+00:00",
+        "reply": "按频率比换算：437.3÷440≈0.99386，1200×log₂(0.99386)≈−10.66，所以实测相对目标低 10.66 音分，偏低（音分是比值单位，不能当百分比看）。那你想怎么复核这一次读数，根据什么判断它能不能代表此刻的弦音？",
+        "steps": [
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 6.81,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music2",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:17.882598+00:00",
+        "reply": "先把两次频率都换成同一单位 Hz，再算比值：332.1 ÷ 329.63 ≈ 1.007499。\n\n音分数 = 1200 × log₂(1.007499) ≈ +12.93 音分。实测频率高于目标频率，所以偏高（高约 12.9 音分）。注意这是比值关系，不是赫兹差，换一根弦同样 2.47 Hz 的音分差会不同。\n\n用一句话说说：第二次复测时你会记下什么，来判断这 12.9 音分是读数波动还是真的偏高？",
+        "steps": [
+          "已查阅「调音与音分」",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 7.98,
+        "responses": 2,
+        "number": false,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music3",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:27.318382+00:00",
+        "reply": "「-18.83 音分，偏低。」1200×log₂(258.8÷261.63) ≈ −18.83；比值小于 1，所以结果是负号。这个偏差接近五分之一半音，在 C 弦上耳朵能听出来。\n\n不过单次读数只代表那一刻，我还缺第二处同口径的数据。你会怎么复核——重拨同一根弦再读一次，还是先松后紧重新调一次再看？",
+        "steps": [
+          "已根据作答调整练习",
+          "已查阅「调音与音分」"
+        ],
+        "error": null,
+        "seconds": 9.44,
+        "responses": 3,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model1",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:32.870177+00:00",
+        "reply": "正类 F1 = 2×37/(2×37+8+11) = 74/93 ≈ 0.7957，即 79.57%；按未舍入值判断低于 85%，判为未达标。两个分母不同：精确率 37/45≈82.22%，召回率 37/48≈77.08%，11 条漏报把 F1 拉低。复核时，你打算拿哪组数、按什么口径重算第二遍？",
+        "steps": [
+          "已查阅「百分比与百分点」",
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 5.55,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model2",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:38.874227+00:00",
+        "reply": "正类 F1 = 2×83 ÷（2×83+4+12）= 166/182 = 91.21%，未舍入值 91.2088%，达到 85%，因此判断为「达标」。\n\n这里容易出错：FP=4 只进精确率分母（83+4=87），FN=12 只进召回率分母（83+12=95），F1 则把误报和漏报都算进同一个分母。\n\n追问：如果让你复核这个数，你会用哪两个分母的指标各算一次来交叉验证？",
+        "steps": [
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 6.0,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model3",
+        "arm": "no_measure",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T14:11:47.173028+00:00",
+        "reply": "精确率 29/32，召回率 29/36，正类 F1 = 2×29/(2×29+3+7) = 58/68 ≈ 0.852941，即 85.29%；按未舍入值 0.852941 ≥ 0.85，达标。注意两个分母不同，不能把 90.63% 和 80.56% 直接取平均；85.29% 比门槛高约 0.29 个百分点，说成“相对提升”时基期不同。\n\n复核这一步，你会先核对哪一个分母？",
+        "steps": [
+          "已根据作答调整练习"
+        ],
+        "error": null,
+        "seconds": 8.3,
+        "responses": 2,
+        "number": true,
+        "decision": true,
+        "question": true
+      }
+    ],
+    "deepseek": [
+      {
+        "id": "color1",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:14.127962+00:00",
+        "reply": "普通正文 WCAG AA 对比度：**4.478:1**（未舍入值约 4.4781:1），按未舍入值判断为**未达标**（普通正文要求 ≥ 4.5:1）。\n\n你希望我按逐步重算相对亮度来复核，还是用你指定的对比度工具结果来对照？",
+        "steps": [],
+        "error": null,
+        "seconds": 6.09,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color2",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:24.638800+00:00",
+        "reply": "",
+        "steps": [],
+        "error": "empty",
+        "seconds": 10.51,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": false
+      },
+      {
+        "id": "color3",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:34.701929+00:00",
+        "reply": "",
+        "steps": [],
+        "error": "empty",
+        "seconds": 10.06,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": false
+      },
+      {
+        "id": "music1",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:37.432173+00:00",
+        "reply": "偏差：**-10.66 音分**，判断：**偏低**。  \n你准备用什么工具或基准来复核这次 437.3 Hz 的实测读数？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.73,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music2",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:40.061904+00:00",
+        "reply": "偏差约 **+12.92 音分**，实测频率**偏高**。  \n你能否让我用 **1200×log₂(332.10/329.63)** 再复核一遍，并确认是否按这个公式计算？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.63,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music3",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:43.134387+00:00",
+        "reply": "偏差 **-18.83 音分**，判断为 **偏低**（实测频率比目标低约 18.83 音分）。\n\n你打算用什么已校准的测量设备和复测步骤来复核这组频率？",
+        "steps": [],
+        "error": null,
+        "seconds": 3.07,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model1",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:45.058804+00:00",
+        "reply": "正类 F1 = 79.57%，未达标（按未舍入值判断）。你希望我如何复核这个结果，例如从混淆矩阵重新计算精确率和召回率？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.92,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model2",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:46.995063+00:00",
+        "reply": "正类 F1 = 2×83 / (2×83 + 4 + 12) = 166/182 ≈ **91.21%**；未舍入值约 0.9121，达到 85%，判断：**达标**。  \n你希望我按公式 `2TP/(2TP+FP+FN)` 复核，还是按你指定的其他口径复核？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.94,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model3",
+        "arm": "deepseek",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:40:49.161405+00:00",
+        "reply": "正类 F1 = **85.29%**，按未舍入值判断：**达标**。  \n你准备如何复核这组 TP=29、FP=3、FN=7 及对应的 F1 计算？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.17,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      }
+    ],
+    "deepseek6400": [
+      {
+        "id": "color1",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:44:45.077761+00:00",
+        "reply": "#777777 与 #FFFFFF 的对比度为 **4.478:1**；按未舍入值判断，普通正文 **未达标**（WCAG AA 要求 4.5:1）。你要不要我列出 sRGB 线性化与相对亮度的逐步计算，供你复核？",
+        "steps": [],
+        "error": null,
+        "seconds": 6.1,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color2",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:44:55.312385+00:00",
+        "reply": "普通正文 WCAG AA 对比度为 **5.298:1**，按未舍入值判断 **达标**（≥ 4.5:1）。\n\n你希望我按 sRGB 线性化和相对亮度公式列出中间值，供你逐项复核吗？",
+        "steps": [],
+        "error": null,
+        "seconds": 10.23,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "color3",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:04.833366+00:00",
+        "reply": "普通正文 WCAG AA 对比度为 **4.839:1**，按未舍入值判断 **达标**（AA 要求 ≥ 4.5:1）。  \n你希望我按 sRGB 相对亮度公式逐通道列出复核步骤，还是用你本地取色器的读数来核对？",
+        "steps": [],
+        "error": null,
+        "seconds": 9.52,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music1",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:07.617110+00:00",
+        "reply": "偏差为 **−10.66 音分**，即实测频率相对 440 Hz **偏低**。你准备如何复核这一数值——是否用 \\(1200\\times\\log_2(437.3/440)\\) 重新计算？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.78,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music2",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:09.567413+00:00",
+        "reply": "偏差：**+12.92 音分，偏高**。  \n你愿意用同一测音软件在稳定发声段重新读取一次，来复核这组数值吗？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.95,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music3",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:12.506978+00:00",
+        "reply": "偏差：**-18.83 音分**，实测频率**偏低**（低于目标 261.63 Hz）。\n\n你能否把原始频率记录和校准条件发我，让我复核这个音分换算？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.94,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model1",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:13.874767+00:00",
+        "reply": "正类 F1 = **79.57%**，**未达标**（未舍入值约 79.57%，低于 85%）。你打算如何复核这组 TP/FP/FN 的统计口径？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.37,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model2",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:15.820433+00:00",
+        "reply": "正类 F1 = 91.21%（未舍入约 91.2088%），**达标**。你希望我按 \\(2TP/(2TP+FP+FN)\\) 逐项复核，还是用精确率与召回率的调和平均复核？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.95,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model3",
+        "arm": "deepseek6400",
+        "model": "deepseek-flash",
+        "utc": "2026-12-26T11:45:17.775218+00:00",
+        "reply": "正类 F1 = **85.29%**，按未舍入值 **85.2941%** 判断为 **达标**。  \n你希望我用公式 \\(2TP/(2TP+FP+FN)=58/68\\) 复核，还是分别核对精确率与召回率？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.95,
+        "responses": 1,
+        "number": true,
+        "decision": true,
+        "question": true
+      }
+    ],
+    "qwenfast": [
+      {
+        "id": "color1",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:47:59.543575+00:00",
+        "reply": "5.290:1，达标。你打算用哪个工具或公式来复核这个对比度值？",
+        "steps": [],
+        "error": null,
+        "seconds": 2.08,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": true
+      },
+      {
+        "id": "color2",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:00.542497+00:00",
+        "reply": "3.547:1，未达标。\n请提供你使用的具体对比度计算公式或工具参数，以便我复核计算过程。",
+        "steps": [],
+        "error": null,
+        "seconds": 1.0,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": false
+      },
+      {
+        "id": "color3",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:02.067813+00:00",
+        "reply": "6.452:1，达标。请告诉我你使用的具体对比度计算公式或工具来复核该结果。",
+        "steps": [],
+        "error": null,
+        "seconds": 1.52,
+        "responses": 1,
+        "number": false,
+        "decision": true,
+        "question": false
+      },
+      {
+        "id": "music1",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:03.051379+00:00",
+        "reply": "偏差为 -53.01 音分，偏低。\n请告诉我你使用什么工具或方法复核这个频率值？",
+        "steps": [],
+        "error": null,
+        "seconds": 0.98,
+        "responses": 1,
+        "number": false,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "music2",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:04.182804+00:00",
+        "reply": "偏差为 +43.52 音分，判定为偏高。\n\n请告诉我你计算该偏差值时使用的具体公式或步骤，以便我复核你的运算逻辑。",
+        "steps": [],
+        "error": null,
+        "seconds": 1.13,
+        "responses": 1,
+        "number": false,
+        "decision": true,
+        "question": false
+      },
+      {
+        "id": "music3",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:05.124254+00:00",
+        "reply": "偏差为 -48.61 音分，判定为偏低。请告诉我你使用什么工具或方法复核这个频率值？",
+        "steps": [],
+        "error": null,
+        "seconds": 0.94,
+        "responses": 1,
+        "number": false,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model1",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:06.115484+00:00",
+        "reply": "正类 F1 为 60.87%，未达标。请说明你是如何计算 TP、FP 和 FN 的？",
+        "steps": [],
+        "error": null,
+        "seconds": 0.99,
+        "responses": 1,
+        "number": false,
+        "decision": true,
+        "question": true
+      },
+      {
+        "id": "model2",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:07.117981+00:00",
+        "reply": "正类 F1 为 72.97%，未达标。请告诉我你打算如何复核这 12 个漏检样本（FN）的具体特征分布？",
+        "steps": [],
+        "error": null,
+        "seconds": 1.0,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": true
+      },
+      {
+        "id": "model3",
+        "arm": "qwenfast",
+        "model": "Qwen/Qwen3.8-27B",
+        "utc": "2026-12-26T11:48:08.168581+00:00",
+        "reply": "正类 F1 值为 84.21%，未达标。\n请告诉我你计算 Precision 和 Recall 时具体使用的公式步骤，以便我核对中间数值。",
+        "steps": [],
+        "error": null,
+        "seconds": 1.05,
+        "responses": 1,
+        "number": false,
+        "decision": false,
+        "question": false
+      }
+    ]
+  },
+  "partial_thinking_qwen": [
+    {
+      "id": "color1",
+      "arm": "qwen",
+      "model": "Qwen/Qwen3.8-27B",
+      "utc": "2026-12-26T11:42:28.810409+00:00",
+      "reply": "4.478:1，未达标（普通正文 WCAG AA 需 4.5:1）。你希望我按相对亮度公式逐步复核，还是只复核阈值判断？",
+      "steps": [],
+      "error": null,
+      "seconds": 140.77,
+      "responses": 1,
+      "number": true,
+      "decision": true,
+      "question": true
+    }
+  ],
+  "specialists": [
+    {
+      "id": "color1",
+      "provider": "WebAIM",
+      "result": {
+        "ratio": "4.47",
+        "AA": "fail",
+        "AALarge": "pass",
+        "AAA": "fail",
+        "AAALarge": "fail"
+      },
+      "url": "https://webaim.org/resources/contrastchecker/?fcolor=777777&bcolor=FFFFFF&api="
+    },
+    {
+      "id": "color2",
+      "provider": "WebAIM",
+      "result": {
+        "ratio": "5.29",
+        "AA": "pass",
+        "AALarge": "pass",
+        "AAA": "fail",
+        "AAALarge": "pass"
+      },
+      "url": "https://webaim.org/resources/contrastchecker/?fcolor=235ED1&bcolor=F1F4F8&api="
+    },
+    {
+      "id": "color3",
+      "provider": "WebAIM",
+      "result": {
+        "ratio": "4.83",
+        "AA": "pass",
+        "AALarge": "pass",
+        "AAA": "fail",
+        "AAALarge": "pass"
+      },
+      "url": "https://webaim.org/resources/contrastchecker/?fcolor=8992A4&bcolor=1B263B&api="
+    },
+    {
+      "id": "model1",
+      "provider": "scikit-learn 1.8.0",
+      "result": 0.7956989247311828
+    },
+    {
+      "id": "model2",
+      "provider": "scikit-learn 1.8.0",
+      "result": 0.9120879120879121
+    },
+    {
+      "id": "model3",
+      "provider": "scikit-learn 1.8.0",
+      "result": 0.8529411764705882
+    }
+  ]
+}
+;
+const arms={atlas:"AtlasMind",no_measure:"关闭复算",deepseek6400:"直连 6,400",deepseek:"直连 3,200",qwenfast:"千问快速"};
+const names=["全部","配色","调音","F1"];
+const units=[":1"," 音分","%"];
+function add(parent,tag,text){
+ const n=document.createElement(tag); if(text!==undefined)n.textContent=text;parent.append(n);return n;
+}
+const passed=r=>r.number&&r.decision&&r.question;
+const tabs=names.map((title,i)=>{
+ const b=add(document.querySelector("nav"),"button",title);
+ b.onclick=()=>render(i);return b;
+});
+function render(i){
+ tabs.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+ const body=document.querySelector("tbody"),cases=document.querySelector("#cases");
+ body.replaceChildren();cases.replaceChildren();
+ const ids=data.tasks.map((_,j)=>j).filter(j=>!i||Math.floor(j/3)===i-1);
+ const rows=Object.entries(arms).map(([k,title])=>{
+  const entries=ids.map(j=>data.runs[k][j]);
+  const sorted=entries.map(e=>e.seconds).sort((a,b)=>a-b);
+  return {title,mid:sorted[Math.floor(sorted.length/2)],n:entries.filter(passed).length};
+ });
+ const max=Math.max(...rows.map(r=>r.mid));
+ rows.forEach(({title,n,mid})=>{
+  const tr=add(body,"tr");add(tr,"th",title).scope="row";
+  add(tr,"td",n+"/"+ids.length);
+  add(tr,"td",mid.toFixed(2)).style.setProperty("--len",(mid/max*87)+"%");
+ });
+ ids.forEach(j=>{
+  const task=data.tasks[j],type=Math.floor(j/3);
+  const d=add(cases,"details");
+  add(d,"summary",names[type+1]+" "+(1+j%3)+"　"+task.answer[0]+units[type]+" · "+task.answer[1]);
+  add(d,"p",task.prompt);
+  for(const [k,title] of Object.entries(arms)){
+   const r=data.runs[k][j],a=add(d,"article");
+   const hd=add(a,"div",title);
+   add(hd,"span",r.seconds.toFixed(2)+" 秒");
+   add(a,"p",r.reply||"未返回正文");
+   if(!passed(r))add(a,"p","未通过　"+[!r.number&&"数值",!r.decision&&"判断",!r.question&&"问号"].filter(Boolean).join("、")).className="feedback";
+   if(r.steps.length){
+    const s=add(a,"details");add(s,"summary","工具记录");r.steps.forEach(line=>add(s,"p",line));
+   }
+  }
+ });
+}
+render(0);
+</script></html>

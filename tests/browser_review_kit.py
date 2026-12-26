@@ -15,6 +15,23 @@ from atlas.web import app
 
 
 def scripted(state, turn, profile, attachment):
+    if "讲了120个词" in turn.text:
+        agent = model.Agent(state, turn)
+        agent.instruments = {"speech_pace": "核对口头表达语速"}
+        agent.run(None, dict(name="measure", arguments='{"method":"speech_pace"}'))
+        return agent.finish(
+            dict(action="teach", reply="把停顿前的那句话再说一次。"), state, turn
+        )
+    if "做一个页面" in turn.text:
+        return Decision(
+            action="teach",
+            reply="先完成第一步。",
+            artifact=dict(
+                kind="html",
+                title="复盘页",
+                content="<h2>写下一个变化</h2><small>先听原来的录音，找出停顿位置。</small>",
+            ),
+        ), []
     decision = Decision(
         action="teach", reply="先想一个检查全绿却仍有遗漏的例子，明晚换个输入再试一次。"
     )
@@ -120,6 +137,33 @@ def check(page, base):
     page.wait_for_function("window.eventArgs?.[2]-window.eventArgs?.[1]===600000")
     page.locator('[data-save="calendar"]').click()
     page.wait_for_function("window.saveArgs?.[0]==='ics'")
+    page.locator(".sheet .ic").first.click()
+    for i, txt in enumerate(
+        ("讲了120个词，用时45秒", "对照上次，讲了120个词，用时60秒")
+    ):
+        page.locator("#text").fill(txt)
+        page.get_by_label("发送", exact=True).click()
+        page.get_by_text("查看复算", exact=True).nth(i).wait_for()
+    panel = page.locator(".replyContext").last
+    assert not panel.locator(".readingProof").is_visible()
+    panel.locator("summary").click()
+    assert panel.locator("strong").all_text_contents() == ["160词/分钟", "120词/分钟"]
+    panel.locator(".readingProof").scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    shot("proof")
+    panel.locator("summary").click()
+    page.locator("#text").fill("做一个页面")
+    page.get_by_label("发送", exact=True).click()
+    page.get_by_role("button", name="复盘页").first.click()
+    frame = page.frame_locator("iframe")
+    frame.locator("summary").wait_for()
+    assert frame.locator("small").count() == 0
+    assert not frame.locator("details").evaluate("d=>d.open")
+    frame.locator("summary").click()
+    assert frame.locator("details").evaluate(
+        "d=>d.open && parseFloat(getComputedStyle(d).fontSize)>=16"
+    )
+    shot("generated")
     assert not errors, errors
 
 

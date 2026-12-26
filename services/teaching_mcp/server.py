@@ -1,12 +1,60 @@
 """Local MCP facade over the exact same stateless tools as the coach."""
 
 from mcp.server.fastmcp import FastMCP
-from atlas.instruments import REGISTRY, measure
+from atlas.instruments import REGISTRY, measure, candidates
+from atlas import measurement_log
 from atlas import handbook, practice_files, public_sources, review_kit
 import time
 import base64
 
 server = FastMCP("AtlasMind 教学测量")
+
+
+@server.tool()
+def inspect_record(record: str) -> dict:
+    """返回本次记录可核对的指标和可选教法。只识别，不计算。只给提示时不开放测量。"""
+    if not 0 < len(record) <= 8000:
+        raise ValueError("请提供一条练习记录")
+    return dict(
+        instruments=candidates(record),
+        methods={k: handbook.CARDS[k].title for k in handbook.recommend("", record)},
+    )
+
+
+@server.tool()
+def compare_readings(method: str, previous: str, current: str) -> dict:
+    """显式传入两次同一任务的原始读数，先核对基准，再并列结果。拒绝不相容数据。"""
+    if method not in candidates(previous) or method not in candidates(current):
+        raise ValueError("需要两次带单位的完整记录")
+    pair = measurement_log.compare(
+        measurement_log.inspect(method, current),
+        measurement_log.inspect(method, previous),
+    )
+    if not pair:
+        raise ValueError("先确认两次记录的基准和单位")
+    return pair
+
+
+@server.prompt()
+def follow_up() -> str:
+    """组合多项测量、复测和复习。"""
+    return (
+        "先用 inspect_record 识别学员这一轮提供的记录。只用返回的指标名，按目标选一至三项测量。"
+        "学员明确要求复测且给了两次同一任务的数据时，用 compare_readings。基准不一致就只问一个澄清问题。"
+        "用 lesson_method 查找练法，只推进最影响目标的一步。若学员要带走练习，再用 anki_deck 或 calendar_events。"
+    )
+
+
+@server.tool()
+def classification(record: str) -> dict:
+    """用同一批 TP、FP、FN 计算正类 F1、精确率和召回率。"""
+    return measure("classification", record)
+
+
+@server.tool()
+def speech_pace(record: str) -> dict:
+    """用口述词数和秒数核对语速，例 讲了120个词，用时45秒。"""
+    return measure("speech_pace", record)
 
 
 @server.tool()

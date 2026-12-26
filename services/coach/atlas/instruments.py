@@ -162,7 +162,59 @@ def contrast_ratio(values):
     )
 
 
+def classification(values):
+    tp, fp, fn = map(int, values)
+    check(2 * tp + fp + fn > 0, "没有正例或预测正例，F1 未定义")
+
+    def pct(a, b):
+        return (
+            str((D(100 * a) / b).quantize(D(".01"), rounding=ROUND_HALF_UP))
+            if b
+            else None
+        )
+
+    return dict(
+        value=pct(2 * tp, 2 * tp + fp + fn),
+        unit="%",
+        precision=pct(tp, tp + fp),
+        recall=pct(tp, tp + fn),
+        method="正类 F1 = 2TP / (2TP + FP + FN)",
+        boundary="同一批预测、同一正类和同一阈值。不能当成准确率。分母为零的单项为空。",
+    )
+
+
+def speech_pace(values):
+    words, seconds = map(int, values)
+    check(0 < seconds <= 86400 and words > 0, "请核对词数和时长")
+    return dict(
+        value=num((D(words * 60) / seconds).quantize(D(".01"), rounding=ROUND_HALF_UP)),
+        unit="词/分钟",
+        method="实际说出的词数乘 60 再除以录音秒数",
+        boundary="按整段含停顿的时长计算。平均语速无法判断发音、清晰度或哪句过快。",
+    )
+
+
 REGISTRY = {
+    "classification": Instrument(
+        "核对正类 F1",
+        r"(?<!\w)TP\s*[:=]\s*(\d{1,8})"
+        + BREAK
+        + r"FP\s*[:=]\s*(\d{1,8})"
+        + BREAK
+        + r"FN\s*[:=]\s*(\d{1,8})(?![\d.]|\s*%)",
+        classification,
+        "只改漏报数，预测召回率和 F1 的方向。",
+        "TP=37，FP=8，FN=11。",
+    ),
+    "speech_pace": Instrument(
+        "核对口头表达语速",
+        r"(?:讲了|说了|实际说出)\s*(\d{1,6})\s*(?:个)?词"
+        + BREAK
+        + r"(?:录音|用时|时长)\s*[:为]?\s*(\d{1,5})\s*秒",
+        speech_pace,
+        "对比相同段落的两次录音，先定位听不清的一句。",
+        "讲了120个词，用时45秒。",
+    ),
     "contrast_ratio": Instrument(
         "核对正文对比度",
         r"(?:文字|前景|正文)(?:色)?\s*[:为]?\s*#([a-f0-9]{6})"
@@ -270,6 +322,20 @@ def resolve(item, text):
     check(len(hits) == 1, "请提供一组完整、带单位的原始记录")
     start, end = hits[0].span()
     outside = body[:start] + body[end:]
+    if item.calculate is classification:
+        check(
+            not re.search(r"(?:TP|FP|FN)\s*[:=]", outside, re.I),
+            "请只给出一组混淆矩阵计数",
+        )
+    if item.calculate is speech_pace:
+        # An explicitly planned practice duration is not another recording.
+        other_recordings = re.sub(
+            r"(?:复习|复练|练习|再练|安排|练)\s*\d{1,3}\s*分钟", "", outside
+        )
+        check(
+            not re.search(r"\d\s*(?:秒|个?词|分钟)", other_recordings),
+            "请只给出一段时长和词数",
+        )
     if item.calculate is contrast_ratio:
         check(
             not re.search(r"#[0-9a-f]{3}|渐变|透明|叠加|图片背景", outside, re.I),
@@ -316,3 +382,4 @@ def measure(method, text):
 
 
 PROMPT = """instruments 是本次原话中可复核的数据。需要具体数值时使用 measure 工具，只传 method，不抄写或修改输入数据。已有 measurement 时不重复调用。先回应学员实际要求，采用工具单位与数值，注意 boundary，最多一个追问。拒绝推测没见过的证据，不把计算结果当成学习成绩或掌握。"""
+PROMPT += """工具给出 pair 才能把两次测量并列，先看单位、目标和条件，保持工具给出的精度。比较数值后只给一次能验证猜想的改动。若未给 pair，不从旧摘要补齐。没有学员指定的语速目标时，不凭均值判断快慢。没有漏报成本和阈值实验时不判断哪种修复更划算。"""

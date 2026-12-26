@@ -174,7 +174,7 @@ function openGuide(key, origin = "discover") {
     head(g.topic, originGuide, likeButton(key)) +
       `<main class="guidePage tone${g.avatar}">
  <div class="bio">${av(g.avatar, 125)}<div><h1>${g.name}</h1><strong>${esc(g.plan.goal)}</strong></div></div>
- <p>${g.style}</p><button class="trialLine" onclick="trialGuide('${key}')">${sticker(2, 55)}<span><b>试练一道</b><small>${g.quiz.question}</small></span>${icon("next", 17)}</button>
+ <details class="moreInfo"><summary>教学方式</summary><p>${esc(g.style)}</p></details><button class="trialLine" onclick="trialGuide('${key}')">${sticker(2, 55)}<span><b>试练一道</b></span>${icon("next", 17)}</button>
  <h2>先练这三步</h2>${g.plan.nodes.map((n, i) => `<details class="syllabus"><summary><i>${i + 1}</i>${n.title}<small>${n.lesson.minutes} 分钟</small>${icon("next", 15)}</summary>${lessonSteps(n.lesson)}</details>`).join("")}${workshopLink(key)}</main>
  <footer class="actionFoot"><button class="primary" onclick="joinGuide('${key}')">${mine ? "继续学习" : "加入我的私教"}</button></footer>`,
   );

@@ -92,3 +92,13 @@
 - 对照 [GitHub 变更审阅](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/reviewing-proposed-changes-in-a-pull-request)，沿用消息来源入口回到原始变更，统计和检查分开陈述。保留检查缺失状态。
 
 沿用白底、墨灰正文、蓝色选择态和细分隔，复用消息附件和底部面板。左对齐题目与日期，操作放在底部。主界面不叠加说明或新的常驻工具栏。
+
+## 第 24 轮 · 按需说明和动效
+
+已核对 [GOV.UK Details](https://design-system.service.gov.uk/components/details/) 默认折叠、[Accordion](https://design-system.service.gov.uk/components/accordion/) 分项展开，以及 [WAI Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) 的键盘操作。适用于历史复盘的提示、固定练习范围、指法与讲义补充说明。使用原生 details 和 summary，每次只需点开相关内容，正文保持 16px，关键状态、确认和错误始终可见。白底墨灰字，细线区分不同操作，不加重复标题。动效仅延长面板和内容切换，维持按压反馈，减少动态模式关闭过渡。地图分工见 [协作任务](https://github.com/Zxt-NWPU/AtlasMind/issues/17#issuecomment-8092011477)。
+
+### 复算详情
+对照 [WebAIM 对比度检查器](https://webaim.org/resources/contrastchecker/) 输入、比值和达标项分列的方式，以及上述 Details 收起与展开状态。复用对话已有「本次依据」，收起时只有一个短入口；展开按指标展示原始数值、计算方法、结果、可比的历史读数及适用范围。保留原始单位，禁止把两个读数直接写成掌握结论。
+
+### 教学实测报告
+参考 [GOV.UK 表格](https://design-system.service.gov.uk/components/table/)、[USWDS 响应式表格](https://designsystem.digital.gov/components/table/)和[折叠区](https://designsystem.digital.gov/components/accordion/)中的行标题、数字右对齐与独立展开。对比页按场景筛选，同一题并列查看回答。手机端缩减到三列，把口径和样本限制放在可展开项。测试数据只在实验文件中展示。

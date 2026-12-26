@@ -56,7 +56,7 @@ async def check(online):
                 ok = bool(records) and not response.isError
                 print(source, len(records), records[0]["url"] if ok else "unavailable")
                 results.append(ok)
-        return len(tools) == 11 and len(data["cards"]) == 38 and all(results)
+        return len(tools) == 15 and len(data["cards"]) == 45 and all(results)
 
 
 if __name__ == "__main__":

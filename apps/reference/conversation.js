@@ -12,11 +12,17 @@ function lessonBookmark() {
 function replyContext(r) {
   // Only show work actually performed. Keep timing and older logs in the message menu.
   const count = r.sources?.length || 0;
-  const performed = [...new Set([...(r.steps || []), ...(r.changes || [])])];
-  if (!performed.length && !count) return "";
-  const label = count ? count + " 份资料" : r.changes?.length ? "路线调整" : "本次依据";
+  const readings = r.readings || [];
+  const performed = [...new Set([...(r.steps || []), ...(r.changes || [])])]
+    .filter(step => !readings.some(x => step === x.title + " · " + x.value));
+  if (!performed.length && !count && !readings.length) return "";
+  const label = readings.length ? "查看复算" : count ? count + " 份资料" : r.changes?.length ? "路线调整" : "本次依据";
   return `<details class="replyContext"><summary>${icon(count ? "book" : "list", 17)}
     ${label}${icon("next", 16)}</summary><div>
+    ${readings.map(x => `<section class="readingProof"><b>${esc(x.title)}</b>
+      ${x.pair ? `<p>上次 ${esc(x.pair.previous_record)}<strong>${esc(x.pair.previous+x.pair.unit)}</strong></p>` : ""}
+      <p>${x.pair ? "本次 " : ""}${esc(x.record)}<strong>${esc(x.value)}</strong></p>
+      <p>${esc(x.method)}</p><p>${esc(x.boundary)}</p></section>`).join("")}
     ${performed.map(step=>`<p>${esc(step)}</p>`).join("")}
     ${r.approach ? `<p>${esc(r.approach)}</p>` : ""}
     ${count ? `<button type="button" data-ref="${esc(r.id)}" onclick="sources(historyIndex(this.dataset.ref))">查看资料 ${icon("next",17)}</button>` : ""}

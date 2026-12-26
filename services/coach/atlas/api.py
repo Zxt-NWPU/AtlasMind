@@ -20,6 +20,7 @@ from pydantic import Field, SecretStr, ValidationError
 
 from . import (
     review_kit,
+    measurement_log,
     adjustments,
     drills,
     teaching,
@@ -211,8 +212,22 @@ def history_view(state, rows, now):
     result = []
     for row in rows:
         item = {k: v for k, v in row.items() if not k.startswith("_")}
+        old = row.get("artifact") or {}
+        if (
+            old.get("kind") == "html"
+            and "<small>" in old["content"]
+            and "<body>" in old["content"]
+        ):
+            # Re-render existing notes on read only. Never persist a new copy of the document.
+            body = old["content"].partition("<body>")[2].partition("</body>")[0]
+            item["artifact"] = {
+                **old,
+                "content": files.document(body, row.get("user") or ""),
+            }
         if kit := review_kit.visible(state, row, hidden):
             item["kit"] = kit
+        if readings := measurement_log.visible(state, row, hidden):
+            item["readings"] = readings
         if row.get("id") and row.get("outcome"):
             item["reference"] = evidence.reference(state, row, hidden)
         if row.get("adjustment_offer"):
@@ -1849,7 +1864,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             if decision and decision.artifact:
                 doc = decision.artifact.model_dump()
                 if doc["kind"] == "html":
-                    doc["content"] = files.document(doc["content"])
+                    doc["content"] = files.document(doc["content"], t.text)
                 s["history"][-1]["artifact"] = doc
         except ValueError as exc:
             raise HTTPException(422, str(exc))

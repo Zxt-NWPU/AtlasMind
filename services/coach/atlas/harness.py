@@ -152,6 +152,9 @@ class Route(Record):
     lab: Literal["paper", "pitch", "uke", "general"] | None = None
     compose: Compose | None = None
     instrument: str | None = Field(default=None, max_length=40)
+    also_measure: list[str] = Field(default_factory=list, max_length=2)
+    reference: str | None = Field(default=None, max_length=48)
+    inspect_attempts: bool = False
     quick_question: str | None = Field(default=None, max_length=100)
 
 
@@ -222,6 +225,15 @@ def plan(c, model, agent, data, activity):
     )
     activity("正在选择练法" if agent.workspace else "正在梳理目标")
     routing = ROUTER
+    if not agent.short_check and (
+        agent.cards or agent.instruments or agent.review_tools
+    ):
+        brief["lesson_keys"] = agent.cards
+        brief["can_inspect_attempts"] = bool(
+            agent.workspace and agent.state.get("current")
+        )
+        brief["drafts"] = list(agent.review_tools)
+        routing += "\n可按证据需要组合只读操作。学员明确要根据之前作答复盘且 can_inspect_attempts 为真时可选 inspect_attempts=true。需要具体练法可填 reference 为 lesson_keys 里一个键。多组不同指标都需核对时，instrument 填第一项，also_measure 填其余键数组，均从 instruments 中选。工具可与 compose 同时使用。草稿留给下一步根据实际结果生成。"
     if skills.get("library"):
         brief["specialty"] = {
             k: skills[k] for k in ("field", "library", "suggested_method")
@@ -263,6 +275,25 @@ def plan(c, model, agent, data, activity):
     except (ValueError, TypeError, IndexError, KeyError):
         return dict(status="重新依据原话决定，调度建议无效")
     result = dict(intent=route.intent)
+    if (
+        route.inspect_attempts
+        and agent.workspace
+        and agent.state.get("current")
+        and not agent.short_check
+    ):
+        result["attempts"] = agent.run(c, dict(name="read_attempts", arguments="{}"))
+    if (
+        route.reference in agent.cards
+        and "read_reference" in agent.available()
+        and not agent.short_check
+    ):
+        result["reference"] = agent.run(
+            c,
+            dict(
+                name="read_reference", arguments=json.dumps(dict(key=route.reference))
+            ),
+        )
+        data.get("references", {}).pop(route.reference, None)
     if route.instrument in agent.instruments:
         result["measurement"] = agent.run(
             c, dict(name="measure", arguments=json.dumps(dict(method=route.instrument)))
@@ -277,6 +308,11 @@ def plan(c, model, agent, data, activity):
 
             agent.checked_reply = concise_reply(
                 route.instrument, result["measurement"], route.quick_question
+            )
+    for extra in route.also_measure:
+        if extra in agent.instruments and not agent.short_check:
+            result.setdefault("other_measurements", {})[extra] = agent.run(
+                c, dict(name="measure", arguments=json.dumps(dict(method=extra)))
             )
     if route.read_ref in refs:
         result["original"] = agent.run(

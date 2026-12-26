@@ -1,6 +1,8 @@
 # AtlasMind
 
-[Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [教学实测对照](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md) · [逐题数据](experiments/coach_bench/results.json)
+[多工具复测与竞品对照](docs/evidence-24.md) · [Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [早期教学实测](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md)
+
+试试把同一次作业中的多个问题交给私教。例如“TP=37，FP=8，FN=11。讲了120个词，用时45秒。请分别核对正类 F1 和平均语速。”下次发来同口径数据时，补一句“对照上次复测两个指标”。在对话中点「查看复算」可以核对两次输入、算法与读数。
 
 把「我想学会」变成「我能独立完成」。为一项长期能力创建一位 AI 私教，从一次对话开始，用后续练习和作品调整学习路线。
 

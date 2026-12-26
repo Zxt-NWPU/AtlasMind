@@ -350,7 +350,7 @@ function comparisonSummary(old, recent) {
       JSON.stringify(old.exercise.items) === JSON.stringify(recent.exercise.items);
     changes.push(ordered
       ? `<p>上次的顺序是「${esc(old.user)}」。这次按「${esc(recent.user)}」完成，顺序正确。</p>`
-      : "<p>两次没有可逐项对照的反馈，可以查看下方原答卷。</p>");
+      : "<p>暂无逐项对照结果</p>");
   }
   return `<section class="compareSummary"><h3>这次的变化</h3>
     ${!samePrompt && (improved.length || kept.length || remaining.length) ? "<p>题目不同，仅对照相同标准。</p>" : ""}
@@ -405,7 +405,7 @@ function renderComparison(indexes, title, back, fixed = false) {
     return `<article><div class="line"><b>${label}</b><em class="${r.outcome}">${esc(attemptVerdict(r) || "结果未知")}</em></div>
       ${fixed ? "" : originalTask(ex)}
       ${r.helped || r.outcome === "assisted" ? '<small class="comparisonHelp">使用了提示</small>' : ""}
-      ${[ex.hint, ex.hint_detail].filter(Boolean).map(h => `<p class="replayHint">${esc(h)}</p>`).join("")}
+      ${ex.hint || ex.hint_detail ? `<details class="moreInfo"><summary>当时的提示</summary>${[ex.hint, ex.hint_detail].filter(Boolean).map(h => `<p class="replayHint">${esc(h)}</p>`).join("")}</details>` : ""}
       ${r.responses?.length ? r.responses.map((answer, k) =>
         `<p><b>${esc(ex.items?.[k] || "第 " + (k + 1) + " 问")}</b><br>${esc(answer)}</p>`).join("") :
         `<p>${esc(r.user || r.media?.transcript || (files.length ? "" : "未保存文字回答"))}</p>`}

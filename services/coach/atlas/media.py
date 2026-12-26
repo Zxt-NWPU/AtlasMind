@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 import wave
 from html import escape
 from html.parser import HTMLParser
@@ -22,15 +23,28 @@ class Notebook(HTMLParser):
         "h1 h2 h3 h4 p b strong i em u pre code blockquote ul ol li table thead tbody tr th td details summary section article div span br hr small mark sub sup".split()
     )
 
-    def __init__(self):
+    def __init__(self, compact_notes=True):
         super().__init__()
         self.chunks = []
+        self.fold_notes = compact_notes
+        self.notes = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag == "small" and self.fold_notes:
+            if not self.notes:
+                self.chunks.append("<details><summary>补充说明</summary>")
+            self.notes += 1
+            return
         if tag in self.allowed:
             self.chunks.append("<" + tag + ">")
 
     def handle_endtag(self, tag):
+        if tag == "small" and self.fold_notes:
+            if self.notes:
+                self.notes -= 1
+                if not self.notes:
+                    self.chunks.append("</details>")
+            return
         if tag in self.allowed:
             self.chunks.append("</" + tag + ">")
 
@@ -38,14 +52,21 @@ class Notebook(HTMLParser):
         self.chunks.append(escape(data))
 
 
-def document(content):
-    parser = Notebook()
+def document(content, request=""):
+    explicit = bool(
+        re.search(
+            r"(?:请|要|用|保留|允许|改成|设为|使用|采用|写成|放在|做成|显示)(?:用|以)?(?:小字|小号字|小字号|小一号的字)",
+            request,
+        )
+    ) and not re.search("不要|别用|禁止|不用|不希望|避免|不能|取消|不允许", request)
+    parser = Notebook(compact_notes=not explicit)
     parser.feed(content)
     parser.close()
     return (
         """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width"><style>
     body{font:16px/1.8 system-ui;color:#192940;padding:10px 16px 60px;overflow-wrap:anywhere}h1{font-size:24px}h2{font-size:20px;color:#2053ad}details,pre,blockquote{padding:14px;border-radius:14px;background:#f1f6ff;margin:14px 0}summary{cursor:pointer;font-weight:600;color:#245abb}pre{white-space:pre-wrap}table{border-collapse:collapse}th,td{padding:5px;border:1px solid #cbd8ee}mark{background:#fff0b7}</style><body>"""
         + "".join(parser.chunks)
+        + ("</details>" if parser.notes else "")
         + "</body></html>"
     )
 

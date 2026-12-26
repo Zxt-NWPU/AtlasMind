@@ -120,7 +120,36 @@ def test_mcp_transport():
                 "public_reference",
                 "anki_deck",
                 "calendar_events",
+                "inspect_record",
+                "compare_readings",
             }
+            prompts = {p.name for p in (await session.list_prompts()).prompts}
+            assert {"coach_review", "review_changes", "follow_up"} == prompts
+            record = "TP=37，FP=8，FN=11。讲了120个词，用时45秒"
+            report = await session.call_tool("inspect_record", dict(record=record))
+            assert (
+                not report.isError
+                and "speech_pace" in str(report.content)
+                and "classification" in str(report.content)
+            )
+            pair = await session.call_tool(
+                "compare_readings",
+                dict(
+                    method="speech_pace",
+                    previous=record,
+                    current="讲了120个词，用时60秒",
+                ),
+            )
+            assert not pair.isError and "160" in str(pair.content)
+            refused = await session.call_tool(
+                "compare_readings",
+                dict(
+                    method="speech_pace",
+                    previous=record,
+                    current="讲了90个词，用时60秒",
+                ),
+            )
+            assert refused.isError
             result = await session.call_tool(
                 "anki_deck", {"cards": [{"front": "边界？", "back": "空列表"}]}
             )

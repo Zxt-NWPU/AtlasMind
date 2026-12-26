@@ -22,9 +22,9 @@ from test_api import core as core
 
 
 def test_handbook():
-    assert len(handbook.CARDS) == 38
+    assert len(handbook.CARDS) == 45
     counts = Counter(c.field for c in handbook.CARDS.values())
-    assert counts["音乐"] == 9 and len(counts) == 7
+    assert counts["音乐"] == 10 and len(counts) == 7
     for key, c in handbook.CARDS.items():
         assert c.url.startswith("https://") and c.method in skill_flow.ACTIONS
         assert handbook.open_card(key, "transfer")["action"] == c.transfer

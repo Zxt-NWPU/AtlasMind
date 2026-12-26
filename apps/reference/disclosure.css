@@ -1,0 +1,62 @@
+/* Optional explanations share a single native disclosure pattern. */
+#app .moreInfo {
+  min-width: 0;
+  text-align: left;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#app .moreInfo > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--char);
+  font: inherit;
+  font-weight: 550;
+}
+#app .moreInfo > summary::-webkit-details-marker { display: none; }
+#app .moreInfo > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+}
+#app .moreInfo[open] > summary::after { transform: rotate(45deg); }
+#app .moreInfo > summary:focus-visible { outline: 2px solid #285cbb; outline-offset: 2px; }
+#app .moreInfo > :is(p,ul) {
+  margin: 0 0 12px;
+  font: inherit;
+  color: var(--char);
+  padding: 0 0 0 14px;
+  border: 0;
+  border-left: 2px solid var(--fine);
+}
+#app .moreInfo > ul { padding-left: 24px; }
+#app .historyFixedActions .moreInfo { flex: 1 0 100%; }
+#app .readingProof { color: var(--char); overflow-wrap: anywhere; padding: 4px 0 10px; }
+#app .readingProof strong { display:block; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+#app .readingProof + .readingProof { border-top: 1px solid var(--fine); padding-top: 12px; }
+#app .chordCards .moreInfo summary { justify-content: center; }
+#app :is(.conversation .messageSender,.conversation .response>.level,.conversation .activePractice b,
+  .conversation .fromLearner .mine blockquote,.chatMenu .uploadTools button,.practiceRecordsLink,
+  .adjustmentEntry small,.profile .prefRow small,.dashboard .agendaItem small,.studyActions button,
+  .profile .milestones small,.practiceRecordRow small,.trialLine small,.guidePage .syllabus small,
+  .practiceDetail [role=status], .conversation .senderInitial) { font-size: 1rem; }
+#app .adjustmentEntry small { display: block; color: var(--char); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.stillMap) #app .sheet > .panel { animation-duration: .29s; }
+  html:not(.stillMap) #app :is(.coachAnswer,.replyContext[open]>div,.notebook[open] form) { animation-duration: .27s; }
+  html:not(.stillMap) #app .moreInfo > summary::after { transition: transform .22s ease; }
+  html:not(.stillMap) #app .moreInfo[open] > :is(p,ul) { animation: approach .26s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .moreInfo *, #app .sheet > .panel, #app .coachAnswer { animation: none; transition: none; }
+}

@@ -20,8 +20,8 @@ function skillRecordLabel(row) {
 }
 function skillRecordNote(row) {
   if (row.skill_result?.scope !== "case_only") return "";
-  return `<p class="skillRecordNote">${row.skill_result.case === "rhythm"
-    ? "仅记录本次对照自述，未验证演奏。" : "仅记录本题，不改变路线进度。"}</p>`;
+  return `<details class="moreInfo"><summary>记录范围</summary><p class="skillRecordNote">${row.skill_result.case === "rhythm"
+    ? "本次记录来自你的描述，未验证演奏。" : "仅记录本题，不改变路线进度。"}</p></details>`;
 }
 function practiceId(x) {
   return x?.practice_id || x?.id;
@@ -38,7 +38,7 @@ function practiceRecords() {
       <span><strong>${esc(title)}</strong><small>${esc(date)}</small></span>
       <em>${esc(row.reference && row.reference.status !== "active" ? "历史点评已变化" : skillRecordLabel(row) || "查看点评")}</em>${icon("next", 16)}</button>`;
   }).join("");
-  sheet("练习记录", `<div class="practiceRecordList">${list || "<p>完成一次练习后，可以在这里查看原题、点评和历史作答。</p>"}</div>`);
+  sheet("练习记录", `<div class="practiceRecordList">${list || "<p>暂无练习记录</p>"}</div>`);
 }
 function practiceDetail(i) {
   const row = s.history[i];
@@ -340,7 +340,7 @@ function chordChart(chord, frets, caption) {
  <path d="M20 22H80M20 40H80M20 58H80M20 76H80M20 22V76M40 22V76M60 22V76M80 22V76"/>
  <path d="M20 22H80" stroke-width="3"/></g>
  ${frets.map((f, i) => `<text x="${20 + i * 20}" y="14" text-anchor="middle" font-size="12" fill="currentColor">${"GCEA"[i]}</text>${f ? `<circle cx="${20 + i * 20}" cy="${13 + 18 * f}" r="7" fill="currentColor"/>` : ""}`).join("")}</svg>
- <small>${caption}</small></article>`;
+ <details class="moreInfo"><summary>指法</summary><p>${caption}</p></details></article>`;
 }
 function beatLab(chords = false) {
   sheet(

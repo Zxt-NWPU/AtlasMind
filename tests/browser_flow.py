@@ -281,12 +281,14 @@ def run(page):
     assert page.locator(".mine").first.text_content() == text
     assert not page.locator(".mine b").count()
     thread = page.locator(".conversation")
-    assert thread.locator(".fromLearner").first.get_attribute("aria-label") == "测试用户"
+    assert (
+        thread.locator(".fromLearner").first.get_attribute("aria-label") == "测试用户"
+    )
     assert thread.locator(".fromCoach").first.get_attribute("aria-label")
     assert thread.locator(".messageSender:visible").count() >= 2
-    assert thread.get_by_role("button",name="消息操作").first.is_visible()
-    thread.get_by_role("button",name="消息操作").first.click()
-    assert page.get_by_role("button",name="复制",exact=True).is_visible()
+    assert thread.get_by_role("button", name="消息操作").first.is_visible()
+    thread.get_by_role("button", name="消息操作").first.click()
+    assert page.get_by_role("button", name="复制", exact=True).is_visible()
     label("关闭")
     for width in (320, 390, 432):
         page.set_viewport_size({"width": width, "height": 820})
@@ -318,9 +320,10 @@ def run(page):
         wav.setsampwidth(2)
         wav.setframerate(8000)
         wav.writeframes(b"\x00\x00" * 80000)
-    page.route("**/speech/**", lambda route: route.fulfill(
-        body=audio.getvalue(), content_type="audio/wav"
-    ))
+    page.route(
+        "**/speech/**",
+        lambda route: route.fulfill(body=audio.getvalue(), content_type="audio/wav"),
+    )
     hit("朗读")
     page.wait_for_function("player && !player.paused")
     label("关闭")
@@ -343,17 +346,22 @@ def run(page):
     assert not page.get_by_text("联网", exact=True).is_visible()
     for width in (320, 360, 390, 432):
         page.set_viewport_size({"width": width, "height": 700})
-        assert page.locator(".chatMenu").evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert page.locator(".chatMenu").evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        )
     page.set_viewport_size({"width": 390, "height": 820})
     snap("chat-tools")
     label("关闭")
     assert field.input_value() == "保留尚未发送的草稿"
     field.fill("")
     label("练习记录")
-    page.get_by_text("完成一次练习后，可以在这里查看原题、点评和历史作答。", exact=True).wait_for()
+    page.get_by_text("暂无练习记录", exact=True).wait_for()
     label("关闭")
     hit("查看知识地图")
-    assert page.locator(".orbit.future").first.get_attribute("aria-label") == "绘制图表，待解锁"
+    assert (
+        page.locator(".orbit.future").first.get_attribute("aria-label")
+        == "绘制图表，待解锁"
+    )
     page.locator(".orbit.future").first.click()
     assert page.locator(".dockTitle h3").inner_text() == "绘制图表"
     assert page.locator(".orbit.selected").get_attribute("aria-pressed") == "true"
@@ -418,7 +426,9 @@ def run(page):
     page.set_viewport_size({"width": 390, "height": 820})
     page.get_by_label("消息操作", exact=True).last.click()
     hit("收藏")
-    page.locator('.chatMenu button[aria-pressed="true"]').get_by_text("取消收藏").wait_for()
+    page.locator('.chatMenu button[aria-pressed="true"]').get_by_text(
+        "取消收藏"
+    ).wait_for()
     label("关闭")
     label("返回私教")
     hit("成长")
@@ -465,7 +475,9 @@ def run(page):
     page.locator(".thread.unread").wait_for()
     snap("unread")
     page.locator(".thread.unread .row").click()
-    page.locator('.letter .letterMain[onclick="beginLetter(this.dataset.id)"]').wait_for()
+    page.locator(
+        '.letter .letterMain[onclick="beginLetter(this.dataset.id)"]'
+    ).wait_for()
     snap("letter")
     label("私教记忆")
     hit("学习记忆")
@@ -601,6 +613,14 @@ def run(page):
     page.get_by_label("搜索广场", exact=True).fill("")
     hit("尤克里里")
     page.locator(".guidePage").wait_for()
+    style = page.locator(".guidePage .moreInfo").first
+    assert not style.locator("p").is_visible()
+    style.locator("summary").focus()
+    page.keyboard.press("Enter")
+    assert style.locator("p").is_visible()
+    assert style.locator("p").evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
+    snap("guide-expanded")
+    style.locator("summary").click()
     snap("mentor")
     hit("试练一道")
     hit("加速多弹几遍")
@@ -829,7 +849,9 @@ def run(page):
         appointments.deliver(con, due + 7 * 86400)
     page.reload()
     page.locator(".unread .row").filter(has_text="言澈").click()
-    page.locator('.letter .letterMain[onclick="beginLetter(this.dataset.id)"]').wait_for()
+    page.locator(
+        '.letter .letterMain[onclick="beginLetter(this.dataset.id)"]'
+    ).wait_for()
     snap("question")
     hit("回答这道题")
     page.locator(".livePaper h2").filter(has_text="摄影").wait_for()
@@ -920,7 +942,11 @@ def run(page):
         page.locator(".rehearsalPage .reply").inner_text()
         == "用 60 BPM 弹副歌前四小节。"
     )
-    assert page.locator(".rehearsalPage .criteria").inner_text() == "换弦时拍子不断"
+    standards = page.locator(".rehearsalPage .moreInfo").filter(has_text="练习标准")
+    assert not standards.locator("li").is_visible()
+    standards.locator("summary").click()
+    assert standards.locator("li").inner_text() == "换弦时拍子不断"
+    standards.locator("summary").click()
     answer.fill("第二次换弦的节拍也连续了。")
     hit("给我提示")
     hit("再提示一点")
@@ -943,7 +969,12 @@ def run(page):
     assert page.locator(".conversation > .actions").count() == 0
     assert page.locator(".conversation .tools").count() == 0
     assert page.locator(".conversation .rehearsalActions").count() == 0
-    assert page.locator(".conversation .rubric, .conversation .level, .conversation .messageTask").count() == 0
+    assert (
+        page.locator(
+            ".conversation .rubric, .conversation .level, .conversation .messageTask"
+        ).count()
+        == 0
+    )
     assert page.locator(".chatComposer button").count() == 3
     snap("chat-concentrated")
     # Long press opens a message menu while moving the finger cancels it.
@@ -952,7 +983,9 @@ def run(page):
     bounds = reply.bounding_box()
     touch = page.context.new_cdp_session(page)
     point = {"x": bounds["x"] + 10, "y": bounds["y"] + 10, "id": 1}
-    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+    touch.send(
+        "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]}
+    )
     page.locator(".sheet").get_by_text("练习详情", exact=True).wait_for()
     touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     hit("练习详情")
@@ -962,8 +995,13 @@ def run(page):
     label("关闭")
     bounds = reply.bounding_box()
     point = {"x": bounds["x"] + 10, "y": bounds["y"] + 10, "id": 1}
-    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
-    touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{**point, "y": point["y"] - 20}]})
+    touch.send(
+        "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]}
+    )
+    touch.send(
+        "Input.dispatchTouchEvent",
+        {"type": "touchMove", "touchPoints": [{**point, "y": point["y"] - 20}]},
+    )
     touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     page.wait_for_timeout(650)
     assert page.locator(".sheet").count() == 0

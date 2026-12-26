@@ -847,7 +847,7 @@ function exercise() {
   page(
     head(x.rehearsal ? "固定练习" : labels[x.kind], "chat()") +
       `<main class="stack${x.rehearsal ? " rehearsalPage" : ""}">${progress}<h2>${esc(x.title)}</h2>${practiceMapLink(x.node)}<div class="reply">${rich(x.prompt)}</div>
- ${opts ? "" : `<div class="criteria">${x.criteria.map(esc).join(" · ")}</div>`}${hints}
+ ${opts || !x.criteria.length ? "" : `<details class="moreInfo"><summary>练习标准</summary><ul>${x.criteria.map(c=>"<li>"+esc(c)+"</li>").join("")}</ul></details>`}${hints}
  ${opts ? '<div id="options"></div>' : ""}
  <textarea id="answer" aria-label="${opts ? "补充理由" : "练习作答"}" class="answer" maxlength="8000" placeholder="${opts ? "补充理由（可选）" : "说说你的回答，或附上作品"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div class="actions"><button onclick="choose()">附上作品</button><button onclick="recordVoice()">录音作答</button></div><div id="attached"></div>
