@@ -103,6 +103,34 @@ def beat_gap(values):
     )
 
 
+def tuning(values):
+    from math import log2
+
+    target, observed = map(float, values)
+    check(10 <= target <= 24000 and 10 <= observed <= 24000, "请确认两项频率读数")
+    cents = round(1200 * log2(observed / target), 2)
+    return dict(
+        value=num(D(str(cents))),
+        unit="音分",
+        method="1200 × log₂(实测频率/目标频率)",
+        direction="偏高" if cents > 0 else "偏低" if cents < 0 else "在显示精度内一致",
+        boundary="按文字给出的两次频率读数计算，不能推断实际声音、稳定性或演奏成绩。",
+    )
+
+
+def runtime(values):
+    before, after = map(D, values)
+    check(before > 0 and after > 0, "请提供两次正耗时")
+    return dict(
+        value=num(
+            ((before - after) * 100 / before).quantize(D(".01"), rounding=ROUND_HALF_UP)
+        ),
+        unit="%",
+        method="耗时降幅，正值代表用时减少。速度倍数另算。",
+        boundary="只比较给出的两次读数，未确认输入、预热和重复次数前不外推。",
+    )
+
+
 @dataclass(frozen=True)
 class Instrument:
     title: str
@@ -113,6 +141,32 @@ class Instrument:
 
 
 REGISTRY = {
+    "tuning": Instrument(
+        "核对调音偏差",
+        r"(?:基准|目标)(?:频率|音)?\s*[:为]?\s*"
+        + NUMBER
+        + r"\s*Hz"
+        + BREAK
+        + r"实测(?:频率)?\s*[:为]?\s*"
+        + NUMBER
+        + r"\s*Hz(?![a-z0-9])",
+        tuning,
+        "先说方向，固定基准后请学员再读一次调音器。",
+        "目标频率440 Hz，实测频率442 Hz。",
+    ),
+    "runtime": Instrument(
+        "比较耗时降幅",
+        r"优化前(?:耗时)?\s*[:为]?\s*"
+        + NUMBER
+        + r"\s*(?:ms|毫秒)"
+        + BREAK
+        + r"优化后(?:耗时)?\s*[:为]?\s*"
+        + NUMBER
+        + r"\s*(?:ms|毫秒)",
+        runtime,
+        "只追问一个影响公平性的测量条件。",
+        "优化前耗时120毫秒，优化后耗时90毫秒。",
+    ),
     "paired_gain": Instrument(
         "核对两组变化",
         PAPER,
@@ -162,6 +216,13 @@ def concise_reply(method, result, question):
         reason = (
             f"实验组变化{left}分，对照组变化{right}分。仅凭两组前后均值无法推断因果。"
         )
+    elif method == "tuning":
+        reason = (
+            result["direction"]
+            + "。同一基准下按频率比换算，这次读数不能说明音准稳定性。"
+        )
+    elif method == "runtime":
+        reason = "这是以优化前为基准的耗时降幅，需在相同输入与环境下比较。"
     elif method == "conversion":
         reason = f"用实际付款的{result['numerator']}人除以试用的{result['denominator']}人。付费意愿不能算成交。"
     elif method == "beat_gap" and len(result["gaps"]) == 1 and result["value"] != "0":
@@ -180,7 +241,7 @@ def resolve(item, text):
     outside = body[:start] + body[end:]
     check(
         not re.search(
-            r"更正|改为|作废|撤回|说错|不是|另一次|(?:实验组|对照组|实际付费|试用)\s*(?:从|为|:)?\s*\d|\d\s*BPM",
+            r"更正|改为|作废|撤回|说错|不是|另一次|(?:实验组|对照组|实际付费|试用|优化前|优化后|实测)\s*(?:从|为|:)?\s*\d|\d\s*(?:BPM|Hz)",
             outside,
             re.I,
         ),

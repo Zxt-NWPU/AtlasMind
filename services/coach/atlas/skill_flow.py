@@ -373,6 +373,9 @@ def prepare(state, turn, node, policy, data):
         "uke": "isolate_variable",
     }
     methods.extend(by_domain[k] for k in policy["methods"] if k in by_domain)
+    suggested = policy.get("suggested_method")
+    if not methods and suggested in ACTIONS and suggested not in {"transfer", "verify"}:
+        methods.append(suggested)
     methods = list(dict.fromkeys(methods))
     required = None
     allowed = list(ACTIONS)

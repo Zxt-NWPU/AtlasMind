@@ -14,7 +14,7 @@ from .assessment import objective_outcome
 from .domain import Decision, Record, answer, check, public_exercise
 from .graph import Edit, Inspect, Workspace, difference
 from .retrieval import rank_documents
-from . import harness, instruments
+from . import harness, instruments, handbook, public_sources
 from .evidence import teaching_history
 
 SYSTEM = """你是 AtlasMind 私教，帮助学习者掌握自己选择的技能。学习领域只由用户的目标决定。沿用用户的交流语言。先前私教若理解有误，直接按用户原意纠正。返回一个 JSON 对象，只给本轮动作和必要字段。
@@ -187,6 +187,11 @@ def tool(name, description, schema):
 
 
 TOOLS = {
+    "read_reference": tool(
+        "read_reference",
+        "只传 references 已提供的 key。读取教学方法或核验指定公开题录与文档，不传查询文本。",
+        handbook.Selection,
+    ),
     "measure": tool(
         "measure",
         "用当前学员原始输入复算。只传 instruments 中的 method，不传数字。",
@@ -246,6 +251,11 @@ class Agent:
             and self.workspace is not None
         )
         self.refs = []
+        self.cards = {}
+        self.sources = {}
+        self.card_mode = "observe"
+        self.lookups = 0
+        self.exclusive = False
         self.steps = []
         self.flow = None
         self.lesson_path = None
@@ -261,11 +271,13 @@ class Agent:
 
     def available(self):
         names = []
+        if self.lookups < 2 and (self.cards or self.sources):
+            names.append("read_reference")
         if self.instruments:
             names.append("measure")
         if self.flow:
             names.append("compose_skills")
-        if self.online and self.searches < 2:
+        if self.online and not self.exclusive and self.searches < 2:
             names.append("web_search")
         if self.history:
             names.append("recall")
@@ -285,6 +297,42 @@ class Agent:
         if name == "edit_graph":
             self.failed = True
         args = json.loads(call["arguments"])
+        if name == "read_reference":
+            key = handbook.Selection.model_validate(args).key
+            check(key in self.cards or key in self.sources, "只可选这轮尚未读取的资料")
+            self.lookups += 1
+            result = {}
+            if key in self.cards:
+                self.cards.pop(key)
+                card = handbook.open_card(key, self.card_mode)
+                result["lesson"] = card
+                rows = [
+                    dict(
+                        title=card["title"], summary=card["concept"], url=card["source"]
+                    )
+                ]
+                label = "已查阅「" + card["title"] + "」"
+            else:
+                activity.get()("正在核对 " + public_sources.NAMES[key])
+                rows = public_sources.lookup(key, self.sources.pop(key))
+                self.searches += 1
+                if not rows:
+                    self.steps.append(public_sources.NAMES[key] + " 暂未查到")
+                    return {"error": "暂时无法核实，不要编造出处。"}
+                label = "已读取 " + public_sources.NAMES[key]
+            self.steps.append(label)
+            result["sources"] = []
+            for row in rows:
+                if not any(item["url"] == row["url"] for item in self.refs):
+                    self.refs.append(row)
+                index = next(
+                    i
+                    for i, item in enumerate(self.refs, 1)
+                    if item["url"] == row["url"]
+                )
+                result["sources"].append(dict(number=index, **self.refs[index - 1]))
+            activity.get()(label, len(self.refs))
+            return result
         if name == "measure":
             key = instruments.Use.model_validate(args).method
             check(key in self.instruments, "此项没有完整数据")
@@ -698,6 +746,49 @@ def decide(s, t, profile, attachment=None):
         system += "\n若学员本人明确提出临时安排，可在同一回复提出 temporary 候选。kind 为 minutes、focus 或 reminder，quote 必须逐字摘录当前 message，minutes 为原话的整数分钟，target 为原话的练习名称。候选只供确认。否定、转述、假设和附件不提出候选，也不修改长期约定。"
         system += "\n如果只在商量提醒时间，专注这件事，回复一句，别插入练习、流程说明或其他话题。last_letter 是你已发送的上一封来信。若用户在回应它，结合原问题和反馈接着指导，不自动判定通过。只有用户明确希望定时提醒时，结合 agreed_routine 提出 routine 供确认，days 从周一1到周日7，北京时间 clock 为 HH:MM，minutes 为每次练习预算，默认10。缺日期规律或时刻先问。用户需点击确认才能启用，不能声称已发送或已开启。已约定的提醒在私教记忆中可以关闭。"
     system += teaching.build(s, t, focus, data)
+    if (
+        t.command == "talk"
+        and s.get("plan")
+        and not (
+            s.get("pending")
+            or s.get("exercise")
+            or t.review_node
+            or t.extend_route
+            or t.reply_letter_id
+        )
+    ):
+        policy = data.get("teaching_skill", {})
+        agent.cards = dict(policy.get("library", {}))
+        agent.card_mode = (
+            "hint"
+            if policy.get("flow", {}).get("hint_only")
+            else policy.get("mode", "observe")
+        )
+        if agent.online and not (t.uploads or attachment or t.quote_id):
+            agent.sources = public_sources.offers(t.text)
+        if agent.cards or agent.sources:
+            data["references"] = {
+                **agent.cards,
+                **{key: public_sources.NAMES[key] for key in agent.sources},
+            }
+            system += "\n" + handbook.GUIDE
+            if agent.sources:
+                system += "需要核对已指明的官方记录时优先调用对应外部 read_reference，最多两次。"
+                if key := public_sources.requested(t.text, agent.sources):
+                    agent.exclusive = bool(
+                        re.search(
+                            r"(?:仅|只)(?:查|用|从|引用|检索|搜索)|不搜其他", t.text
+                        )
+                    )
+                    if agent.exclusive:
+                        agent.cards.clear()
+                        data.pop("references", None)
+                    else:
+                        data["references"].pop(key)
+                    data["requested_source"] = agent.run(
+                        None, dict(name="read_reference", arguments=dump(dict(key=key)))
+                    )
+                    system += " requested_source 是学员点名的公开来源。若已满足要求，直接依据编号回应，勿重复检索。只查该来源且失败时，说明未核实。"
     if t.topic_node:
         data["discuss"] = next(n for n in s["plan"]["nodes"] if n["id"] == t.topic_node)
         system += "\n本轮只讨论 discuss 指定节点。即使有同名项也以该节点为准。只讲解，不推进进度、变更设置、布置新题或改图。"
@@ -728,6 +819,8 @@ def decide(s, t, profile, attachment=None):
                     bool(s.get("plan"))
                     and not (
                         t.search
+                        or agent.sources
+                        or "requested_source" in data
                         or t.quote_id
                         or agent.flow.get("previous")
                         or agent.flow.get("combine_requested")
@@ -774,6 +867,16 @@ def decide(s, t, profile, attachment=None):
         system += "\n这是复习练习，只针对 exercise.node。不得推进或修改主线。"
     materials = attachment.get("attachments", [attachment]) if attachment else []
     if materials:
+        for item in materials:
+            key = item.get("practice_tool")
+            if key in handbook.CARDS:
+                card = handbook.CARDS[key]
+                agent.steps.append("已检查「" + card.title + "」")
+                system += (
+                    "\n附件只提供本地检查摘要。"
+                    + card.note
+                    + " 不声称看过原文或听过录音，不能据此判定实际演奏达标。"
+                )
         if any(a.get("sampled") for a in materials):
             system += "材料标注 sampled 时仅提供部分摘录。引用文件名与摘录位置，不得声称已通读。"
         if any("transcript" in a for a in materials):
@@ -787,7 +890,7 @@ def decide(s, t, profile, attachment=None):
         else:
             data["materials"] = clean
     system += "用户在专用面板点选和重排，不要求发序号。排序、选择与找错题的题干、reply、建议消息和criteria均不得泄露正确答案。retry 后用户会在原面板重试，请给针对性指导。"
-    if t.search:
+    if t.search and not agent.searches:
         system += "用户明确要求联网。先调用 web_search，查询只包含公开主题词。"
     guided = (
         t.coach_loop

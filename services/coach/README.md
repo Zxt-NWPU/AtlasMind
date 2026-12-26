@@ -1,5 +1,7 @@
 # 模型与服务边界
 
+第 22 轮新增 [24 张教学卡与外部服务接入](../../docs/teaching-plugins.md)。Microsoft Learn 需要在服务进程的环境里安装 services/teaching_mcp/requirements.txt。
+
 本页记录设计目标。开发版采用 FastAPI、SQLite 和 DeepSeek，实际支持范围见[运行指南](../../docs/running.md)。
 
 | 决策 | 模型可以做什么 | 程序负责什么 |

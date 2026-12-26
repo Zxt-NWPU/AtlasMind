@@ -2,8 +2,58 @@
 
 from mcp.server.fastmcp import FastMCP
 from atlas.instruments import REGISTRY, measure
+from atlas import handbook, practice_files, public_sources
 
 server = FastMCP("AtlasMind 教学测量")
+
+
+@server.tool()
+def tuning(record: str) -> dict:
+    """依据同一基准与实测 Hz 读数核对音分。"""
+    return measure("tuning", record)
+
+
+@server.tool()
+def runtime(record: str) -> dict:
+    """核对优化前后的毫秒耗时变化。"""
+    return measure("runtime", record)
+
+
+@server.tool()
+def lesson_method(topic: str) -> list[dict]:
+    """按简短主题查询最多三种教学方法和出处，不查询学员记录。"""
+    return [
+        handbook.open_card(k, "observe") for k in handbook.recommend("", topic[:500])
+    ]
+
+
+@server.tool()
+def practice_report(kind: str, content: str) -> dict:
+    """本地复核用户提供的 musicxml、audacity 点标签或 zotero 的 CSL JSON 字符串。"""
+    return {
+        "musicxml": practice_files.score_report,
+        "audacity": practice_files.label_report,
+        "zotero": practice_files.bibliography,
+    }[kind](content)
+
+
+@server.tool()
+async def public_reference(source: str, identifier: str) -> list[dict]:
+    """向 crossref 发送 DOI、pypi 发送发行名或向 learn 发送目录中的固定公开主题。"""
+    import asyncio
+
+    return await asyncio.to_thread(public_sources.lookup, source, identifier)
+
+
+@server.resource("atlasmind://teaching/library")
+def library() -> dict:
+    """本地教法与 Microsoft Learn 可查询主题。"""
+    return dict(
+        cards={
+            k: dict(field=v.field, title=v.title) for k, v in handbook.CARDS.items()
+        },
+        learn={k: x[1] for k, x in public_sources.TOPICS.items()},
+    )
 
 
 @server.tool()
@@ -26,7 +76,7 @@ def beat_gap(record: str) -> dict:
 
 @server.resource("atlasmind://teaching/methods")
 def methods() -> dict:
-    """三种工具的适用记录与追问策略。"""
+    """各项复算工具的适用记录与追问策略。"""
     return {
         k: dict(name=v.title, example=v.example, follow_up=v.follow_up)
         for k, v in REGISTRY.items()

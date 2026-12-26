@@ -80,3 +80,7 @@
 本轮实际核对[豆包手机对话及返回截图](https://mbzhu.net/frontend/web/index.php?id=218&r=site/datashow)、[附件操作说明](https://post.smzdm.com/p/a5ren9wl/)和[长按操作说明](https://www.douyin.com/shipin/7642533656728913935)。采用白底、深灰文字、浅灰分隔和按需展开的工具。参考状态、修改前后截图及验收见[对话与界面](issue16-ui.md)、[专项练习](issue16-skills.md)、[小课连续性](issue16-continuity.md)。后两项由对应分组维护。
 
 地图节点另核对 [Duolingo 路径设计](https://blog.duolingo.com/new-duolingo-home-screen-design/)和[新课、已完成节点截图](https://blog.duolingo.com/ways-to-practice-in-duolingo/)。点击节点后按状态给出动作，保留 AtlasMind 的定位和状态属性。
+
+## 第 22 轮 · 练习材料导入
+
+对照 [MuseScore 导出](https://handbook.musescore.org/file-management/file-export)、[Audacity 标签](https://manual.audacityteam.org/man/importing_and_exporting_labels.html)和 [Zotero 导出](https://www.zotero.org/support/kb/exporting)。沿用现有文件入口，增加未压缩 MusicXML 与题录文件，点标签复用 TXT。仅分析用户主动选择的材料，失败保留可更正原因。地图重构由 #17 跟进。

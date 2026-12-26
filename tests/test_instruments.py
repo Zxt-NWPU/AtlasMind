@@ -114,7 +114,14 @@ def test_mcp_transport():
             await session.initialize()
             assert {item.name for item in (await session.list_tools()).tools} == set(
                 tools.REGISTRY
+            ) | {"lesson_method", "practice_report", "public_reference"}
+            result = await session.call_tool("lesson_method", {"topic": "钢琴调音"})
+            assert not result.isError and "调音" in str(result.content)
+            result = await session.call_tool(
+                "practice_report",
+                {"kind": "audacity", "content": "0\t0\ta\n0.45\t0.45\tb\n1\t1\tc"},
             )
+            assert not result.isError and "550" in str(result.content)
             assert (await session.list_prompts()).prompts
             assert (await session.list_resources()).resources
             for key, item in tools.REGISTRY.items():

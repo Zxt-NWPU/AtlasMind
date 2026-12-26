@@ -266,7 +266,7 @@ function encodeUpload(file) {
 }
 function accepts(kind) {
   const groups = {
-    docs: ".pdf,.txt,.csv,.md",
+    docs: ".pdf,.txt,.csv,.md,.musicxml,.json",
     sound: cfg.omni ? ".wav,.mp3" : ".wav",
     photo: cfg.inputs.includes("image") ? ".png,.jpg,.jpeg,.webp" : "",
     film: cfg.omni ? ".mp4" : "",

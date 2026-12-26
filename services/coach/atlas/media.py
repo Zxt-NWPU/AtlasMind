@@ -1,6 +1,7 @@
 """Prepare only explicitly attached material. No external URL retrieval."""
 
 import base64
+import json
 import wave
 from html import escape
 from html.parser import HTMLParser
@@ -11,7 +12,7 @@ from fastapi import HTTPException
 from PIL import Image
 from pypdf import PdfReader
 
-from . import model, omni
+from . import model, omni, practice_files
 from .retrieval import select_passages
 
 
@@ -82,6 +83,29 @@ def inspect(f):
                 info["mime"] = Image.MIME[img.format]
                 img.verify()
             info["image"] = "data:" + info["mime"] + ";base64," + f.data
+        elif suffix in (".musicxml", ".json"):
+            score = suffix == ".musicxml"
+            try:
+                text = decode_text(buf)
+                report = (
+                    practice_files.score_report(text)
+                    if score
+                    else practice_files.bibliography(text)
+                )
+            except (ValueError, RecursionError):
+                raise HTTPException(
+                    422,
+                    "请使用未压缩的分谱 MusicXML 文件"
+                    if score
+                    else "请从 Zotero 导出 CSL JSON 题录列表",
+                ) from None
+            info.update(
+                mime="application/vnd.recordare.musicxml+xml"
+                if score
+                else "application/json",
+                practice_tool="meter" if score else "bibliography",
+                excerpt=json.dumps(report, ensure_ascii=False),
+            )
         elif suffix in (".txt", ".md", ".csv", ".pdf"):
             if suffix == ".pdf":
                 reader = PdfReader(BytesIO(buf))
@@ -147,6 +171,17 @@ def inspect(f):
 def prepare(t):
     # Complete all local checks before sending any bytes to an external service.
     batch = [inspect(f) for f in t.uploads]
+    if "audacity" in t.text.lower() or "点标签" in t.text:
+        for info, _ in batch:
+            if info["name"].lower().endswith(".txt"):
+                try:
+                    report = practice_files.label_report(info["excerpt"])
+                except ValueError as e:
+                    raise HTTPException(422, str(e)) from None
+                info.update(
+                    practice_tool="recording",
+                    excerpt=json.dumps(report, ensure_ascii=False),
+                )
     if sum(len(raw) for _, raw in batch) > 16 * 1024 * 1024:
         raise HTTPException(422, "附件合计请控制在 16 MB 以内")
     documents = [info for info, _ in batch if "excerpt" in info]

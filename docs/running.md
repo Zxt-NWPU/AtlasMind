@@ -6,6 +6,7 @@
 
 ```powershell
 python -m pip install -r services/coach/requirements.txt
+python -m pip install -r services/teaching_mcp/requirements.txt
 ./start.ps1 -UseSkillsMap
 ```
 

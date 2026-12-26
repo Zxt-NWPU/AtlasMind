@@ -221,6 +221,10 @@ def plan(c, model, agent, data, activity):
     )
     activity("正在选择练法" if agent.workspace else "正在梳理目标")
     routing = ROUTER
+    if skills.get("library"):
+        brief["specialty"] = {
+            k: skills[k] for k in ("field", "library", "suggested_method")
+        }
     if agent.instruments:
         brief["instruments"] = agent.instruments
         if agent.short_check:

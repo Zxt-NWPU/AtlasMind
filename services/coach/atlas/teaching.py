@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from . import evidence, skill_flow
+from . import evidence, skill_flow, handbook
 from .domain import Decision, Mark
 
 METHODS = {
@@ -67,6 +67,21 @@ def match(task, utterance=""):
     """Re-evaluate on each node. Never pin a coach permanently to a subject."""
     scores = []
     for skill in SKILLS:
+        if skill.key == "uke" and not re.search(
+            r"尤克里里|乌克丽丽|吉他|扫弦|换弦|空弦|弹唱|ukulele\b|guitar\b",
+            task + " " + utterance,
+            re.I,
+        ):
+            continue
+        if (
+            skill.key == "uke"
+            and re.search(
+                r"钢琴|键盘|架子鼓|小提琴|声乐|长笛|鼓点|贝斯|和声|三和弦|转位|音程",
+                task + " " + utterance,
+            )
+            and not re.search(r"吉他|尤克里里|乌克丽丽|扫弦", utterance)
+        ):
+            continue
         topic = bool(re.search(skill.domain, task, re.I))
         intent = bool(re.search(skill.intent, utterance, re.I))
         if topic or intent:
@@ -182,6 +197,23 @@ def build(state, turn, target, data):
         "mode": mode,
     }
     node = next((n for n in state["plan"]["nodes"] if n["id"] == target), {})
+    if not drill:
+        handbook.attach(policy, task, text if isinstance(text, str) and not ex else "")
+        if policy.get("library") and not ex:
+            explicit = handbook.recommend("", text)
+            if (
+                explicit
+                and not any(re.search(s.intent, text, re.I) for s in skills)
+                and policy["field"] not in {"学习方法", "表达"}
+            ):
+                skills = [
+                    s
+                    for s in skills
+                    if {"pitch": "表达", "paper": "数据", "uke": "音乐"}[s.key]
+                    == policy["field"]
+                    or (s.key == "paper" and policy["field"] == "科研")
+                ]
+                policy["methods"] = [s.key for s in skills] or ["general"]
     method = node_method(node)
     extra = ""
     if not drill and method in METHODS:
@@ -252,7 +284,10 @@ def guard_performance(ex, decision, media):
     physical = [
         i
         for i, criterion in enumerate(ex["criteria"])
-        if re.search("下扫|换弦|弹唱|按响|演奏|右手持续|音准稳定", criterion)
+        if re.search(
+            "下扫|换弦|弹唱|按响|演奏|右手持续|音准稳定|双手合奏|双手连弹|唱准|实弹|独奏|拉奏|击鼓",
+            criterion,
+        )
         and not re.search("描述|指出|说出|说明|解释|识别|分析|写出|判断", criterion)
     ]
     if not physical:
