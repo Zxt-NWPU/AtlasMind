@@ -301,6 +301,21 @@ def adapt(flow, change, proposed=None):
     return Compose(steps=usable[:2]) if usable else None
 
 
+def fallback(flow, change=None):
+    """Reuse the locally prepared plan, without inventing readiness or evidence.
+
+    Only dispatcher parameter failures use this path. The same compiler still
+    enforces required methods and task/hint restrictions. Never silently replace
+    an explicit composition request when the local plan cannot represent it.
+    """
+    actions = [row["action"] for row in flow.get("steps", [])]
+    if not actions or (flow.get("combine_requested") and len(actions) < 2):
+        return None
+    selection = adapt(flow, change) or Compose(steps=actions)
+    compile_steps(flow, selection)
+    return selection
+
+
 def compile_steps(flow, selection, message=""):
     steps = selection.steps
     check(len(set(steps)) == len(steps), "同一教法本轮只选一次")

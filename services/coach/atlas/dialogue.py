@@ -95,6 +95,7 @@ def feedback(prior, current, context, plan):
             "change",
             "fieldwork",
             "reference",
+            "fallback",
         )
         if k in plan
     }

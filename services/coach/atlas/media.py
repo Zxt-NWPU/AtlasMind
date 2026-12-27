@@ -312,18 +312,19 @@ def prepare(t):
             doc["sampled"] = True
             doc["excerpt"] = select_passages(doc["excerpt"], t.text, budget)
     formats = {"audio/wav": "wav", "audio/mpeg": "mp3", "video/mp4": "mp4"}
-    recordings = [(info, buf) for info, buf in batch if info["mime"] in formats]
+    recordings = [(index, info, buf) for index, (info, buf) in enumerate(batch, 1)
+                  if info["mime"] in formats]
     if len(recordings) > 1:
         raise HTTPException(422, "一次可发送一段录音或视频")
     if recordings:
-        info, buf = recordings[0]
+        index, info, buf = recordings[0]
         fmt = formats[info["mime"]]
-        if fmt != "wav" or omni.workspace():
-            model.activity.get()("正在观看视频" if fmt == "mp4" else "正在听录音")
-            info["observations"] = omni.observe(buf, fmt, t.text)
-        else:
-            model.activity.get()("正在转写语音")
-            try:
+        try:
+            if fmt != "wav" or omni.workspace():
+                model.activity.get()("正在观看视频" if fmt == "mp4" else "正在听录音")
+                info["observations"] = omni.observe(buf, fmt, t.text)
+            else:
+                model.activity.get()("正在转写语音")
                 with model.client() as c:
                     res = c.post(
                         "/v1/tools/asr", files={"file": ("voice.wav", buf, "audio/wav")}
@@ -333,10 +334,18 @@ def prepare(t):
                     if not isinstance(transcript, str) or not transcript.strip():
                         raise HTTPException(422, "没听清语音，请重录或输入文字")
                     info["transcript"] = transcript
-            except HTTPException:
-                raise
-            except Exception:
-                raise HTTPException(502, "语音转写失败，请稍后重试") from None
+        except HTTPException as exc:
+            message = str(exc.detail) if isinstance(exc.detail, str) else "音视频处理失败，请稍后重试"
+            code = "unreadable_recording" if exc.status_code == 422 else "recording_service_unavailable"
+            raise HTTPException(exc.status_code, dict(message=message, file_errors=[
+                dict(index=index, name=display_name(info["name"]), code=code, message=message)
+            ])) from None
+        except Exception:
+            message = "语音转写失败，请稍后重试"
+            raise HTTPException(502, dict(message=message, file_errors=[
+                dict(index=index, name=display_name(info["name"]),
+                     code="recording_service_unavailable", message=message)
+            ])) from None
     return batch
 
 

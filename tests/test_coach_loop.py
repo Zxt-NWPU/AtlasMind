@@ -55,8 +55,10 @@ def test_invalid_proposal_never_writes(core, monkeypatch):
         dict(action="teach", reply="先核对口径。"),
     )
     result = turn(c, path, 0, "talk", text="看这张图", search=False, coach_loop=True)
-    assert "retry" in data(calls[1])["coaching_pass"]
-    assert "lab" not in result["history"][-1] and not result["done"]
+    planning = data(calls[1])["coaching_pass"]
+    assert planning["fallback"] == dict(tool="compose_skills", mode="validated_local_plan")
+    assert all(step["action"] != "verify" for step in planning["plan"]["steps"])
+    assert "lab" not in result["history"][-1] and not result["done"] and not result["exercise"]
     calls = stream(
         monkeypatch,
         dict(intent="practice", edit_graph={"remove": ["n1"]}),
