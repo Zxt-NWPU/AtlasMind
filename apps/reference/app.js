@@ -228,8 +228,10 @@ function findCoach(focus = true) {
   if (!main) return;
   if (inboxSearch.owner !== account.name) inboxSearch = { owner: account.name, open: false, query: "", top: 0, original: main.scrollTop };
   if (!$("#query")) {
+    // Focusing the new field scrolls the list before the first input event.
+    if (!inboxSearch.open) inboxSearch.original = main.scrollTop;
     inboxSearch.open = true;
-    main.insertAdjacentHTML("afterbegin", '<label class="guideFind inboxSearch">' + icon("search",18) +
+    main.insertAdjacentHTML("afterbegin", '<label class="guideFind inboxSearch rubber">' + icon("search",18) +
       '<input id="query" type="search" placeholder="姓名或学习目标" aria-label="搜索私教姓名或目标">' +
       '<button type="button" aria-label="关闭搜索" onclick="closeInboxSearch()">' + icon("close",18) + '</button></label>' +
       '<p id="matches" role="status" hidden>没有找到匹配的私教</p>');
@@ -238,7 +240,6 @@ function findCoach(focus = true) {
   input.value = inboxSearch.query;
   input.oninput = () => {
     const was = inboxSearch.query.trim();
-    if (!was && input.value.trim()) inboxSearch.original = main.scrollTop;
     inboxSearch.query = input.value;
     filterInbox();
     if (was && !input.value.trim()) main.scrollTop = inboxSearch.original;

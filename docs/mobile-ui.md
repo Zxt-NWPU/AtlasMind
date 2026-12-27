@@ -6,6 +6,14 @@
 
 ### 手机端 29 · 五个入口
 
+已合并协作者至 6045026。地图由原节点、背景和追踪图层负责绘制。新增收起按钮，与展开后的标题共用同一个可访问控件。收起后点选另一个节点，标题随之变化，展开恢复该节点。离开地图时返回原先的搜索和滚动位置。
+
+Chrome 在 320、390、430 像素宽度下用临时账号验证。首轮双岛外沿高光让导航宽度超出 2–4 像素，已限制在圆形内。搜索输入框抢先滚动的问题改为聚焦前记录原位置。合并后 atlas_motion、map、flow、issue17_navigation、issue17_details、mail_conversation、mail_creation_final、mail_attachments、mail_final_quality、node_readings、public_materials 共 11 组通过。服务端相关测试通过 93 项。附件与消息场景使用合成数据及受控依赖。
+
+Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动，进入地图总览、打开当前地图、收起和展开、切换节点并返回中文对话。收起前后画布可访问区域高度分别为 624 和 793 像素。尚未在 OPPO 实机上评估流畅度。
+
+地图下方参考 [Android BottomSheetBehavior](https://developer.android.com/reference/com/google/android/material/bottomsheet/BottomSheetBehavior) 的收起态与拖动状态。保留当前节点标题作重新展开的入口。折叠只改变容器可用高度，不改学习位置和地图本身。进入另一个私教时独立展开。
+
 核对 [Android 导航栏](https://developer.android.com/develop/ui/compose/components/navigation-bar) 的三至五个同级目的地和图标选中态、[Obsidian 图谱](https://obsidian.md/help/plugins/graph) 的全局浏览和局部定位、[Duolingo 练习中心](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) 的分项进入。沿用下方豆包对话、iPhone 健身与 Vaul 面板的实查记录。对照本机 UI2AI 手动预览和源码，选择 ui-0322 的主按钮跟随手势与两侧底座独立收放，地图独立居中。保留同一行内的五个触控区，短名称提供给读屏与键盘。搜索、选项卡、开关、收藏、加载、日历、练习步骤和定位按[清单](../UI2AI_REUSED.md)各自的使用状态触发，取消示例循环和音效。
 
 以白色 #FFFFFF、云灰 #F3F6FC、墨蓝 #17253F、靛蓝 #425ED8、橘红 #E96537 为主。中文系统字，左对齐标题和清单，顶部留给主要任务，只有地图页使用整幅路线图。比较过把路线留在成长页的布局，独立入口能从任何一级页面到达自己的地图。默认动效按毫秒计时，拖拽跟手，系统减少动态优先。

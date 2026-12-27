@@ -878,7 +878,7 @@ function mapSelect(id) {
   const dock = $(".mapDock");
   if (dock) {
     dock.outerHTML = mapDock(id, mapMode);
-    if (mapMode !== "trace") atlasMotion.browse($(".mapDock"),id,s.route);
+    atlasMotion.browse($(".mapDock"),id,mapMode==="trace" ? [] : s.route);
   }
   if (changed) animateMapPreview();
   const matches = $(".mapMatches");
@@ -909,7 +909,7 @@ function mapDock(focus, mode) {
       ${target.lesson?.minutes ? `<span class="mapMinutes">${icon("clock",17)}${target.lesson.minutes} 分钟</span>` : ""}
       ${mode === "trace" ? flightControls(focus) : `<div class="mapProgress" role="progressbar" aria-label="已通过节点" aria-valuenow="${s.done.length}" aria-valuemin="0" aria-valuemax="${s.route.length}"><i style="width:${100*s.done.length/s.route.length}%"></i></div>${s.done.length}/${s.route.length}`}
     </div>
-    <div class="mapDockContent">
+    <div class="mapDockContent" id="nodePreview">
       <details class="mapGuide" ontoggle="if (this.open) this.closest('.mapDockContent').scrollTop=0"><summary aria-label="地图操作说明">说明</summary>
         <p>拖动画布移动，双指缩放。点选节点查看目标，定位按钮可回到正在练的节点。学习路线提供顺序列表。</p></details>
       <div class="mapDockText"><div class="dockTitle"><h3>${esc(target.title)}</h3></div>
@@ -918,7 +918,8 @@ function mapDock(focus, mode) {
     <div class="mapActions">${!s.pending ? `<button type="button" class="mapAsk" aria-label="就此节点提问" onclick="askNode(mapFocus)">${icon("chat",21)}</button>` : ""}
     ${start ? `<button class="mapMore" aria-label="详情与其他操作" onclick="nodeLesson(mapFocus)">${icon("detail",21)}</button>
       <button class="primary" onclick="mapPractice(mapFocus)">${icon("play",18)}${primary}</button>` :
-      `<button class="mapMore primary" onclick="nodeLesson(mapFocus)">${icon("detail",19)}${primary}</button>`}</div>
+      `<button class="mapMore primary" onclick="nodeLesson(mapFocus)">${icon("detail",19)}${primary}</button>`}
+      <button type="button" class="dockFold" aria-controls="nodePreview"><span>${esc(target.title)}</span>${icon("next",21)}</button></div>
   </section>`;
 }
 function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode = false) {
@@ -962,7 +963,7 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
       ${mapDock(focus, mode)}</main>`);
   if (!list) bindViewport(all, focus, zoomToNode);
   else $(".timeline .selected")?.scrollIntoView({ block: "nearest" });
-  if (mode !== "trace") atlasMotion.browse($(".mapDock"),focus,s.route);
+  atlasMotion.browse($(".mapDock"),focus,mode==="trace" ? [] : s.route);
   if (!mapStill()) {
     const easing = "cubic-bezier(.2,.75,.24,1)";
     if (switched || !prior)

@@ -187,7 +187,33 @@ const atlasMotion = (() => {
     select(index);
   }
   function browse(panel,focus,route){
-    if(!panel || route.length<2) return;
+    if(!panel) return;
+    const screen=panel.closest(".mapScreen");
+    const fold=panel.querySelector(".dockFold");
+    if(screen && fold) {
+      const folded=()=>screen.dataset.folded==="true";
+      function change(value,transition=false){
+        const height=panel.getBoundingClientRect().height;
+        panel.getAnimations().forEach(a=>a.cancel());
+        screen.dataset.folded=String(value);
+        panel.classList.toggle("isFolded",value);
+        fold.setAttribute("aria-expanded",String(!value));
+        fold.setAttribute("aria-label",value?"展开节点面板，"+fold.textContent.trim():"收起节点面板");
+        if(transition && !mapStill() && !reduce.matches) {
+          const target=panel.getBoundingClientRect().height;
+          animate(panel,[{height:height+"px"},{height:target+"px"}],380);
+        }
+      }
+      change(folded());
+      fold.onclick=()=>change(!folded(),true);
+      pan(fold,"y",dy=>{
+        fold.style.translate="0 "+Math.max(-7,Math.min(7,dy*.14))+"px";
+      },dy=>{
+        fold.style.translate="";
+        if(Math.abs(dy)>32)change(dy>0,true);
+      });
+    }
+    if(route.length<2)return;
     const i=route.indexOf(focus);
     const title=panel.querySelector(".dockTitle");
     const move=direction=>{

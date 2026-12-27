@@ -67,6 +67,22 @@ def exercise(page, base, width):
     expect(page.locator(".shelfCard")).to_have_count(0)
     search.fill(before["name"])
     page.locator(".shelfCard").click()
+    fold = page.locator(".dockFold")
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    graph = page.locator(".graph")
+    previous_height = graph.bounding_box()["height"]
+    fold.click()
+    page.wait_for_timeout(480)
+    expect(page.locator(".mapDockContent")).to_be_hidden()
+    expect(page.locator(".mapActions .primary")).to_be_hidden()
+    assert graph.bounding_box()["height"] > previous_height + 45
+    page.locator(".orbit:not(.selected)").first.click()
+    expect(fold).to_have_attribute("aria-expanded", "false")
+    selected = fold.inner_text()
+    drag(page, ".dockFold", dy=-75)
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    expect(page.locator(".dockTitle h3")).to_have_text(selected)
+    assert page.locator(".mapActions").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     page.locator(".mapScreen header button").first.click()
     expect(search).to_have_value(before["name"])
     for tab in [2, 3, 4, 0, 1]:
