@@ -48,8 +48,18 @@
 | ui-0516 | 描边加载 | 登录、收藏和喜欢请求的等待反馈 | actions.js busy · actions.css actionChase | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0516/preview/index.html) | ui-0425 双弧旋转节省空间、ui-0535 线性加载突出进度 |
 | ui-0536 | 置顶 | 私教置顶与取消后的列表让位 | library.js manageCoach · actions.js reorder | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0536/preview/index.html) | ui-0540 拖动排序适合手动管理、ui-0538 侧栏收起强调侧向让位 |
 
+## 移动端 31 · 信息层级和手势
+
+以下位置相对于 apps/reference/。
+
+| 编号 | 组件 | 用途 | 项目位置 | 复用方式 | 许可与商用 | 预览 | 两个候选与差别 |
+|---|---|---|---|---|---|---|---|
+| ui-0511 | 底部弹层 | 地图浮窗随手势收放 | motion.js browse · island.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0511/preview/index.html) | ui-0538 侧栏收起以横向为主、ui-0427 卡片滑动强调前后顺序 |
+| ui-0403 | 分段圆环 | 每周目标按天点亮 | studio.js weekDial · studio.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0403/preview/index.html) | ui-0367 潮汐进度表现比例、ui-0428 步骤进度突出顺序 |
+| ui-0522 | 展开全文 | 任务依据与其他任务分层展开 | progress.js loadAgenda · studio.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0522/preview/index.html) | ui-0490 树形展开适合层级内容、ui-0511 底部弹层适合长文 |
+
 ## 许可及替换
 
 - [MIT 原文](apps/reference/island-MIT.txt) · Copyright (c) 2026 夏夏的AI灵感。源自 xiaxia-motion/xiaxia-motion-library 的 a590b58。双岛开合和开关对应 37-nav-split、26-switch-apple。原示例 0183、0197 所带 Outfit 字体未复制，后续如使用需保留 SIL OFL 1.1，禁止单独出售字体。
-- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0536 的 28 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
+- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0536 的 31 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
 - 打开 Gallery 按编号、名称、描述或标签检索，按类型筛选或勾选「只看可手动」。卡片打开后按左右方向键切换。点「＋ 添加」标记后从首页复制编号，或直接说“把 ui-0322 换成 ui-0317”。替换时重核许可并更新本表。

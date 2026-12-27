@@ -40,18 +40,30 @@ async function loadAgenda(minutes) {
     });
     tasks = [...ongoing, ...tasks.filter(t => !active.some(c => c.id === t.coach))];
     if (!tasks.length) return agendaEmpty(box, minutes);
-    const card = (t, first) => `<section class="agendaTask">
- <div class="agendaHeading">${portraitOf(account.coaches.find(c => c.id === t.coach), 40)}<span><b>${esc(t.title)}</b><small>${esc(t.name || account.coaches.find(c => c.id === t.coach).name)} · ${t.launch?.minutes || t.minutes ? (t.launch?.minutes || t.minutes) + " 分钟" : "用时待确认"}</small></span></div>
+    const card = (t, first) => {
+      const coach = account.coaches.find(c => c.id === t.coach);
+      const time = t.launch?.minutes || t.minutes;
+      const criterion = t.basis?.criterion || t.focus;
+      const reason = t.reason || (t.basis?.reason === "repeat_gap" ? "同一标准多次未满足" : "");
+      const basis = [reason, criterion].filter((v,i,items) =>
+        v && !["下一步","接着完成","按当前路线安排","短时热身"].includes(v) &&
+        v !== t.title && v !== t.task && items.indexOf(v) === i);
+      const show = basis.length || (t.node && (t.basis?.source || t.source));
+      return `<section class="agendaTask">
+ <div class="agendaHeading">${portraitOf(coach, 42)}<span><b>${esc(t.title)}</b>
+ <span class="taskOwner">${esc(t.name || coach.name)}${time ? ` · ${time} 分钟` : ""}</span></span></div>
  ${t.task && t.task !== t.title ? `<p>${esc(t.task)}</p>` : ""}
- <details class="agendaBasis"><summary>为什么安排这项</summary><p>${esc(t.reason || (t.basis?.reason === "repeat_gap" ? "同一标准多次未满足" : "按当前路线安排"))}</p>
- ${(t.basis?.criterion || t.focus) && (t.basis?.criterion || t.focus) !== t.task ? `<p>练习标准：${esc(t.basis?.criterion || t.focus)}</p>` : ""}<div class="agendaEvidence"></div></details>
+ ${show ? `<details class="agendaBasis"><summary aria-label="为什么安排这项">${icon("info",21)}</summary>
+ <div class="agendaRationale">${basis.map(text=>`<p>${esc(text)}</p>`).join("")}<div class="agendaEvidence"></div></div></details>` : ""}
  <button class="agendaItem ${first ? "primary" : "lite"}" type="button">${t.launch ? ({resume:"继续练习", warmup:"开始热身", review:"开始复习", practice:"开始练习", lesson:"查看练法", letter:"回答原题"}[t.launch.kind] || "查看练习") : t.reason === "接着完成" ? "继续练习" : t.warmup ? "开始短热身" : t.review ? "开始复习" : "查看练习"} ${icon("next", 16)}</button></section>`;
+    };
     box.innerHTML = card(tasks[0], true) + (tasks.length > 1 ?
-      `<details class="agendaMore"><summary>其他任务 · ${tasks.length - 1}</summary>${tasks.slice(1).map(t => card(t, false)).join("")}</details>` : "");
+      `<details class="agendaMore"><summary>其他任务 · ${tasks.length - 1}${icon("next",18)}</summary><div class="otherTasks">${tasks.slice(1).map(t => card(t, false)).join("")}</div></details>` : "");
     box.querySelectorAll(".agendaTask").forEach((el, i) => {
       const t = tasks[i];
       el.querySelector(".agendaItem").onclick = () => openAgendaTask(t, box, current);
       const details = el.querySelector(".agendaBasis");
+      if (!details) return;
       details.ontoggle = () => {
         if (details.open) agendaEvidence(t, el.querySelector(".agendaEvidence"), current);
       };
@@ -114,6 +126,10 @@ async function agendaEvidence(t, el, current) {
     }
     const proof = agendaProof(t, data, reference);
     el.textContent = proof?.answer ? "上次回答：" + proof.answer : "";
+    if (!el.textContent && !el.previousElementSibling) {
+      el.closest("details").remove();
+      return;
+    }
     el.dataset.loaded = "1";
   } catch {
     if (current() && el.isConnected) el.textContent = "暂时无法查看依据，收起后可重试。";
@@ -123,9 +139,9 @@ async function agendaEvidence(t, el, current) {
 }
 function agendaEmpty(box, minutes) {
   const coaches = account.coaches;
-  box.innerHTML = coaches.length ? `<p>暂时没有可安排的练习。查看路线或确认下一步。</p>
+  box.innerHTML = coaches.length ? `<p>暂无待练任务</p>
  ${coaches.map((c, i) => `<button class="agendaItem lite" data-coach-index="${i}">${esc(c.name || "创建私教")} · ${esc(c.goal ? c.current || "查看阶段与路线" : "继续探索目标")} ${icon("next", 16)}</button>`).join("")}` :
-    `<p>先创建一位私教，确定想练的能力。</p><button class="agendaItem primary" type="button">创建第一位私教</button>`;
+    `<button class="agendaItem primary" type="button">创建第一位私教</button>`;
   if (!coaches.length) box.querySelector(".agendaItem").onclick = () => newCoach();
   else box.querySelectorAll("[data-coach-index]").forEach(b => {
     const c = coaches[Number(b.dataset.coachIndex)];
@@ -366,7 +382,7 @@ function comparisonSummary(old, recent) {
   return `<section class="compareSummary"><h3>这次的变化</h3>
     ${!samePrompt && (improved.length || kept.length || remaining.length) ? "<p>题目不同，仅对照相同标准。</p>" : ""}
     ${changes.join("")}
-    ${help ? "<p>这次使用了提示，下次可以独立试一遍。</p>" : ""}
+    ${help ? "<p>本次使用了提示</p>" : ""}
     ${old.helped || old.outcome === "assisted" ? "<p>上次使用了提示。</p>" : ""}
   </section>`;
 }

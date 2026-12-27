@@ -161,12 +161,22 @@ function counts() {
     events.filter((e) => e.work).length,
   ];
 }
+// DawnUI ui-0403. One segment per planned day, using actual active dates.
+// Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)
+// PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt
+function weekDial(total, target) {
+  const days = Math.min(7,Math.max(1,Math.floor(+target)||4));
+  return `<svg aria-hidden="true" class="weekDial" viewBox="0 0 50 50">
+    ${Array.from({length:days},(_,i)=>`<circle cx="25" cy="25" r="21" pathLength="${days*10}"
+      class="${i<total?"met":""}" style="--step:${i}" stroke-dasharray="8.7 ${days*10-8.7}"
+      stroke-dashoffset="${-10*i-.65}"/>`).join("")}</svg>`;
+}
 function activityWeek() {
   const days = week(),
     target = account.profile.weekly || 4,
     total = days.filter((d) => d.count).length;
-  return `<section class="week"><div class="goal">${Island.calendar(new Date())}<svg class="weekArc" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="${Math.min(100, 100*total/target)} 100"/><path d="m24 32 6 6 11-12"/></svg><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>${Island.streak()}
- <button onclick="settings('growth')" aria-label="每周目标" class="goalEdit">${icon("pen", 18)}</button></div>
+  return `<section class="week"><div class="goal">${Island.calendar(new Date())}<div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>${Island.streak()}
+ <button onclick="settings('growth')" aria-label="每周目标" class="goalEdit">${weekDial(total,target)}${icon("pen", 18)}</button></div>
  <div class="dates">${days.map(({ date, count }, i) => `<button aria-label="周${"一二三四五六日"[i]}，${count} 次学习" class="${count ? "active" : ""} ${dayKey(date) === dayKey(new Date()) ? "today" : ""}" onclick="openDay(${i})">${"一二三四五六日"[i]}<i>${count ? icon("ok", 18) : date.getDate()}</i></button>`).join("")}</div></section>`;
 }
 function openDay(i) {
@@ -330,11 +340,11 @@ async function me() {
   if (!(await dashboard())) return;
   const [coaches, done, works] = counts();
   const menu = (k, title, sub, action) =>
-    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<small>${esc(sub)}</small>` : ""}${icon("next", 16)}</button>`;
+    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<span class="prefValue">${esc(sub)}</span>` : ""}${icon("next", 16)}</button>`;
   page(
     `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1>${Island.faces(account.coaches)}</div>
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
- <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong>${account.profile.preference ? `<p>${esc(account.profile.preference)}</p>` : ""}</button>
+ <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')" )}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
  ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),

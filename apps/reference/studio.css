@@ -561,3 +561,51 @@ button.goalEdit {
   color: var(--pine);
 }
 .dashboard .agendaMore .agendaTask { color: var(--char); }
+
+
+/* DawnUI ui-0403, ui-0522. Required Notice: Copyright 2026 清晨方白晓
+   (Fang Baixiao in the morning) · PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt */
+#app .dashboard .week .goal .goalEdit{
+  position:relative;display:grid;place-items:center;width:48px;height:48px;padding:0;flex:none;
+}
+#app .dashboard .goalEdit .weekDial{
+  position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);
+  stroke:#d4ddf9;stroke-width:4;stroke-linecap:round;fill:none
+}
+#app .dashboard .weekDial circle.met{stroke:var(--iris)}
+#app .dashboard .schedule .agendaTask {position:relative;padding:14px 0}
+#app .dashboard .agendaTask:has(.agendaBasis) .agendaHeading {padding-right:48px}
+#app .dashboard .agendaHeading b {font-size:1.16rem;line-height:1.35}
+#app .agendaHeading .taskOwner{color:#3f4c60;font-size:1rem}
+#app .dashboard .schedule .agendaBasis>summary{
+  display:grid;place-items:center;box-sizing:border-box;position:absolute;top:16px;right:0;
+  width:44px;height:44px;padding:0;background:none;color:#4c5971;list-style:none;
+}
+#app .dashboard .schedule .agendaBasis[open]>summary{color:var(--iris);background:var(--tint)}
+#app .dashboard .agendaRationale{background:var(--mist);color:var(--ink);padding:10px 15px;border-radius:18px;margin:10px 0}
+#app .dashboard .agendaRationale p{margin:3px 0}
+#app .dashboard .schedule .agendaMore{border:0;padding:0;margin:0}
+#app .dashboard .schedule .agendaMore>summary{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:6px;
+  list-style:none;background:none;color:#344059;padding:0;min-height:48px
+}
+#app :is(.agendaMore,.agendaBasis) > summary::-webkit-details-marker{display:none}
+#app .agendaMore>summary svg{rotate:90deg}
+#app .agendaMore[open]>summary svg{rotate:-90deg}
+#app .dashboard .agendaTask .agendaItem {border-radius:26px;min-height:48px}
+#app .otherTasks>.agendaTask {border-top:1px solid var(--line)}
+#app .profile .personal .prefRow.prefNote {padding:0;border-radius:0;background:none;display:flex;align-items:center}
+#app .profile .personal .prefRow .prefValue {margin-left:auto;flex:none;color:#37445b;font-variant-numeric:tabular-nums}
+#app .profile .personal .prefRow>span:first-of-type {flex:1;min-width:0;text-align:left}
+@media(prefers-reduced-motion:no-preference) {
+  #app .dashboard .weekDial .met{animation:weekMark .36s ease-out calc(var(--step)*.075s) backwards}
+  #app .dashboard .agendaMore>summary svg{transition:rotate .36s var(--spring)}
+  #app .dashboard details[open]>:is(.otherTasks,.agendaRationale){
+    animation:openTasks .38s var(--spring);transform-origin:top
+  }
+  #app .profile .prefRow:active>svg:last-child{translate:3px}
+  #app .profile .prefRow>svg:last-child{transition:translate .22s}
+}
+@keyframes weekMark{from{stroke:#d4ddf9;opacity:.2}}
+@keyframes openTasks{from{opacity:0;translate:0 -8px;clip-path:inset(0 0 40% round 18px)}
+ to{opacity:1;translate:0;clip-path:inset(0 round 0)}}

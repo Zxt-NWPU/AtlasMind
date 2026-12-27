@@ -371,15 +371,12 @@ def run(page):
     assert page.locator(".mapDockText").evaluate("el => !el.getAnimations().length")
     page.get_by_label("开启动效").click()
     page.emulate_media(reduced_motion="reduce")
-    guide = page.get_by_label("地图操作说明")
-    guide.click()
-    assert page.locator(".mapGuide").evaluate("el => el.open")
-    assert page.locator(".mapGuide p").is_visible()
-    assert page.locator(".mapGuide p").evaluate(
-        "el => parseFloat(getComputedStyle(el).fontSize) >= 16"
-    )
-    guide.press("Enter")
-    assert not page.locator(".mapGuide").evaluate("el => el.open")
+    assert page.locator(".mapGuide").count() == 0
+    fold = page.locator(".dockFold")
+    fold.press("Enter")
+    assert not page.locator(".mapDockContent").is_visible()
+    fold.press("Space")
+    assert page.locator(".mapDockText h3").is_visible()
     assert page.locator(".mapMeta [data-status]").is_visible()
     assert page.locator(".mapActions .primary").is_visible()
     back()
@@ -694,10 +691,9 @@ def run(page):
     assert page.locator(".atlasMap").evaluate("el => el.scrollWidth <= el.clientWidth")
     assert page.locator(".mapDockContent").evaluate("el => el.scrollHeight > el.clientHeight")
     page.locator(".mapDockContent").evaluate("el => el.scrollTop = el.scrollHeight")
-    page.get_by_label("地图操作说明").click()
-    assert page.locator(".mapGuide[open] p").is_visible()
-    page.wait_for_function("document.querySelector('.mapDockContent').scrollTop === 0")
-    page.get_by_label("地图操作说明").press("Enter")
+    assert page.locator(".mapGuide").count() == 0
+    assert page.locator(".mapDockContent").evaluate("e=>e.scrollTop>0")
+    assert page.locator(".dockFold").is_visible()
     assert page.locator(".mapActions .primary").is_visible()
     page.wait_for_function("""() => {
       const title=document.querySelector('.orbit.selected strong'), node=title?.closest('.orbit');

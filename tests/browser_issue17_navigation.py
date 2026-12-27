@@ -79,11 +79,6 @@ def capture_mail(page, phase):
     for width in (320, 390):
         page.set_viewport_size({"width": width, "height": 820})
         page.screenshot(path=str(EVIDENCE / f"{phase}-{width}-failure.png"))
-    help_row = page.locator(".sheet .mapRecoveryHelp summary")
-    if phase == "after" and help_row.count():
-        page.set_viewport_size({"width": 320, "height": 820})
-        help_row.click()
-        page.screenshot(path=str(EVIDENCE / "after-320-help.png"))
     page.unroute("**/api/coaches/map80")
     page.get_by_role("button", name="重新读取地图").click()
     page.locator(".atlasMap").wait_for()
@@ -118,7 +113,7 @@ def record_navigation(page, recovery=False):
             dialog = page.get_by_role("dialog", name="无法打开地图")
             dialog.wait_for()
             page.wait_for_timeout(400)
-            dialog.get_by_text("查看说明", exact=True).click()
+            assert dialog.locator(".mapRecoveryHelp").count() == 0
             page.wait_for_timeout(400)
             page.unroute("**/api/coaches/map12")
             dialog.get_by_role("button", name="重新读取地图").click()
@@ -351,10 +346,8 @@ def mail_recovery(page, base):
     pending.pop().abort()
     notice = page.locator(".mapRecovery").filter(has_text="地图尚未读取")
     notice.wait_for()
-    notice.get_by_text("查看说明", exact=True).click()
-    assert notice.locator("details").get_attribute("open") is not None
-    notice.get_by_text("查看说明", exact=True).click()
-    assert notice.locator("details").get_attribute("open") is None
+    assert notice.locator(".mapRecoveryHelp").count() == 0
+    assert notice.get_by_role("button", name="重新读取地图").is_enabled()
     page.unroute("**/api/coaches/map3")
     notice.get_by_role("button", name="重新读取地图").click()
     page.locator(".atlasMap").wait_for()
@@ -370,7 +363,7 @@ def mail_recovery(page, base):
     page.get_by_label("就此节点提问").click()
     notice = page.locator(".mapRecovery").filter(has_text="无法核对路线")
     notice.wait_for()
-    notice.get_by_text("查看说明", exact=True).click()
+    assert notice.get_by_role("button",name="重试核对").is_enabled()
     for width in (320, 360, 390, 432):
         page.set_viewport_size({"width": width, "height": 500})
         page.evaluate("document.documentElement.style.fontSize='125%'")
@@ -405,7 +398,7 @@ def mail_recovery(page, base):
     pending.pop().abort()
     dialog = page.get_by_role("dialog", name="无法刷新地图")
     dialog.wait_for()
-    dialog.get_by_text("查看说明", exact=True).click()
+    assert dialog.locator(".mapRecoveryHelp").count() == 0
     page.unroute("**/api/coaches/map12")
     dialog.get_by_role("button", name="重试返回地图").click()
     page.locator(".atlasMap").wait_for()
@@ -467,7 +460,7 @@ def mail_empty_and_link(page, base):
     page.goto(base + "/#map?coach=map1&node=n0&scope=old")
     dialog = page.get_by_role("dialog", name="暂无知识地图")
     dialog.wait_for()
-    assert dialog.get_by_text("这位私教还没有可查看的学习路线。").is_visible()
+    assert dialog.get_by_text("这位私教尚未生成路线。").is_visible()
     assert dialog.locator("details").count() == 0
     dialog.get_by_role("button", name="返回原页面").click()
     page.locator("#text").wait_for()

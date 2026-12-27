@@ -79,7 +79,7 @@ function editRoutine(index = -1, proposal = false) {
 }
 function memoryCoaches() {
   closeSheet();
-  sheet("学习记忆", `<p>选择一位私教查看长期条件和学习记录。</p>
+  sheet("学习记忆", `
     ${account.coaches.map((c, i) => `<button class="coachPick recallPick" onclick="coachRecall(account.coaches[${i}].id,'me')">${portraitOf(c, 40)}<strong>${esc(c.name || "新私教")}<span>${esc(c.goal || "创建中")}</span></strong>${icon("next", 16)}</button>`).join("") || "<p>还没有私教。</p>"}`);
 }
 async function coachRecall(id = cid, origin = "chat") {
@@ -107,13 +107,13 @@ function renderRecall(data, id, origin) {
     ${(r.resolved || []).map(t => `<div class="pastWin">${icon("ok", 16)}${esc(t)}</div>`).join("")}</section>`).join("");
   sheet("学习记忆", `<div class="recallContent"><p><b>${esc(data.name)}</b> · 仅此私教</p>
     ${origin === "me" ? '<button type="button" id="otherRecall">切换私教</button>' : ""}
-    <h3>本人填写的长期条件</h3><form id="stay" class="rhythmForm">
+    <form id="stay" class="rhythmForm">
     <textarea maxlength="360" aria-label="希望私教记住" placeholder="希望这位私教记住什么？">${esc(data.remember || "")}</textarea>
     <div class="saveRecall">${data.remember ? '<button type="button" id="dropRecall">忘掉这段</button>' : ""}<button class="primary">记住</button></div>
-    <div id="recallConfirm" hidden><p>清除 ${esc(data.name)} 的这段长期条件？历史会话、作品和系统学习记录会保留，其他私教不受影响。</p>
+    <div id="recallConfirm" hidden><p>清除 ${esc(data.name)} 的这段记忆？对话、作品和练习记录将保留。</p>
     <button type="button" id="cancelRecall">取消</button><button type="button" id="confirmRecall">确认清除</button></div>
-    <div id="recallError" role="alert"></div></form><h3>系统生成的学习记录</h3>
-    <p>根据验收记录汇总，可回看原作。</p>${past || "<p>还没有可汇总的练习记录。</p>"}</div>`);
+    <div id="recallError" role="alert"></div></form><h3>练习记录</h3>
+    ${past || "<p>暂无记录</p>"}</div>`);
   const form = $("#stay"), panel = $(".sheet"), v = view;
   const switcher = $("#otherRecall");
   if (switcher) switcher.onclick = memoryCoaches;

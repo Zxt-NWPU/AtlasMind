@@ -85,7 +85,7 @@ function launchLesson(task, options, result) {
   closeSheet();
   const lesson = result.lesson;
   sheet("练法 · " + result.minutes + " 分钟", lesson && Array.isArray(lesson.steps) && Array.isArray(lesson.criteria) ? lessonSteps(lesson) :
-    "<p>这一步暂无详细练法。可以返回安排，或查看路线。</p>");
+    "<p>这一步暂无详细练法。</p>");
   const back = $(".sheet .ic");
   if (back && options.onBack) back.onclick = () => launchReturn(options);
 }

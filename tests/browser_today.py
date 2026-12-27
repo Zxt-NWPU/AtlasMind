@@ -62,7 +62,7 @@ def run(page, base):
 
     page.route(
         "**/api/today?*",
-        lambda route: route.fulfill(json=[tasks[0], {**tasks[0], "title": "折叠任务"}]),
+        lambda route: route.fulfill(json=[{**tasks[0], "reason":"上次练习节奏不稳"}, {**tasks[0], "title": "折叠任务", "reason":"下一步"}]),
         times=1,
     )
     page.evaluate("void loadAgenda(10)")
@@ -70,8 +70,10 @@ def run(page, base):
     assert page.locator(".agendaItem:visible").count() == 1
     page.get_by_text("其他任务 · 1", exact=True).click()
     assert page.locator(".agendaItem:visible").count() == 2
-    page.get_by_text("为什么安排这项", exact=True).first.click()
+    page.get_by_label("为什么安排这项", exact=True).first.click()
     page.locator(".agendaBasis[open]").first.wait_for()
+    assert "上次练习节奏不稳" in page.locator(".agendaRationale").first.inner_text()
+    assert page.locator(".otherTasks .agendaBasis").count() == 0
 
     # An ongoing challenge remains reachable if the budget omitted it.
     page.evaluate("account.coaches[0].challenge = '进行中的练习'")

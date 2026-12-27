@@ -68,7 +68,7 @@ async function readPractice(i, index, focusId) {
       ${q && !q.valid ? "<p>原路线已调整，这道题仅供回看。</p>" : ""}
       ${done ? `<p class="readAnswer">${readingQuote(q.answer,q.answer_quote)}</p>
         <h3>${result[q.result]}${q.helped?" · 用过提示":""}</h3><p>${esc(q.feedback)}</p>
-        <details class="readingExcerpt"><summary>查看原文片段（局部，不是全文）</summary>
+        <details class="readingExcerpt"><summary>查看原文片段</summary>
           <blockquote><strong>原文位置 · ${esc(q.passage.location)}</strong>${readingQuote(q.passage.text,q.quote)}</blockquote>
         </details>
         <p>${esc(q.next_step)}</p>` : q?.valid ? `<textarea aria-label="我的回答" maxlength="2000" placeholder="写下你的判断和依据" rows="4"></textarea>

@@ -76,18 +76,13 @@ function openCurrentMap() {
   if (busy || mapOrigin || !s?.plan || !Array.isArray(s.route) || !s.route.length) return;
   return mapReadEntry(cid, s.current || s.route.at(-1), null, null, null, true);
 }
-// These explanations are optional. The reason and the available actions stay visible.
-function mapRecoveryHelp(text) {
-  return text ? `<details class="mapRecoveryHelp"><summary>查看说明</summary><p>${esc(text)}</p></details>` : "";
-}
-function mapRecoveryContent(message, actions, help = "") {
+function mapRecoveryContent(message, actions) {
   return `<div class="mapRecovery"><p role="status">${esc(message)}</p>
     <div class="mapRecoveryActions">${actions.map((a, i) =>
-      `<button type="button" class="${i === 0 ? "primary" : "lite"}" data-map-action="${i}">${esc(a.label)}</button>`).join("")}</div>
-    ${mapRecoveryHelp(help)}</div>`;
+      `<button type="button" class="${i === 0 ? "primary" : "lite"}" data-map-action="${i}">${esc(a.label)}</button>`).join("")}</div></div>`;
 }
-function mapShowRecovery(button, title, message, actions, help = "") {
-  const html = mapRecoveryContent(message, actions, help);
+function mapShowRecovery(button, title, message, actions) {
+  const html = mapRecoveryContent(message, actions);
   let box, dismiss;
   if (button?.isConnected) {
     if (button.nextElementSibling?.classList.contains("mapRecovery")) button.nextElementSibling.remove();
@@ -157,14 +152,14 @@ function mapActionNotice(key) {
         }
       } },
       { label: "关闭提示" },
-    ], mapReadHelp);
+    ]);
     box.dataset.mapCheck = key;
     return;
   }
   host.querySelector(":scope > .mapRecovery")?.remove();
   host.insertAdjacentHTML("beforeend", mapRecoveryContent(message, [
     { label: "重试核对" }, { label: "关闭提示" },
-  ], mapReadHelp));
+  ]));
   const box = host.querySelector(":scope > .mapRecovery");
   const [retry, dismiss] = box.querySelectorAll("button");
   retry.onclick = async () => {
@@ -184,14 +179,12 @@ async function mapOpenHome() {
   try { await home(); }
   catch {
     if (token !== who || view !== expected) return;
-    mapShowRecovery(null, "无法读取私教列表", "私教列表暂时无法读取，请检查网络。", [
+    mapShowRecovery(null, "无法读取私教列表", "请检查网络连接。", [
       { label: "重试返回列表", run: () => { void mapOpenHome(); } },
       { label: "返回原页面" },
-    ], mapReadHelp);
+    ]);
   }
 }
-const mapReadHelp = "重新读取只查看地图，不会提交练习。关闭提示可继续查看原页面。";
-const mapVersionHelp = "旧记录保留原内容。查看当前地图后，请重新选择节点。";
 function mapBack(fromHistory = false) {
   if (!mapOrigin) return chat();
   const origin = mapOrigin;
@@ -487,7 +480,7 @@ async function mapReturnToMap(fromHistory = false) {
           mapReturns.pop();
           mapRestoreSource(entry.origin);
         } },
-      ], mapReadHelp);
+      ]);
     }
   } finally {
     clearTimeout(timer);
@@ -558,7 +551,7 @@ async function mapReadEntry(coach, key, revision, scope, button = null, current 
     if ((button && !button.isConnected) || v !== view || who !== token || serial !== mapEntrySerial) return;
     const hasMap = !!(fresh.plan?.nodes?.length && Array.isArray(fresh.route) && fresh.route.length);
     if (!hasMap) {
-      mapShowRecovery(button, "暂无知识地图", "这位私教还没有可查看的学习路线。", [
+      mapShowRecovery(button, "暂无知识地图", "这位私教尚未生成路线。", [
         { label: "返回原页面" },
       ]);
       return;
@@ -576,7 +569,7 @@ async function mapReadEntry(coach, key, revision, scope, button = null, current 
           if (who === token && v === view) void mapReadEntry(coach, null, null, null, button?.isConnected ? button : null, true);
         } },
         { label: "关闭提示" },
-      ], mapVersionHelp);
+      ]);
       return;
     }
     if (!button) closeSheet();
@@ -593,7 +586,7 @@ async function mapReadEntry(coach, key, revision, scope, button = null, current 
         { label: button ? "返回原页面" : "返回私教列表", run: button ? null : mapOpenHome },
       ];
       mapShowRecovery(button, "无法打开地图", denied ? "这位私教已不可用或无权查看。" : "地图尚未读取，请检查网络。",
-        actions, denied ? "返回私教列表后可选择当前账号有权查看的私教。" : mapReadHelp);
+        actions);
     }
   } finally {
     clearTimeout(timer);
@@ -850,10 +843,10 @@ function graphView(focus, all) {
     </button></div>`;
 }
 let mapFocus, mapMode = "near", scaleBy, fitMap, mapReveal;
-function animateMapPreview() {
+function animateMapPreview(direction = 0) {
   if (mapStill()) return;
   $(".mapDockText")?.animate(
-    [{opacity:.65,transform:"translateY(4px)"},{opacity:1,transform:"none"}],
+    [{opacity:.52,transform:direction ? `translateX(${direction*20}px)` : "translateY(4px)"},{opacity:1,transform:"none"}],
     {duration:mapMotion.preview,easing:"cubic-bezier(.2,.75,.24,1)"}
   );
 }
@@ -863,6 +856,7 @@ function mapSelect(id) {
   const items = [...document.querySelectorAll(".graph .orbit, .timeline .step")];
   const selected = items.find(el => el.dataset.node === id);
   if (!selected) return mapView(id, "near", true);
+  const direction = Math.sign(s.route.indexOf(id)-s.route.indexOf(mapFocus));
   const changed = mapFocus !== id;
   mapFocus = id;
   for (const el of items) {
@@ -880,7 +874,7 @@ function mapSelect(id) {
     dock.outerHTML = mapDock(id, mapMode);
     atlasMotion.browse($(".mapDock"),id,mapMode==="trace" ? [] : s.route);
   }
-  if (changed) animateMapPreview();
+  if (changed) animateMapPreview(direction);
   const matches = $(".mapMatches");
   if (matches) matches.hidden = true;
   if (mapMode === "list") selected.scrollIntoView({block:"nearest"});
@@ -910,8 +904,6 @@ function mapDock(focus, mode) {
       ${mode === "trace" ? flightControls(focus) : `<div class="mapProgress" role="progressbar" aria-label="已通过节点" aria-valuenow="${s.done.length}" aria-valuemin="0" aria-valuemax="${s.route.length}"><i style="width:${100*s.done.length/s.route.length}%"></i></div>${s.done.length}/${s.route.length}`}
     </div>
     <div class="mapDockContent" id="nodePreview">
-      <details class="mapGuide" ontoggle="if (this.open) this.closest('.mapDockContent').scrollTop=0"><summary aria-label="地图操作说明">说明</summary>
-        <p>拖动画布移动，双指缩放。点选节点查看目标，定位按钮可回到正在练的节点。学习路线提供顺序列表。</p></details>
       <div class="mapDockText"><div class="dockTitle"><h3>${esc(target.title)}</h3></div>
         ${target.lesson?.objective && target.lesson.objective !== target.title ? `<p class="mapGoal">${esc(target.lesson.objective)}</p>` : ""}</div>
     </div>

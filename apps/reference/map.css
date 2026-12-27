@@ -181,19 +181,6 @@
 }
 #app .atlasMap:is(.flightMap,.linear) .dockTitle { display:block; }
 #app .atlasMap:is(.flightMap,.linear) .dockTitle h3 { margin:4px 0 0; }
-#app .atlasMap:is(.flightMap,.linear) .mapGuide summary {
-  position:absolute; top:4px; right:12px; width:44px; height:44px;
-  display:grid; place-items:center; list-style:none; cursor:pointer;
-  color:#444950; border-radius:50%;
-}
-#app .atlasMap:is(.flightMap,.linear) .mapGuide summary::-webkit-details-marker { display:none; }
-#app .atlasMap:is(.flightMap,.linear) .mapGuide summary:focus-visible {
-  outline:2px solid #525b67; outline-offset:2px;
-}
-#app .atlasMap:is(.flightMap,.linear) .mapGuide p {
-  margin:4px 0 8px; padding:8px 10px; border:1px solid var(--rule);
-  border-radius:8px; font-size:1rem; line-height:1.5; color:#41464d;
-}
 #app .atlasMap:is(.flightMap,.linear) .mapActions { flex:none; margin-top:8px; }
 #app .atlasMap:is(.flightMap,.linear) .mapDock :is(button,summary) { touch-action:manipulation; }
 #app .atlasMap:is(.flightMap,.linear) :is(.mapBar button,.mapActions button,.mapTools button),

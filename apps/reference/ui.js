@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  info:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6M12 7v.3",
   camera: "M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18.5 9.5h.1",
   bell:"M6 9a6 6 0 0 1 12 0v4l2 4H4l2-4V9m4 11q2 2 4 0",
   external: "M13 4h7v7M20 4 9 15M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",

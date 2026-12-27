@@ -47,7 +47,7 @@ const atlasMotion = (() => {
       if (!e.isPrimary || e.button!==0 || start) return;
       // A quick pull can travel past the short handle before the first move.
       // Preserve normal button taps on the carousel until a drag is recognized.
-      if(!e.target.closest("button")) area.setPointerCapture(e.pointerId);
+      if(area.matches(".dockFold") || !e.target.closest("button")) area.setPointerCapture(e.pointerId);
       start={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp,drag:false};
     });
     function finish(e,cancel) {
@@ -192,25 +192,39 @@ const atlasMotion = (() => {
     const fold=panel.querySelector(".dockFold");
     if(screen && fold) {
       const folded=()=>screen.dataset.folded==="true";
+      // UI2AI ui-0511. Measure both resting heights with the user's text size.
+      let base;
       function change(value,transition=false){
         const height=panel.getBoundingClientRect().height;
         panel.getAnimations().forEach(a=>a.cancel());
+        panel.style.height="";
+        panel.style.removeProperty("--pull");
         screen.dataset.folded=String(value);
         panel.classList.toggle("isFolded",value);
         fold.setAttribute("aria-expanded",String(!value));
         fold.setAttribute("aria-label",value?"展开节点面板，"+fold.textContent.trim():"收起节点面板");
         if(transition && !mapStill() && !reduce.matches) {
           const target=panel.getBoundingClientRect().height;
-          animate(panel,[{height:height+"px"},{height:target+"px"}],380);
+          animate(panel,[{height:height+"px"},{height:target+"px"}],410);
+          if(!value) animate(panel.querySelector(".mapDockContent"),
+            [{opacity:.25,translate:"0 8px"},{opacity:1,translate:"0 0"}],360);
         }
       }
       change(folded());
       fold.onclick=()=>change(!folded(),true);
       pan(fold,"y",dy=>{
-        fold.style.translate="0 "+Math.max(-7,Math.min(7,dy*.14))+"px";
-      },dy=>{
-        fold.style.translate="";
-        if(Math.abs(dy)>32)change(dy>0,true);
+        if(mapStill() || reduce.matches) return;
+        if(base==null){
+          base=panel.getBoundingClientRect().height;
+          panel.getAnimations().forEach(a=>a.cancel());
+        }
+        const shift=folded()?Math.max(-90,Math.min(0,dy)):Math.max(0,Math.min(base-55,dy));
+        panel.style.height=Math.max(55,base-shift)+"px";
+        panel.style.setProperty("--pull",String(Math.max(.1,1-shift/base)));
+      },(dy,ms)=>{
+        base=null;
+        const toggle=Math.abs(dy)>36 || (Math.abs(dy)>14 && Math.abs(dy)/ms>.5);
+        change(toggle ? dy>0 : folded(),true);
       });
     }
     if(route.length<2)return;

@@ -209,7 +209,6 @@
 .heartDot{inset:calc(50% - 2px);background:#f48851;border:none}
 #app .atlasMap .mapBar .traceSwitch span{font-size:1rem}
 #app .atlasMap:is(.flightMap,.linear) .mapMeta .mapMinutes{font-size:1rem}
-#app .atlasMap .mapDock .mapGuide summary{font-size:1rem}
 #app .mapScreen .mapDock{padding-inline:14px}
 #app .mapScreen .mapDock .dockTitle h3{font-size:1.22rem}
 #app .mapScreen .mapDock .mapMeta{column-gap:6px}
@@ -250,4 +249,37 @@
 @media(max-width:370px){
  #app .mapScreen .atlasMap .mapDock .mapActions{gap:4px}
  #app .mapScreen .mapActions .primary svg{display:none}
+}
+
+/* ui-0511 · bottom sheet. The map surface keeps its own gestures. */
+#app .mapScreen .atlasMap .mapDock {
+  box-sizing:border-box;padding:8px 16px max(12px,env(safe-area-inset-bottom));
+  border-top:0;border-radius:24px 24px 0 0;box-shadow:0 -4px 19px #23345812;
+}
+#app .mapScreen .mapDock:not(.isFolded) .mapMeta {box-sizing:border-box;padding-right:52px;gap:6px 10px}
+#app .mapScreen .mapDock .mapMeta .routeStepper {margin-left:auto;gap:0;border-radius:24px;background:var(--mist)}
+#app .mapScreen .routeStepper button {background:transparent}
+#app .mapScreen .mapDock .mapDockContent {opacity:var(--pull,1)}
+#app .mapScreen .mapDock .mapGoal {color:#333e50;margin:6px 0;font-size:1rem;line-height:1.5}
+#app .mapScreen .mapDock .dockTitle h3 {font-size:1.25rem;line-height:1.4}
+#app .mapScreen .atlasMap .mapDock:not(.isFolded) .mapActions button.dockFold {
+  position:absolute;top:8px;right:14px;background:transparent
+}
+#app .mapScreen .atlasMap .mapDock .mapActions button.dockFold {cursor:grab}
+#app .mapScreen .atlasMap .mapDock .mapActions button.dockFold:active {cursor:grabbing}
+#app .mapScreen .atlasMap .mapDock .mapActions button:not(.dockFold) {
+  min-height:48px;border-radius:24px;color:var(--ink);background:var(--mist)
+}
+#app .mapScreen .atlasMap .mapDock .mapActions button.primary {
+  color:white;background:var(--ink);gap:8px;line-height:1.4;font-size:1rem
+}
+#app .mapScreen .atlasMap .mapDock .mapActions button:not(.primary,.dockFold) {width:48px;padding:0}
+#app .mapScreen .mapDock .mapMeta [data-status] {color:var(--ink);font-weight:650}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.stillMap) #app .mapScreen .dockFold svg {transition:transform .39s var(--spring)}
+}
+@media(max-width:360px){
+ #app .mapScreen .atlasMap .mapDock {padding-inline:12px}
+ #app .mapScreen .mapDock:not(.isFolded) .mapMeta {gap:2px 6px;padding-right:43px}
+ #app .mapScreen .atlasMap .mapDock:not(.isFolded) .mapActions button.dockFold {right:6px}
 }

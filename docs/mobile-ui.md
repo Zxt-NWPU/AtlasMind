@@ -204,3 +204,9 @@ Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动�
 `tests/browser_button_motion.py` 在合成账号上检查 320、390、430 像素视口。覆盖慢登录、重复提交、503 后恢复、滑动取消、Space 与 Enter、筛选反选、私教置顶及取消删除、计时启停、录音权限拒绝、取消录音释放轨道和中文草稿。320 启用减少动态。录音使用浏览器替身。
 
 390 像素下对登录、列表、管理、删除、计时、广场、任务筛选、地图列表、成长、我的、返回列表、对话、设置、地图展开和收起共 15 个状态做补充抽查。按可渲染且可用的控件实例计数，跨状态包含重复及弹层下方控件。241 次模拟按下及取消检测到新反馈，另有 81 次归入原有专用组件。此计数只衡量反馈分配。独立业务成功与否用各流程断言验证。发现附件动画与上传列表的类名重叠，改为动画层专用属性后混合附件用例通过。未在 OPPO 实机测帧率。
+
+## 逐句删减与页面重排
+
+- [Google 地图的地点操作](https://support.google.com/maps/answer/3184808?co=GENIE.Platform%3DAndroid&hl=en-CZ)把名称和操作放在地图下方。[Android 底部面板](https://developer.android.com/develop/ui/compose/components/bottom-sheets)展示了按状态展开与收起。地图预览保留目标、动作和返回入口，去掉手势教学，折叠键移至标题区。
+- [Duolingo 练习页](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)按需要练的内容组织入口。[Anki 学习流程](https://docs.ankiweb.net/studying.html)把题目和揭示答案分开。成长页优先显示任务、用时和主操作，具体依据点开再看，保留提示使用和证据状态。
+- [ChatGPT 记忆设置](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)区分记忆管理与历史。[iPhone 信息附件管理](https://support.apple.com/zh-cn/guide/iphone/iph2c9c4bfcb/27/ios/27)在具体条目上提供操作及删除范围。保留受影响的私教、对象和不可逆后果，去掉选择说明、重复标题和流程旁白。

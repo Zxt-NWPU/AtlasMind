@@ -502,7 +502,11 @@ def run(page):
     page.locator(".daysInput label").nth(2).click()
     page.locator("#pref").fill("先示范，再让我自己练。每次只练一个动作。")
     hit("保存")
-    page.locator(".prefNote p").get_by_text("先示范", exact=False).wait_for()
+    page.locator(".sheet").wait_for(state="detached")
+    page.locator(".prefNote").click()
+    assert page.locator("#pref").input_value() == "先示范，再让我自己练。每次只练一个动作。"
+    page.locator(".sheet .ic").first.click()
+    assert "先示范" not in page.locator(".prefNote").inner_text()
     snap("profile")
     hit("私教来信")
     page.locator(".coachPick").first.click()
