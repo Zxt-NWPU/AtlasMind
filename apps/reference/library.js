@@ -82,7 +82,11 @@ async function manageCoach(action, i) {
       if (i < 0) {
         s.revision = result.revision;
         s.pinned = action === "pin";
-      } else await home();
+      } else {
+        const settle = ActionMotion.reorder(account.coaches, item.id);
+        await home();
+        settle(account.coaches);
+      }
       toast(action === "pin" ? "已置顶" : "已取消置顶");
     }
   } catch (error) {

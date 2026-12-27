@@ -125,7 +125,7 @@ function portfolioError(el, err, retry, coach, revision) {
 }
 function portfolioBack(label, fn, pane) {
   const b = pane.querySelector("[data-pback]");
-  if (b) { b.textContent = label; b.onclick = fn; }
+  if (b) { b.innerHTML = icon("back",18) + esc(label); b.onclick = fn; }
 }
 async function openProjects(coach = cid, offer = null, back = null) {
   if (!coach) return;

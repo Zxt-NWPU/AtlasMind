@@ -122,7 +122,7 @@ function chooseCategory(name) {
 }
 let guideTask = null;
 function chooseGuideTask(key) {
-  guideTask = key || null;
+  guideTask = guideTask === key ? null : key || null;
   filterGuide = "全部";
   renderGuides();
 }
@@ -172,6 +172,7 @@ async function likeGuide(key, b) {
   const v = view,
     liked = !account.likes.includes(key);
   b.disabled = true;
+  b.setAttribute("aria-busy","true");
   try {
     await api("guides/" + key + "/like", { liked });
     if (view !== v) return;
@@ -183,6 +184,7 @@ async function likeGuide(key, b) {
       el.getAttribute("aria-label")==="取消喜欢"+guideBy(key).name));
   } finally {
     b.disabled = false;
+    b.removeAttribute("aria-busy");
   }
 }
 function dailyTrial() {

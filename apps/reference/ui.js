@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  camera: "M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18.5 9.5h.1",
   bell:"M6 9a6 6 0 0 1 12 0v4l2 4H4l2-4V9m4 11q2 2 4 0",
   external: "M13 4h7v7M20 4 9 15M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",
   pause:"M8 6v12m8-12v12",
@@ -13,7 +14,8 @@ const paths = {
   photo:
     "M4 3h16q1 0 1 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 1-2ZM3 16l5-5 5 5 3-3 5 5M16 7a1 1 0 1 1-.1 0",
   film: "M3 6h12v12H3ZM15 10l6-4v12l-6-4",
-  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  trash: "M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  stop: "M6 6h12v12H6Z",
   pin: "M8 3h8l-1 8 4 4H5l4-4ZM12 15v6",
   heart: "M12 21 4 13C-2 7 5 0 10 5l2 2 2-2c5-5 12 2 6 8Z",
   clock: "M12 3a9 9 0 1 1-.01 0M12 7v5l3 2",
@@ -69,10 +71,11 @@ const icon = (k, z = 24) =>
   z +
   '" height="' +
   z +
-  '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
+  '" data-glyph="' + esc(k) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
   (k == "more" ? 3.2 : 1.7) +
-  '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-  paths[k] +
+  '" stroke-linecap="round" stroke-linejoin="round">' +
+  (k === "trash" ? '<path class="binLid" d="M3 6h18M9 6V3h6v3"/>' : "") +
+  '<path d="' + (Object.hasOwn(paths,k) ? paths[k] : paths.more) +
   '"/></svg>';
 const ic = (k, label, act) =>
   '<button type="button" class="ic" aria-label="' +

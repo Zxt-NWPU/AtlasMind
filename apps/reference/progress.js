@@ -144,12 +144,14 @@ function agendaRefresh(box, message) {
 async function refreshDayPlan(button) {
   if (button.disabled) return;
   button.disabled = true;
+  button.setAttribute("aria-busy","true");
   try {
     await growth();
   } catch {
     toast("连接失败，请稍后刷新");
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 }
 // Legacy daily actions still use /turn. Bound their network waits so a stalled
