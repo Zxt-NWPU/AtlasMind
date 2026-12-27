@@ -1,0 +1,20 @@
+[
+  {
+    "script": "browser_public_materials.py",
+    "run": 1,
+    "exit": 0,
+    "tail": "Public material contracts passed: real API reports, source boundaries, mixed-file rejection\n"
+  },
+  {
+    "script": "browser_public_materials.py",
+    "run": 2,
+    "exit": 0,
+    "tail": "Public material contracts passed: real API reports, source boundaries, mixed-file rejection\n"
+  },
+  {
+    "script": "browser_public_materials.py",
+    "run": 3,
+    "exit": 0,
+    "tail": "Public material contracts passed: real API reports, source boundaries, mixed-file rejection\n"
+  }
+]

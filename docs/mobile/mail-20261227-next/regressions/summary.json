@@ -1,0 +1,60 @@
+[
+  {
+    "script": "browser_button_motion.py",
+    "exit": 0,
+    "tail": "Passed button interactions 320\nPassed button interactions 390\nPassed button interactions 430\n"
+  },
+  {
+    "script": "browser_atlas_motion.py",
+    "exit": 0,
+    "tail": "Passed 320\nPassed 390\nPassed 430\n"
+  },
+  {
+    "script": "browser_mail_next_map.py",
+    "exit": 0,
+    "tail": "[{\"phase\": \"before\", \"width\": 320, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": [{\"from\": \"n0\", \"to\": \"n9\", \"node\": \"n8\"}]}, {\"phase\": \"before\", \"width\": 390, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"before\", \"width\": 432, \"font\": 20, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 320, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 390, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 432, \"font\": 20, \"nodes\": 40, \"edges\": 43, \"collisions\": []}]\nMail next map passed\n"
+  },
+  {
+    "script": "browser_mail_next_files.py",
+    "exit": 0,
+    "tail": "{\"asr_attempts\": 2, \"turn_posts\": 2, \"same_request\": true, \"teaching_calls\": 1, \"history_turns\": 1, \"automatic_resend\": false}\nMail next files passed\n"
+  },
+  {
+    "script": "browser_map.py",
+    "exit": 0,
+    "tail": "Browser map passed\n"
+  },
+  {
+    "script": "browser_issue17_details.py",
+    "exit": 0,
+    "tail": "PASS: live panel 288ms, observed 240ms after inspection; section 24 sampled sizes; system/manual still and interruption\nPASS: five states, prerequisites, history/back, draft and attachment, stale/removed/offline, 320/360/390/432 at 125%, read-only preview and scripted review\n"
+  },
+  {
+    "script": "browser_issue17_navigation.py",
+    "exit": 0,
+    "tail": "Issue 17 navigation checks passed\n"
+  },
+  {
+    "script": "browser_study.py",
+    "exit": 0,
+    "tail": "Study browser checks passed\n"
+  },
+  {
+    "script": "browser_mail_conversation.py",
+    "exit": 0,
+    "tail": "#19 synthetic API, pagination, source focus, drafts and widths passed; model calls 61\n"
+  },
+  {
+    "script": "browser_public_materials.py",
+    "exit": 0,
+    "tail": "Public material contracts passed: real API reports, source boundaries, mixed-file rejection\n",
+    "first_exit": 1,
+    "repeat_evidence": "public-materials-repeat.json",
+    "repeat_passes": 3
+  },
+  {
+    "script": "browser_flow.py",
+    "exit": 0,
+    "tail": "Browser flow passed\n"
+  }
+]

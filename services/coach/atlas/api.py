@@ -1839,7 +1839,17 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
         try:
             if t.uploads:
                 report("正在阅读材料")
-            batch = files.prepare(t)
+            try:
+                batch = files.prepare(t)
+            except HTTPException:
+                # No teaching call, history, asset or state has been committed.
+                # A known preparation failure is safe to retry manually, even
+                # when the observer returned 502. Do not leave an unknown turn.
+                if reserved:
+                    with db() as con:
+                        receipts.finish(con, cid, t.request_id)
+                    reserved = False
+                raise
             materials = [info for info, _ in batch]
             public = [files.public_info(info) for info in materials]
             media = (

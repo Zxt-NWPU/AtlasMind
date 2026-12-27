@@ -482,7 +482,17 @@ def plan(c, model, agent, data, activity):
                 dict(name="compose_skills", arguments=route.compose.model_dump_json()),
             )
         except ValueError:
-            result["retry"] = "请按已有标准和可用教法重新调用 compose_skills"
+            local = (
+                skill_flow.fallback(agent.flow, agent.change)
+                if agent.flow and agent.count < 10 else None
+            )
+            if local:
+                result["plan"] = agent.run(c, dict(
+                    name="compose_skills", arguments=local.model_dump_json()
+                ))
+                result["fallback"] = dict(tool="compose_skills", mode="validated_local_plan")
+            else:
+                result["retry"] = "请按已有标准和可用教法重新调用 compose_skills"
     if route.retest and "plan_retest" in agent.available() and not agent.short_check:
         try:
             result["fieldwork"] = agent.run(

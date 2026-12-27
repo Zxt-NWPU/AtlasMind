@@ -195,6 +195,10 @@ Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动�
 
 390px 合成对话前后截图、测试步骤和性能样本见[对话与恢复报告](mail-20261227-conversation.md)。
 
+## 2026-12-27 23:20 后续地图批次
+
+动手前核对 [Google Maps Go 官方操作](https://support.google.com/maps/answer/7566112?hl=en) 的点选地图→底部详情、拖动/缩放/定位，以及 [NotebookLM 导图互动说明](https://support.google.com/gemininotebook/answer/16212283?hl=en) 的缩放/滚动、节点提问与总览。保留现有收展面板、节点切换和远山背景，仅调整复杂依赖的连线通道与层间避让；不修改公共组件样式。计划与验收见 [本轮报告](mail-20261227-next.md)。
+
 ## 按钮按压、取消与操作反馈
 
 查阅 [Android 触摸状态示例](https://developer.android.com/develop/ui/compose/touch-input/user-interactions/handling-interactions) 的按下、释放、滚动取消和快速点击，以及 [Material 按钮示例](https://developer.android.com/develop/ui/compose/components/button) 的主操作、次要操作和低强调操作。沿用上面的豆包附件/消息、Anki 答题和地图收起记录。采用触点反馈和动作分级，移出或滑动时撤回按压。操作在原来的时间触发，录音与等待只跟随业务状态，减少动态时保留静态焦点。地图图层和双岛拖动不叠加第二套手势。

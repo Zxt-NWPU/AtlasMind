@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "mode": "offline_controller_fixture",
+  "model_calls": 0,
+  "network_calls": 0,
+  "pairs": 8,
+  "arms": 16,
+  "contract_pass_pairs": 8,
+  "human_review": "not_run",
+  "learning_effect": "not_measured",
+  "results": [
+    {
+      "pair": "pottery",
+      "split": "development",
+      "before": {
+        "message": "补充了杯口的厚度记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "试过后杯口仍然开裂",
+        "declared_route": "blocked",
+        "checked_change": "blocked",
+        "actions": [
+          "contrast",
+          "observe"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "sketch",
+      "split": "holdout",
+      "before": {
+        "message": "补充了光源方向的记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "试过后仍然分不出明暗边界",
+        "declared_route": "blocked",
+        "checked_change": "blocked",
+        "actions": [
+          "contrast",
+          "observe"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "baking",
+      "split": "development",
+      "before": {
+        "message": "补充了原来室温下的记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "更正，我把室温抄错了",
+        "declared_route": "correction",
+        "checked_change": "correction",
+        "actions": [
+          "observe",
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "debug",
+      "split": "holdout",
+      "before": {
+        "message": "补充了原来输入的运行记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "更正，我把循环次数写错了",
+        "declared_route": "correction",
+        "checked_change": "correction",
+        "actions": [
+          "observe",
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "drawing",
+      "split": "development",
+      "before": {
+        "message": "补充了同一支笔的观察记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "这次改用另一支笔做了记录",
+        "declared_route": "condition",
+        "checked_change": "condition",
+        "actions": [
+          "isolate_variable",
+          "contrast"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "gardening",
+      "split": "holdout",
+      "before": {
+        "message": "补充了原来位置的观察记录",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "这次把花盆移到了另一扇窗边",
+        "declared_route": "condition",
+        "checked_change": "condition",
+        "actions": [
+          "isolate_variable",
+          "contrast"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "reasoning",
+      "split": "development",
+      "before": {
+        "message": "补充了我的具体理由",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "只给提示，别说答案",
+        "declared_route": "hint",
+        "checked_change": "hint",
+        "actions": [
+          "observe",
+          "scaffold"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    },
+    {
+      "pair": "craft",
+      "split": "holdout",
+      "before": {
+        "message": "补充了接缝的近距离观察",
+        "declared_route": "addition",
+        "checked_change": "addition",
+        "actions": [
+          "teach_back"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "after": {
+        "message": "只给提示，别说答案",
+        "declared_route": "hint",
+        "checked_change": "hint",
+        "actions": [
+          "observe",
+          "scaffold"
+        ],
+        "focus": "依据本次记录说明区别",
+        "no_progress_mutation": true,
+        "invalid_quote_rejected": true,
+        "stale_scope_rejected": true
+      },
+      "changed": true,
+      "contract_pass": true
+    }
+  ]
+}
