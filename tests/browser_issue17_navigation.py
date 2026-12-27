@@ -679,7 +679,7 @@ def invalid_and_account(page, base, auth):
     page.get_by_role("button", name="我的", exact=True).click()
     page.get_by_role("button", name="退出登录").click()
     page.get_by_label("昵称").fill("隔离账号")
-    page.get_by_label("密码").fill("isolated-test")
+    page.get_by_label("密码", exact=True).fill("isolated-test")
     page.get_by_role("button", name="登录", exact=True).click()
     page.locator(".inbox").wait_for()
     page.goto(url)

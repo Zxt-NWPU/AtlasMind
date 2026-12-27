@@ -239,6 +239,23 @@ def history_view(state, rows, now):
     return result
 
 
+def route_overview(state):
+    """Small, ordered route slice for the map shelf. Never return learner answers."""
+    route = state["route"]
+    if not route:
+        return []
+    done, skipped = set(state["done"]), set(state.get("skipped", []))
+    focus = state.get("current")
+    center = route.index(focus) if focus in route else len(route) - 1
+    start = max(0, min(len(route) - 7, center - 3))
+    return [
+        "current" if key == focus else
+        "done" if key in done else
+        "skipped" if key in skipped else "next"
+        for key in route[start:start + 7]
+    ]
+
+
 @app.get("/api/coaches")
 def coaches(user=Depends(owner)):
     with db() as con:
@@ -293,6 +310,7 @@ def coaches(user=Depends(owner)):
                     challenge=(s["exercise"] or {}).get("title"),
                     done=len(s["done"]),
                     total=len(s["route"]),
+                    overview=route_overview(s),
                 )
             )
         return dict(

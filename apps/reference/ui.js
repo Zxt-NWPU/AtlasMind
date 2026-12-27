@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  bell:"M6 9a6 6 0 0 1 12 0v4l2 4H4l2-4V9m4 11q2 2 4 0",
   external: "M13 4h7v7M20 4 9 15M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",
   pause:"M8 6v12m8-12v12",
   plusCircle:"M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM7.8 12h8.4M12 7.8v8.4",
@@ -56,6 +57,7 @@ const paths = {
   growth: "M12 21V11M12 16Q1 17 2.5 7Q12 7 12 16M12 12Q11 2 22 3Q22 13 12 12",
   user: "M17 7a5 5 0 1 0-10 0 5 5 0 0 0 10 0ZM3.5 21a8.5 7 0 0 1 17 0Z",
   map: "M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15M16 6v15",
+  plane:"M21 3L3 10.5l7.2 3.3L13.5 21z M21 3L10.2 13.8",
   send: "M12 20V4m-7 7 7-7 7 7",
   paper: "M7 17l9-9a2 2 0 0 0-3-3L4 14a5 5 0 0 0 7 7L21 11",
   ok: "M4 13l5 5L20 6",
@@ -95,25 +97,13 @@ function page(body, nav = "") {
   // leaves the map. Only mapBack should restore a detached source page.
   if (app.querySelector(".mapScreen")) mapCommit();
   const lastTab = app.querySelector(".atlasNav .on");
-  const old = lastTab?.getBoundingClientRect();
   const previous = lastTab?.dataset.tab;
   app.innerHTML = body + nav;
-  atlasMotion.enter(old, previous);
+  atlasMotion.enter(previous);
 }
 const head = (t, go = "home()", end = "") =>
   "<header>" + ic("back", "返回", go) + "<b>" + t + "</b>" + end + "</header>";
-const nav = (i) =>
-  '<nav class="atlasNav" aria-label="主导航">' +
-  ["私教", "广场", "成长", "我的"]
-    .map(
-      (x, j) =>
-        `<button data-tab="${j}" aria-label="${x}" ${i === j ? 'class="on" aria-current="page"' : ''} onclick="${["home()", "discover()", "growth()", "me()"][j]}">` +
-        icon(["chat", "compass", "bars", "user"][j],24) +
-        "<span>" + x + "</span>" +
-        "</button>",
-    )
-    .join("") +
-  "</nav>";
+const nav = (i) => Island.nav(i);
 function sheet(title, html) {
   app.insertAdjacentHTML(
     "beforeend",

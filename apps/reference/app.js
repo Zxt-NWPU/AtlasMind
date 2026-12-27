@@ -155,7 +155,7 @@ function login(register = false) {
  <form class="stack flex" onsubmit="authenticate(event,${register})">
  <h2>${register ? "创建账号" : "欢迎回来"}</h2>
  <label class="field">${icon("user", 20)}<input name="name" aria-label="昵称" required minlength="2" maxlength="40" autocomplete="username" placeholder="昵称"></label>
- <div class="field">${icon("lock", 20)}<input type="password" name="password" aria-label="密码" required minlength="8" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" placeholder="${register ? "密码（至少 8 位）" : "密码"}"><button type="button" class="ic reveal" aria-label="显示密码" aria-pressed="false" onclick="atlasMotion.password(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4L20 20"/></svg></button></div>
+ <div class="field">${icon("lock", 20)}<input type="password" name="password" aria-label="密码" required minlength="8" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" placeholder="${register ? "密码（至少 8 位）" : "密码"}"><button type="button" class="ic reveal" aria-label="显示密码" aria-pressed="false" onclick="atlasMotion.password(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4L20 20"/></svg></button></div>
  <button class="primary">${register ? "注册并进入" : "登录"}</button>
  <button type="button" class="on" onclick="login(${!register})">${register ? "已有账号，去登录" : "第一次来，创建账号"}</button></form>
  <button class="quiet" onclick="privacy()">隐私说明</button></main>`);
@@ -261,9 +261,10 @@ function setQuote(i) {
     : "";
   if (r) $("#text").focus();
 }
-async function copyReply(i) {
+async function copyReply(i,button) {
   try {
     await navigator.clipboard.writeText(s.history[i].reply);
+    Island.copied(button);
     toast("已复制");
   } catch {
     const area = document.createElement("textarea");
@@ -272,6 +273,7 @@ async function copyReply(i) {
     area.select();
     const ok = document.execCommand("copy");
     area.remove();
+    if(ok)Island.copied(button);
     toast(ok ? "已复制" : "请长按选择文字");
   }
 }
@@ -306,7 +308,7 @@ function chatMessage(content, own = false, turn = null) {
 function replyTools(r, i) {
   return `<div class="tools">
     <button aria-label="朗读" onclick="speak(${i},this)">${icon("speaker", 18)}</button>
-    <button aria-label="复制" onclick="copyReply(${i})">${icon("copy", 17)}</button>
+    <button aria-label="复制" onclick="copyReply(${i},this)">${icon("copy", 17)}</button>
     ${!s.pending ? `<button aria-label="引用" onclick="closeSheet();if(!$('#text'))chat();setQuote(${i})">${icon("quote", 17)}</button>` : ""}
     <button aria-label="收藏" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 17)}</button>
     ${r.sources?.length ? `<button class="refs" onclick="sources(${i})">${r.sources.length} 份资料</button>` : ""}
@@ -649,8 +651,8 @@ function toolsMenu() {
           ${workshopLink(s.guide)}${row("clock", "训练室", "closeSheet();lab()")}
         </div></details></section>
       <details><summary>${icon("tune",20)}对话设置</summary>
-        <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span></span></button>
-        <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span></span></button>
+        <button type="button" class="chatMenuRow chatToggle" aria-label="深度思考" aria-pressed="${deep}" onclick="deep=!deep;this.setAttribute('aria-pressed',deep)">${icon("brain", 18)}深度思考<span><i></i></span></button>
+        <button type="button" class="chatMenuRow chatToggle" aria-label="联网" aria-pressed="${online}" onclick="online=!online;this.setAttribute('aria-pressed',online)">${icon("globe", 18)}联网<span><i></i></span></button>
         ${s.previous && !ex?.review && ex?.kind !== "dialogue" ? row("back", "撤销路线调整", "closeSheet();act('undo')") : ""}
       </details>
     </div>`,
@@ -750,6 +752,7 @@ async function act(
       (!el.closest("header") || el.getAttribute("aria-label") !== "返回私教"),
   );
   frozen.forEach((el) => (el.disabled = true));
+  if(typing)Island.fly($(".chatComposer .send"));
   const stopProgress = liveProgress(command, data.request_id, v, old);
   const recoveryContext = {
     command, input, typing: !!typing, exerciseId: submit ? data.exercise_id : null,

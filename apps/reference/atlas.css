@@ -11,25 +11,6 @@ body {background:#e9edf4}
 #app header.main h1{font-size:1.65rem;letter-spacing:-.035em;color:var(--ink)}
 #app header.main .ic{width:44px;height:44px;background:var(--mist);border-radius:50%;color:var(--ink)}
 #app header.main [aria-label="创建私教"]{color:white;background:var(--ink)}
-#app .atlasNav {
-  display:flex;flex:none;align-self:center;align-items:center;justify-content:space-between;
-  box-sizing:border-box;width:min(calc(100% - 36px),370px);margin:6px auto 14px;
-  height:68px;min-height:0;padding:7px 9px;gap:2px;border:1px solid #e6e9f0;
-  border-radius:44px;background:#fff;box-shadow:0 8px 24px #19285a10,0 2px 7px #19285a08;z-index:2;
-}
-#app .atlasNav button{
-  position:relative;flex:1;min-width:44px;width:auto;height:52px;
-  justify-content:center;flex-direction:row;align-items:center;gap:7px;
-  padding:0;border-radius:40px;color:#51596d;font-weight:600;font-size:1rem;
-  background:transparent;isolation:isolate;display:flex;
-}
-#app .atlasNav button:before,#app .atlasNav button:after {content:none}
-#app .atlasNav button.on {flex:1.48;color:#fff}
-#app .atlasNav button.on:not(:has(.tabPill)),#app .atlasNav .tabPill{background:#192032}
-.tabPill{position:absolute;inset:0;z-index:-1;border-radius:inherit}
-#app .atlasNav button:not(.on) span {position:absolute;inset:0;opacity:0;display:grid;place-items:center}
-#app .atlasNav button svg{background:none;box-shadow:none;padding:0;width:25px;height:25px;color:inherit}
-#app .atlasNav button.on svg{color:#fff}
 #app .atlasSheet{background:rgba(17,23,42,.32);backdrop-filter:blur(4px);align-items:flex-end;padding:0;z-index:60}
 #app .atlasSheet>.panel{
   position:relative;
@@ -134,8 +115,6 @@ body {background:#e9edf4}
 #app .guideTile .favGuide {position:static;width:46px;height:46px;background:var(--mist);flex:none;border-radius:50%}
 #app .guideTile .favGuide[aria-pressed=true]{background:#ffeff1;color:#d13a58}
 #app .guideTile .tileCopy [role=img]{color:var(--iris)}
-#app nav.atlasNav button.on, #app nav.atlasNav .on span, #app nav.atlasNav button.on svg{color:white}
-#app nav.atlasNav button.on svg{background:transparent}
 #app .discovery .arcPhoto .av{transform:none}
 #app .login .stack button.on {color:var(--iris);background:transparent}
 #app .login form button.primary{background:var(--ink)}
@@ -197,17 +176,6 @@ body {background:#e9edf4}
 #app .mapScreen .mapTools{background:#fff;padding:6px 12px 12px}
 #app .mapScreen .mapTools :is(.tab,.mapSearch,.motionSwitch),#app .mapScreen .mapSwitch{background:var(--mist);color:var(--ink)}
 #app .atlasMap .mapTools button[aria-pressed=true]{background:white;color:var(--iris);box-shadow:0 2px 6px #19203210}
-#app .mapScreen .flightMap .surface .orbit{
-  background:#fff;border:1px solid #dce4f6;border-radius:22px;box-shadow:0 5px 11px #2332560c;color:var(--ink);
-}
-#app .mapScreen .flightMap .surface .orbit i{background:var(--tint);color:#3850af}
-#app .mapScreen .flightMap .surface .orbit.here:not(.selected){border:2px solid #6680f3}
-#app .mapScreen .flightMap .surface .orbit.selected{
-  color:white;background:linear-gradient(120deg,#536fea,#344aba);
-  border:1px solid #566cdf;box-shadow:0 0 0 4px #fff,0 12px 24px #445ace38;
-}
-#app .mapScreen .flightMap .surface .orbit.selected::after{border-color:#788dff}
-#app .mapScreen .flightMap .surface .orbit.selected i{background:#fff;color:var(--iris)}
 #app .mapScreen .flightMap .edges>path.linked{stroke:#788cd3}
 #app .mapScreen .flightMap .trails path{stroke:#536dea;filter:none}
 #app .mapScreen .mapDock{padding:10px 19px 13px;box-shadow:0 -6px 20px #243f7808;border-radius:28px 28px 0 0}
@@ -284,7 +252,6 @@ body {background:#e9edf4}
 @keyframes fanIn{from{opacity:0;translate:0 22px;scale:.86}}
 @keyframes mapPoint{from{scale:.75;opacity:.6}}
 @media(max-width:360px){
-  #app .atlasNav{width:calc(100% - 22px);margin-bottom:9px}
   #app .login{padding-inline:20px}
   #app .login .welcome{margin-inline:-20px}
   #app .inbox,#app .dashboard,#app .discovery{padding-inline:13px}

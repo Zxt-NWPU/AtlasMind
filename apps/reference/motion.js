@@ -8,24 +8,18 @@ const atlasMotion = (() => {
     if (!reduce.matches && element?.animate)
       element.animate(frames, {duration, easing:ease});
   }
-  function enter(old, previous) {
-    const active = app.querySelector(".atlasNav .on");
-    if (active && old && previous !== active.dataset.tab) {
-      const next = active.getBoundingClientRect();
-      const dx = old.left - next.left;
-      const slider=document.createElement("i");
-      slider.className="tabPill";
-      active.prepend(slider);
-      animate(slider, [{transform:"translateX("+dx+"px)"},{transform:"none"}],420);
-      animate(active.querySelector("span"), [{opacity:0,transform:"translateX(-8px)"},{opacity:1,transform:"none"}]);
-      animate(app.querySelector("main"),[{opacity:.7,transform:"scale(.982)"},{opacity:1,transform:"none"}],330);
-    }
+  function enter(previous) {
+    Island.mount(previous);
+    Island.setup();
+    const active=app.querySelector(".atlasNav .on");
+    if(active && previous && previous!==active.dataset.tab)
+      animate(app.querySelector("main"),[{opacity:.76,transform:"scale(.987)"},{opacity:1,transform:"none"}],440);
     const chat=app.querySelector(".conversation");
     if (chat) {
       const jump=document.createElement("button");
       jump.className="jumpLatest";
       jump.ariaLabel="回到最新消息";
-      jump.innerHTML=icon("send",20);
+      jump.innerHTML=icon("send",18)+"<span>最新消息</span>";
       jump.hidden=true;
       const sync=()=>{jump.hidden=chat.scrollHeight-chat.clientHeight-chat.scrollTop<145;};
       jump.onclick=()=>chat.scrollTo({top:chat.scrollHeight,behavior:reduce.matches?"instant":"smooth"});
@@ -41,6 +35,7 @@ const atlasMotion = (() => {
   function password(button) {
     const input=button.previousElementSibling;
     const show=input.type==="password";
+    animate(button.querySelector('svg'),[{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],390);
     input.type=show?"text":"password";
     button.setAttribute("aria-pressed",String(show));
     button.ariaLabel=show?"隐藏密码":"显示密码";
@@ -87,6 +82,7 @@ const atlasMotion = (() => {
     area.addEventListener("pointerleave",e=>{if (start && !start.drag && e.pointerType==="mouse") start=null;});
   }
   function drawer(layer) {
+    Island.bindSheet(layer);
     const panel=layer.querySelector(".panel"),back=panel.querySelector(".ic");
     const grip=document.createElement("div");
     grip.className="sheetGrip";
@@ -94,7 +90,7 @@ const atlasMotion = (() => {
     panel.prepend(grip);
     layer.classList.add("atlasSheet");
     panel.setAttribute("aria-modal","true");
-    animate(panel,[{transform:"translateY(44%)",opacity:.3},{transform:"none",opacity:1}],410);
+    animate(panel,[{transform:"translateY(44%)",opacity:.3},{transform:"none",opacity:1}],510);
     pan(grip,"y",dy=>{
       panel.style.transform="translateY("+Math.max(0,dy)+"px)";
       layer.style.backgroundColor="rgba(17,23,42,"+Math.max(.1,.32-dy/1000)+")";
@@ -102,9 +98,9 @@ const atlasMotion = (() => {
       if(dy>Math.min(135,panel.clientHeight*.34) || (dy>42 && dy/ms>.65)){
         if(!reduce.matches && panel.animate){
           const exit=panel.animate([{transform:panel.style.transform},{transform:"translateY(102%)"}],
-            {duration:220,easing:"ease-out",fill:"forwards"});
+            {duration:310,easing:"ease-out",fill:"forwards"});
           layer.inert=true;
-          animate(layer,[{opacity:1},{opacity:0}],220);
+          animate(layer,[{opacity:1},{opacity:0}],310);
           exit.onfinish=()=>{if(layer.isConnected)back.click();};
           return;
         }

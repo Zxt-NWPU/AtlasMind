@@ -44,7 +44,7 @@ function routePreview() {
   const sample = s.route.slice(start, start + 3);
   return `<button class="snapshot" onclick="openCurrentMap()">
  <strong>${esc(s.plan.stage)}</strong>
- <div class="strip">${sample.map((id) => `<span class="${id === s.current ? "here" : s.done.includes(id) ? "passed" : ""}"><i>${icon(glyph(id), 20)}</i><b>${esc(node(id).title)}</b></span>`).join("")}</div>
+ <div class="strip sp-track">${sample.map((id) => `<span class="${id === s.current ? "here" : s.done.includes(id) ? "passed" : ""}"><i>${icon(glyph(id), 20)}</i><b>${esc(node(id).title)}</b></span>`).join("")}</div>
  <div class="link"><span>查看知识地图</span>${icon("next", 16)}</div></button>`;
 }
 
@@ -868,7 +868,10 @@ function mapSelect(id) {
     edge.classList.toggle("crossed", !linked && s.done.includes(edge.dataset.from));
   }
   const dock = $(".mapDock");
-  if (dock) dock.outerHTML = mapDock(id, mapMode);
+  if (dock) {
+    dock.outerHTML = mapDock(id, mapMode);
+    if (mapMode !== "trace") atlasMotion.browse($(".mapDock"),id,s.route);
+  }
   if (changed) animateMapPreview();
   const matches = $(".mapMatches");
   if (matches) matches.hidden = true;

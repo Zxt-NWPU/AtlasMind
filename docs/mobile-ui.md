@@ -6,7 +6,7 @@
 
 ### 手机端 29 · 五个入口
 
-核对 [Android 导航栏](https://developer.android.com/develop/ui/compose/components/navigation-bar) 的三至五个同级目的地和图标选中态、[Obsidian 图谱](https://obsidian.md/help/plugins/graph) 的全局浏览和局部定位、[Duolingo 练习中心](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) 的分项进入。沿用下方豆包对话、iPhone 健身与 Vaul 面板的实查记录。对照本机 UI2AI 手动预览和源码，选择 ui-0315 的凹槽与选中圆同步移动，地图独立居中。保留同一行内的五个触控区，活动入口显示短名称。搜索、选项卡、开关、收藏、加载、日历、练习步骤和定位按[清单](../UI2AI_REUSED.md)各自的使用状态触发，取消示例循环和音效。
+核对 [Android 导航栏](https://developer.android.com/develop/ui/compose/components/navigation-bar) 的三至五个同级目的地和图标选中态、[Obsidian 图谱](https://obsidian.md/help/plugins/graph) 的全局浏览和局部定位、[Duolingo 练习中心](https://blog.duolingo.com/guide-to-duolingo-practice-hub/) 的分项进入。沿用下方豆包对话、iPhone 健身与 Vaul 面板的实查记录。对照本机 UI2AI 手动预览和源码，选择 ui-0322 的主按钮跟随手势与两侧底座独立收放，地图独立居中。保留同一行内的五个触控区，短名称提供给读屏与键盘。搜索、选项卡、开关、收藏、加载、日历、练习步骤和定位按[清单](../UI2AI_REUSED.md)各自的使用状态触发，取消示例循环和音效。
 
 以白色 #FFFFFF、云灰 #F3F6FC、墨蓝 #17253F、靛蓝 #425ED8、橘红 #E96537 为主。中文系统字，左对齐标题和清单，顶部留给主要任务，只有地图页使用整幅路线图。比较过把路线留在成长页的布局，独立入口能从任何一级页面到达自己的地图。默认动效按毫秒计时，拖拽跟手，系统减少动态优先。
 

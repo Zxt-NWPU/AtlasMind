@@ -8,7 +8,7 @@ function composer() {
   return `<div id="quoted"></div><div id="attached"></div><form class="promptBox chatComposer" onsubmit="event.preventDefault();act('talk')">
  ${ic("plusCircle", "更多工具", "toolsMenu()")}
  <textarea id="text" rows="1" maxlength="8000" oninput="draftText(this)" placeholder="发消息" aria-label="消息"></textarea>
- ${ic("mic", "语音输入", "recordVoice()")}<button type="submit" aria-label="发送" class="ic send">${icon("send", 20)}</button></form>`;
+ ${ic("mic", "语音输入", "recordVoice()")}<button type="submit" aria-label="发送" class="ic send">${icon("plane", 22)}</button></form>`;
 }
 function elapsed(ms) {
   return (ms / 1000).toFixed(1) + " 秒";
@@ -48,7 +48,7 @@ function liveProgress(command, request, v, old) {
   const main = $("main");
   const box = document.createElement("details");
   box.className = "wait trace live";
-  box.innerHTML = `<summary><i class="workingDots" aria-hidden="true"></i><span role="status"></span></summary><section></section>`;
+  box.innerHTML = `<summary><i class="tb-dots" aria-hidden="true"><i></i><i></i><i></i></i><span role="status"></span></summary><section></section>`;
   main.append(box);
   let checking = false,
     p = {
@@ -163,7 +163,7 @@ function activityWeek() {
   const days = week(),
     target = account.profile.weekly || 4,
     total = days.filter((d) => d.count).length;
-  return `<section class="week"><div class="goal"><svg class="weekArc" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="${Math.min(100, 100*total/target)} 100"/><path d="m24 32 6 6 11-12"/></svg><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>
+  return `<section class="week"><div class="goal">${Island.calendar(new Date())}<svg class="weekArc" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="${Math.min(100, 100*total/target)} 100"/><path d="m24 32 6 6 11-12"/></svg><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>${Island.streak()}
  <button onclick="settings('growth')" aria-label="每周目标" class="goalEdit">${icon("pen", 18)}</button></div>
  <div class="dates">${days.map(({ date, count }, i) => `<button aria-label="周${"一二三四五六日"[i]}，${count} 次学习" class="${count ? "active" : ""} ${dayKey(date) === dayKey(new Date()) ? "today" : ""}" onclick="openDay(${i})">${"一二三四五六日"[i]}<i>${count ? icon("ok", 18) : date.getDate()}</i></button>`).join("")}</div></section>`;
 }
@@ -182,7 +182,7 @@ async function growth() {
   const rows = account.coaches
     .map((c, i) =>
       c.goal
-        ? `<div><button class="pathRow" onclick="openCoach(${i})"><span class="coachIcon">${portraitOf(c, 47)}</span><span class="pathName"><strong>${esc(c.goal)}</strong><small>${esc(c.challenge || c.current || "路线已完成")}</small><progress value="${c.done}" max="${c.total}"></progress></span><span>${c.done}/${c.total}</span></button>${mapCoachLink(c.id, c.name)}</div>`
+        ? `<div><button class="pathRow" onclick="openCoach(${i})"><span class="coachIcon">${portraitOf(c, 47)}</span><span class="pathName"><strong>${esc(c.goal)}</strong><small>${esc(c.challenge || c.current || "路线已完成")}</small><progress value="${c.done}" max="${c.total}"></progress></span><span class="waterProgress" aria-label="已通过 ${c.done} / ${c.total}">${Island.tide(Math.round(100*c.done/Math.max(1,c.total)))}</span></button>${mapCoachLink(c.id, c.name)}</div>`
         : "",
     )
     .join("");
@@ -328,13 +328,13 @@ async function me() {
   if (!(await dashboard())) return;
   const [coaches, done, works] = counts();
   const menu = (k, title, sub, action) =>
-    `<button class="prefRow" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<small>${esc(sub)}</small>` : ""}${icon("next", 16)}</button>`;
+    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<small>${esc(sub)}</small>` : ""}${icon("next", 16)}</button>`;
   page(
-    `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1></div>
+    `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1>${Island.faces(account.coaches)}</div>
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
- <div class="personal"><section>${menu("clock", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong>${account.profile.preference ? `<p>${esc(account.profile.preference)}</p>` : ""}</button>
+ <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}</section><button class="prefNote" onclick="settings('me')"><strong>${icon("lamp", 20)}学习偏好 ${icon("pen", 17)}</strong>${account.profile.preference ? `<p>${esc(account.profile.preference)}</p>` : ""}</button>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
- ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
+ ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),
   );
 }

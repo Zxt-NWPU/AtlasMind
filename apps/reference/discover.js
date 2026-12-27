@@ -33,7 +33,7 @@ function inboxBody(rows) {
   const sample = guides.filter((g) => !enrolled(g.id));
   const heading =
     has && ready
-      ? `<button class="resumeBox" onclick="enter('${ready.id}')"><span><b>${esc(title)}</b><em>${icon("play",20)}继续练习</em></span></button>`
+      ? `<button class="resumeBox" onclick="enter('${ready.id}')"><span><b>${esc(title)}</b><em>${icon("play",20)}继续练习</em></span>${Island.faces(account.coaches.filter(c=>c.total))}</button>`
       : "";
   return `${has ? rows : `<section class="emptyInbox"><h2>想学点什么？</h2><button class="primary" aria-label="创建我的第一位私教" onclick="newCoach()">${icon("add",20)}创建私教</button></section>`}
  <div class="homeExtra">${heading}
@@ -85,10 +85,10 @@ async function discover(category = "全部", restore = false) {
   page(
     `<header class="main"><h1>教练广场</h1>${ic("heart", "喜欢的教练", "chooseCategory('喜欢')")}${ic("add", "创建私教", "newCoach()")}</header>
  <main class="discovery">
- <label class="guideFind">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索教练或能力" aria-label="搜索广场"></label>
+ <label class="guideFind rubber">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索教练或能力" aria-label="搜索广场"></label>
  <section class="coachStage" aria-label="选一位教练"></section>
  <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
- <div class="filters">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
+ <div class="filters ribbon">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
  <div class="guideGrid"></div></main>`,
     nav(1),
   );
@@ -115,6 +115,7 @@ function renderGuides() {
     .forEach((b) =>
       b.setAttribute("aria-pressed", b.innerText === filterGuide),
     );
+  Island.underline($(".filters"));
   $(".guideGrid").innerHTML =
     guides
       .filter(
@@ -155,6 +156,8 @@ async function likeGuide(key, b) {
     if (liked) account.likes.push(key);
     if ($(".guideGrid")) renderGuides();
     else b.outerHTML = likeButton(key);
+    if(liked)Island.heart([...app.querySelectorAll(".favGuide")].find(el=>
+      el.getAttribute("aria-label")==="取消喜欢"+guideBy(key).name));
   } finally {
     b.disabled = false;
   }

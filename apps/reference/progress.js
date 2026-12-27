@@ -18,7 +18,7 @@ async function loadAgenda(minutes) {
   // Keep the next controls from jumping under a tap as the budget changes.
   box.style.minHeight = (box.offsetHeight || (account.coaches.length ? 242 : 96)) + "px";
   box.setAttribute("aria-busy", "true");
-  box.textContent = "正在安排…";
+  box.innerHTML = '<div class="sk sk-skel" role="status" aria-label="正在安排"><div class="sk-row"><i class="av"></i><div class="ln"><i></i><i></i></div></div><i class="pic"></i></div>';
   const current = (expectedView = v) => request === agendaRequest && view === expectedView && box.isConnected && account?.name === owner;
   try {
     const items = await api("today?minutes=" + minutes);
