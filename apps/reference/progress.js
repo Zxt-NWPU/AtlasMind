@@ -15,6 +15,9 @@ async function loadAgenda(minutes) {
     .forEach((b) =>
       b.setAttribute("aria-pressed", Number(b.dataset.budget) === minutes),
     );
+  // Keep the next controls from jumping under a tap as the budget changes.
+  box.style.minHeight = (box.offsetHeight || (account.coaches.length ? 242 : 96)) + "px";
+  box.setAttribute("aria-busy", "true");
   box.textContent = "正在安排…";
   const current = (expectedView = v) => request === agendaRequest && view === expectedView && box.isConnected && account?.name === owner;
   try {
@@ -55,6 +58,11 @@ async function loadAgenda(minutes) {
     });
   } catch {
     if (current()) agendaRefresh(box, "暂时无法读取安排。");
+  } finally {
+    if (current()) {
+      box.style.minHeight = "";
+      box.removeAttribute("aria-busy");
+    }
   }
 }
 function agendaProof(t, data, authorized = null) {

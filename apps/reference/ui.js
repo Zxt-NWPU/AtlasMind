@@ -94,18 +94,22 @@ function page(body, nav = "") {
   // A full page replacement (e.g. visiting a previous answer from the map)
   // leaves the map. Only mapBack should restore a detached source page.
   if (app.querySelector(".mapScreen")) mapCommit();
+  const lastTab = app.querySelector(".atlasNav .on");
+  const old = lastTab?.getBoundingClientRect();
+  const previous = lastTab?.dataset.tab;
   app.innerHTML = body + nav;
+  atlasMotion.enter(old, previous);
 }
 const head = (t, go = "home()", end = "") =>
   "<header>" + ic("back", "返回", go) + "<b>" + t + "</b>" + end + "</header>";
 const nav = (i) =>
-  "<nav>" +
+  '<nav class="atlasNav" aria-label="主导航">' +
   ["私教", "广场", "成长", "我的"]
     .map(
       (x, j) =>
-        `<button ${i === j ? 'class="on" aria-current="page"' : ''} onclick="${["home()", "discover()", "growth()", "me()"][j]}">` +
-        icon(["chat", "compass", "bars", "user"][j]) +
-        x +
+        `<button data-tab="${j}" aria-label="${x}" ${i === j ? 'class="on" aria-current="page"' : ''} onclick="${["home()", "discover()", "growth()", "me()"][j]}">` +
+        icon(["chat", "compass", "bars", "user"][j],24) +
+        "<span>" + x + "</span>" +
         "</button>",
     )
     .join("") +
@@ -123,6 +127,7 @@ function sheet(title, html) {
       html +
       "</section></div>",
   );
+  atlasMotion.drawer(app.lastElementChild);
 }
 function closeSheet() {
   $(".sheet")?.remove();

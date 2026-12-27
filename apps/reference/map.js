@@ -461,6 +461,7 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
       </section></main>`);
   if (!list) bindViewport(all, focus, zoomToNode);
   else $(".timeline .selected")?.scrollIntoView({ block: "nearest" });
+  if (mode !== "trace") atlasMotion.browse($(".mapDock"),focus,s.route);
   if (!mapStill()) {
     const easing = "cubic-bezier(.2,.75,.24,1)";
     if (switched || !prior)

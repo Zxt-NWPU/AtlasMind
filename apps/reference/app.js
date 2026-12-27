@@ -147,12 +147,14 @@ function privacy() {
   );
 }
 function login(register = false) {
-  page(`<main class="login"><div class="welcome"><div class="mentorPortraits" aria-hidden="true">
-    ${av(4,80)}<i class="portraitCrop"><img src="/mentors-3d.png" alt=""></i>${av(5,80)}</div><h1>AtlasMind</h1></div>
+  page(`<main class="login"><div class="welcome">
+  <h1><svg viewBox="0 0 38 36" width="36" height="34" aria-hidden="true"><path fill="#5064e9" d="M1 30 15 4l8 15-6 11z"/><path fill="#24357f" d="m16 30 7-13 7 13z"/><path fill="#839bff" d="m19 25 8-15 10 20H22z"/></svg>AtlasMind</h1>
+  <div class="mentorPortraits" aria-hidden="true">
+    ${av(7,90)}${av(4,104)}<i class="portraitCrop"><img src="/mentors-3d.png" alt=""></i>${av(5,104)}${av(9,90)}</div></div>
  <form class="stack flex" onsubmit="authenticate(event,${register})">
  <h2>${register ? "创建账号" : "欢迎回来"}</h2>
  <label class="field">${icon("user", 20)}<input name="name" aria-label="昵称" required minlength="2" maxlength="40" autocomplete="username" placeholder="昵称"></label>
- <label class="field">${icon("target", 20)}<input type="password" name="password" aria-label="密码" required minlength="8" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" placeholder="${register ? "密码（至少 8 位）" : "密码"}"></label>
+ <div class="field">${icon("lock", 20)}<input type="password" name="password" aria-label="密码" required minlength="8" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" placeholder="${register ? "密码（至少 8 位）" : "密码"}"><button type="button" class="ic reveal" aria-label="显示密码" aria-pressed="false" onclick="atlasMotion.password(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4L20 20"/></svg></button></div>
  <button class="primary">${register ? "注册并进入" : "登录"}</button>
  <button type="button" class="on" onclick="login(${!register})">${register ? "已有账号，去登录" : "第一次来，创建账号"}</button></form>
  <button class="quiet" onclick="privacy()">隐私说明</button></main>`);

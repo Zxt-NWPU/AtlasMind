@@ -163,7 +163,7 @@ function activityWeek() {
   const days = week(),
     target = account.profile.weekly || 4,
     total = days.filter((d) => d.count).length;
-  return `<section class="week"><div class="goal"><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>
+  return `<section class="week"><div class="goal"><svg class="weekArc" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="${Math.min(100, 100*total/target)} 100"/><path d="m24 32 6 6 11-12"/></svg><div><strong>本周学习</strong><h1>${total}<span> / ${target} 天</span></h1></div>
  <button onclick="settings('growth')" aria-label="每周目标" class="goalEdit">${icon("pen", 18)}</button></div>
  <div class="dates">${days.map(({ date, count }, i) => `<button aria-label="周${"一二三四五六日"[i]}，${count} 次学习" class="${count ? "active" : ""} ${dayKey(date) === dayKey(new Date()) ? "today" : ""}" onclick="openDay(${i})">${"一二三四五六日"[i]}<i>${count ? icon("ok", 18) : date.getDate()}</i></button>`).join("")}</div></section>`;
 }
@@ -187,7 +187,7 @@ async function growth() {
     )
     .join("");
   page(
-    `<header class="main"><h1>成长</h1>${ic("calendar", "全部足迹", "archive('all')")}</header><main class="dashboard">${dayPlan()}${activityWeek()}
+    `<header class="main"><h1>成长</h1>${ic("calendar", "全部足迹", "archive('all')")}</header><main class="dashboard">${activityWeek()}${dayPlan()}
  <div class="shortcuts">${[
    ["folder", "作品", events.filter((x) => x.work).length, "work"],
    ["target", "挑战", events.filter((x) => x.outcome).length, "practice"],

@@ -33,7 +33,7 @@ function inboxBody(rows) {
   const sample = guides.filter((g) => !enrolled(g.id));
   const heading =
     has && ready
-      ? `<button class="resumeBox" onclick="enter('${ready.id}')">${icon("play",23)}<span><b>${esc(title)}</b></span>${icon("next", 19)}</button>`
+      ? `<button class="resumeBox" onclick="enter('${ready.id}')"><span><b>${esc(title)}</b><em>${icon("play",20)}继续练习</em></span></button>`
       : "";
   return `${has ? rows : `<section class="emptyInbox"><h2>想学点什么？</h2><button class="primary" aria-label="创建我的第一位私教" onclick="newCoach()">${icon("add",20)}创建私教</button></section>`}
  <div class="homeExtra">${heading}
@@ -86,6 +86,7 @@ async function discover(category = "全部", restore = false) {
     `<header class="main"><h1>教练广场</h1>${ic("heart", "喜欢的教练", "chooseCategory('喜欢')")}${ic("add", "创建私教", "newCoach()")}</header>
  <main class="discovery">
  <label class="guideFind">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索教练或能力" aria-label="搜索广场"></label>
+ <section class="coachStage" aria-label="选一位教练"></section>
  <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
  <div class="filters">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
  <div class="guideGrid"></div></main>`,
@@ -98,6 +99,7 @@ async function discover(category = "全部", restore = false) {
     renderGuides();
   };
   renderGuides();
+  atlasMotion.gallery($(".coachStage"),guides,restore);
   $("main").scrollTop = guideScroll;
 }
 function chooseCategory(name) {
@@ -107,6 +109,7 @@ function chooseCategory(name) {
 function renderGuides() {
   const q = guideSearch.toLocaleLowerCase().trim();
   $("#spotlight").hidden = !!q || filterGuide !== "全部";
+  $(".coachStage").hidden = !guides.length || $("#spotlight").hidden;
   document
     .querySelectorAll(".filters button")
     .forEach((b) =>
