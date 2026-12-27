@@ -1,0 +1,10 @@
+[
+  "A05 slow history: eight top gestures, one request, unique turns",
+  "A04 delayed synthetic long image: restored turn and offset remain stable",
+  "A04 reverse case: real user wheel cancels stale image anchoring",
+  "A19 visible recent-answer entry: actual exercise, learner answer and feedback",
+  "A15 late result remains in original coach without stealing current page/draft",
+  "E05 browser rotation: draft, chosen file and selected map node preserved",
+  "E12 ten image/audio/video/HTML preview cycles: no retained URLs or connected preview nodes",
+  "E10 logout then browser back: no old account page or authenticated state"
+]

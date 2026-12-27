@@ -8,6 +8,14 @@ let token = localStorage.atlasToken,
   attempt = {},
   view = 0,
   timer;
+let conversationOperation = null;
+let inboxSearch = { owner: null, open: false, query: "", top: 0, original: 0 };
+function releaseConversationOperation() {
+  if (conversationOperation && conversationOperation.view !== view) {
+    conversationOperation = null;
+    busy = false;
+  }
+}
 const labels = {
   choice: "单选",
   multiple: "多选",
@@ -93,6 +101,7 @@ async function api(path, data, blob = false) {
         detail?.message || "连接失败，请稍后重试");
       error.code = detail?.code;
       error.prerequisites = detail?.prerequisites;
+      error.file_errors = Array.isArray(detail?.file_errors) ? detail.file_errors : [];
       error.status = response.status;
       throw error;
     }
@@ -117,12 +126,15 @@ function clearSession(preserveRequests = false) {
   apiRequests.forEach(controller => controller.abort());
   apiRequests.clear();
   if (!preserveRequests && typeof historyClearRequests === "function") historyClearRequests();
+  if (!preserveRequests) conversationClear();
+  conversationOperation = null;
   for (const key of Object.keys(sessionStorage)) {
     if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("mapTopic:") || key.startsWith("lab:") ||
       (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
   online = deep = true;
+  inboxSearch = { owner: null, open: false, query: "", top: 0, original: 0 };
   events = [];
   filterGuide = "全部";
   removed = [];
@@ -176,8 +188,10 @@ async function refresh() {
   if (who === token) account = data;
 }
 async function home() {
+  conversationFlush();
   mapClearNavigation();
   const id = ++view;
+  releaseConversationOperation();
   $("#notice").hidden = true;
   stopAudio();
   await refresh();
@@ -191,35 +205,64 @@ async function home() {
   const rows = account.coaches
     .map(
       (p, i) =>
-        `<div class="thread ${p.letter?.unread ? "unread" : ""} ${p.pinned ? "fixedThread" : ""}" oncontextmenu="event.preventDefault();manageSheet(${i})"><button class="row" onclick="openCoach(${i})">${portraitOf(p, 57)}<span class="txt"><span class="line">${p.pinned ? icon("pin", 15) : ""}<strong>${esc(p.name || "创建中")}</strong><time>${new Date(p.updated * 1000).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}</time></span><span class="msg">${esc(p.last)}</span></span></button>${ic("more", "管理私教", "manageSheet(" + i + ")")}</div>`,
+        `<div class="thread ${p.letter?.unread ? "unread" : ""} ${p.pinned ? "fixedThread" : ""}" data-coach-index="${i}" oncontextmenu="event.preventDefault();manageSheet(${i})"><button class="row" onclick="openCoach(${i})">${portraitOf(p, 57)}<span class="txt"><span class="line">${p.pinned ? icon("pin", 15) : ""}<strong>${esc(p.name || "创建中")}</strong><time>${new Date(p.updated * 1000).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })}</time></span><span class="msg">${p.letter?.unread ? "未读来信 · " : ""}${account.coaches.filter(c => c.name && c.name === p.name).length > 1 && p.goal ? esc(p.goal) + " · " : ""}${esc(p.last || "继续探索目标")}</span></span></button>${ic("more", "管理私教", "manageSheet(" + i + ")")}</div>`,
     )
     .join("");
   page(
     `<header class="main"><h1>私教</h1>${ic("search", "搜索私教", "findCoach()")}${ic("add", "创建私教", "newCoach()")}</header><main class="inbox">${inboxBody(rows)}</main>`,
     nav(0),
   );
+  if (inboxSearch.owner === account.name) {
+    if (inboxSearch.open) findCoach(false);
+    $(".inbox").scrollTop = inboxSearch.top;
+  }
 }
-function findCoach() {
-  sheet(
-    "搜索私教",
-    '<input class="field" id="query" type="search" placeholder="名字或学习目标" aria-label="查找"><div id="matches"></div>',
-  );
+function rememberInboxPosition() {
+  const main = $(".inbox");
+  if (!main || !account) return;
+  if (inboxSearch.owner !== account.name) inboxSearch = { owner: account.name, open: false, query: "", top: 0, original: 0 };
+  inboxSearch.top = main.scrollTop;
+}
+function findCoach(focus = true) {
+  const main = $(".inbox");
+  if (!main) return;
+  if (inboxSearch.owner !== account.name) inboxSearch = { owner: account.name, open: false, query: "", top: 0, original: main.scrollTop };
+  if (!$("#query")) {
+    inboxSearch.open = true;
+    main.insertAdjacentHTML("afterbegin", '<label class="guideFind inboxSearch">' + icon("search",18) +
+      '<input id="query" type="search" placeholder="姓名或学习目标" aria-label="搜索私教姓名或目标">' +
+      '<button type="button" aria-label="关闭搜索" onclick="closeInboxSearch()">' + icon("close",18) + '</button></label>' +
+      '<p id="matches" role="status" hidden>没有找到匹配的私教</p>');
+  }
   const input = $("#query");
+  input.value = inboxSearch.query;
   input.oninput = () => {
-    const q = input.value.trim().toLocaleLowerCase();
-    $("#matches").innerHTML =
-      account.coaches
-        .map((r, i) =>
-          [r.name, r.goal, r.last].some((v) =>
-            v?.toLocaleLowerCase().includes(q),
-          )
-            ? `<button class="choice" onclick="openCoach(${i})">${portraitOf(r, 38)}<span>${esc(r.name || "创建中")}<small>${esc(r.goal || "")}</small></span></button>`
-            : "",
-        )
-        .join("") || "<p>没有找到</p>";
+    const was = inboxSearch.query.trim();
+    if (!was && input.value.trim()) inboxSearch.original = main.scrollTop;
+    inboxSearch.query = input.value;
+    filterInbox();
+    if (was && !input.value.trim()) main.scrollTop = inboxSearch.original;
   };
-  input.oninput();
-  input.focus();
+  filterInbox();
+  if (focus) input.focus();
+}
+function filterInbox() {
+  const q = inboxSearch.query.trim().toLocaleLowerCase();
+  let count = 0;
+  $(".inbox")?.querySelectorAll(".thread[data-coach-index]").forEach(el => {
+    const c = account.coaches[Number(el.dataset.coachIndex)];
+    const match = !!c && [c.name, c.goal].some(v => (v || "").toLocaleLowerCase().includes(q));
+    el.style.display = match ? "" : "none";
+    if (match) count++;
+  });
+  const extra = $(".inbox .homeExtra"); if (extra) extra.hidden = !!q;
+  const empty = $("#matches"); if (empty) empty.hidden = !q || count > 0;
+}
+function closeInboxSearch() {
+  const main = $(".inbox");
+  inboxSearch.query = ""; inboxSearch.open = false;
+  $(".inboxSearch")?.remove(); $("#matches")?.remove();
+  filterInbox(); if (main) main.scrollTop = inboxSearch.original;
 }
 async function newCoach() {
   if (busy) return;
@@ -228,47 +271,64 @@ async function newCoach() {
     const id = ++view;
     const c = await api("coaches", {});
     if (view === id) await enter(c.id);
+  } catch (error) {
+    // The create endpoint has no request receipt. Read the list before another attempt.
+    await refresh().catch(() => {});
+    toast("创建结果尚未确认，请先查看私教列表。");
   } finally {
     busy = false;
   }
 }
 async function openCoach(i) {
+  if ($(".inbox") && inboxSearch.open) inboxSearch.top = $(".inbox").scrollTop;
   await enter(account.coaches[i].id);
 }
 async function enter(id) {
+  conversationFlush();
   mapClearNavigation();
-  const v = ++view;
+  const v = ++view, owner = token;
+  releaseConversationOperation();
   const data = await api("coaches/" + id);
-  if (v !== view) return;
+  if (v !== view || token !== owner) return;
   s = data;
   quoteId = null;
   cid = id;
   attempt = {};
   attachment = [];
   if (typeof historyStart === "function") historyStart(true);
-
-  chat();
+  const draft = await conversationRestore(id, owner);
+  if (v !== view || token !== owner || cid !== id) return;
+  conversationApplyDraft(draft);
+  historyRestoreWindow(draft);
+  chat(draft?.anchor);
 }
 function node(id = s.current) {
   return s.plan?.nodes.find((n) => n.id === id);
 }
-let quoteId = null;
-function setQuote(i) {
+let quoteId = null, quoteExcerpt = "";
+function setQuote(i, excerpt = "") {
   const r = s.history[i];
-  quoteId = r?.id || null;
-  $("#quoted").innerHTML = r
-    ? `<span>${esc(r.reply)}</span>${ic("close", "取消引用", "setQuote()")}`
+  const allowed = conversationQuoteAllowed(r);
+  quoteId = allowed ? r.id : null;
+  quoteExcerpt = allowed ? (excerpt && r.reply.includes(excerpt) ? excerpt : r.reply) : "";
+  const bar = $("#quoted");
+  if (!bar) return;
+  bar.innerHTML = allowed
+    ? `<button type="button" data-quote="${esc(r.id)}" onclick="historyLocate(this.dataset.quote)">${esc(quoteExcerpt)}</button>${ic("close", "取消引用", "setQuote()")}`
     : "";
-  if (r) $("#text").focus();
+  conversationFlush();
+  if (allowed) $("#text")?.focus();
 }
-async function copyReply(i,button) {
+async function copyReply(i, kind = "coach", button) {
+  const text = kind === "learner" ? s.history[i]?.user : s.history[i]?.reply;
+  if (!text) return;
   try {
-    await navigator.clipboard.writeText(s.history[i].reply);
+    await navigator.clipboard.writeText(text);
     Island.copied(button);
     toast("已复制");
   } catch {
     const area = document.createElement("textarea");
-    area.value = s.history[i].reply;
+    area.value = text;
     document.body.append(area);
     area.select();
     const ok = document.execCommand("copy");
@@ -299,25 +359,26 @@ function chatMessage(content, own = false, turn = null) {
   const avatar = own
     ? `<span class="senderInitial" aria-hidden="true">${esc(Array.from(name)[0] || "我")}</span>`
     : s.picture || Number.isInteger(s.avatar) ? portraitOf(s, 24) : icon("user", 22);
-  return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}" role="group" aria-label="${esc(name)}">
+  return `<div class="chatMessage ${own ? "fromLearner" : "fromCoach"}" role="group" aria-label="${esc(name)}"
+    ${own && turn ? `data-message-id="${esc(turn)}" data-message-kind="learner" data-message-index="${historyIndex(turn)}"` : ""}>
     <div class="messageSender"><span class="senderIdentity" aria-hidden="true">${avatar}<span class="senderName">${esc(name)}</span></span>
-      ${turn ? chatReplyMenu(turn) : ""}</div>
+      ${turn ? chatReplyMenu(turn, own ? "learner" : "coach") : ""}</div>
     <div class="messageBody">${content}</div>
   </div>`;
 }
 function replyTools(r, i) {
   return `<div class="tools">
     <button aria-label="朗读" onclick="speak(${i},this)">${icon("speaker", 18)}</button>
-    <button aria-label="复制" onclick="copyReply(${i},this)">${icon("copy", 17)}</button>
+    <button aria-label="复制" onclick="copyReply(${i},'coach',this)">${icon("copy", 17)}</button>
     ${!s.pending ? `<button aria-label="引用" onclick="closeSheet();if(!$('#text'))chat();setQuote(${i})">${icon("quote", 17)}</button>` : ""}
     <button aria-label="收藏" aria-pressed="${!!saved(r)}" onclick="toggleSave(${i},this)">${icon("save", 17)}</button>
     ${r.sources?.length ? `<button class="refs" onclick="sources(${i})">${r.sources.length} 份资料</button>` : ""}
   </div>`;
 }
-function chatReplyMenu(turn) {
+function chatReplyMenu(turn, kind = "coach") {
   const id = esc(turn);
   return `<div class="replyActions">
-    <button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${id}" onclick="messageOptions(this.dataset.turn)">${icon("more",19)}</button>
+    <button type="button" class="messageMore" aria-label="消息操作" aria-haspopup="dialog" data-turn="${id}" data-kind="${kind}" onclick="messageOptions(this.dataset.turn,this.dataset.kind)">${icon("more",19)}</button>
   </div>`;
 }
 function bindMessageMenus() {
@@ -330,7 +391,7 @@ function bindMessageMenus() {
     if (!reply || event.target.closest("a,button,input,textarea")) return;
     event.preventDefault();
     cancel();
-    messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex));
+    messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex), reply.dataset.messageKind);
   };
   conversation.onpointerdown = (event) => {
     cancel();
@@ -340,7 +401,7 @@ function bindMessageMenus() {
     start = { x: event.clientX, y: event.clientY };
     hold = setTimeout(() => {
       if (!reply.isConnected || busy) return;
-      messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex));
+      messageOptions(reply.dataset.messageId || Number(reply.dataset.messageIndex), reply.dataset.messageKind);
       const menu = $(".sheet");
       // The release can hit either the new backdrop or a menu item underneath
       // the held finger. Consume that touch click before it triggers an action.
@@ -358,25 +419,28 @@ function bindMessageMenus() {
   conversation.onpointerup = conversation.onpointercancel = cancel;
   conversation.addEventListener("scroll", cancel, { passive: true });
 }
-function messageOptions(turn) {
+function messageOptions(turn, kind = "coach") {
   if (busy) return;
   const i = typeof turn === "string" ? historyIndex(turn) : turn;
   const r = s.history[i];
   if (!r) return;
   const id = r.id;
+  const selection = window.getSelection();
+  const selected = selection && $(".conversation")?.contains(selection.anchorNode) ? selection.toString().trim() : "";
+  const learner = kind === "learner";
   closeSheet();
   sheet("消息操作", '<div class="chatMenu">' +
-    '<button class="chatMenuRow messageSpeech" data-msg-action="speak">' + icon("speaker", 18) + '朗读</button>' +
-    '<button class="chatMenuRow" data-msg-action="copy">' + icon("copy", 18) + '复制</button>' +
-    (!s.pending ? '<button class="chatMenuRow" data-msg-action="quote">' + icon("quote", 18) + '引用</button>' : "") +
-    '<button class="chatMenuRow" data-msg-action="save" aria-pressed="' + !!saved(r) + '">' +
+    (!learner && r.reply ? '<button class="chatMenuRow messageSpeech" data-msg-action="speak">' + icon("speaker", 18) + '朗读</button>' : "") +
+    ((learner ? r.user : r.reply) ? '<button class="chatMenuRow" data-msg-action="copy">' + icon("copy", 18) + '复制</button>' : "") +
+    (!learner && !s.pending && conversationQuoteAllowed(r) ? '<button class="chatMenuRow" data-msg-action="quote">' + icon("quote", 18) + '引用</button>' : "") +
+    (learner || !r.reply ? "" : '<button class="chatMenuRow" data-msg-action="save" aria-pressed="' + !!saved(r) + '">' +
       icon("save", 18) + '<span data-save-label>' + (saved(r) ? "取消收藏" : "收藏") + '</span></button>' +
-    (r.sources?.length ? '<button class="chatMenuRow" data-msg-action="sources">' + icon("book", 18) +
-      '查看参考资料（' + r.sources.length + '）</button>' : "") +
-    trace(r, i) +
-    (r.outcome ? '<button class="chatMenuRow" data-msg-action="practice">' + icon("book", 18) + '练习详情</button>' : "") +
-    (!r.skill_result && typeof evidenceMenuItem === "function" ? evidenceMenuItem(i) : "") +
-    (r.command === "hint" && r.question ? '<details class="messageTask"><summary>查看原题</summary><p>' +
+      "") +
+    (!learner && conversationSources(r).length ? '<button class="chatMenuRow" data-msg-action="sources">' + icon("book", 18) +
+      '查看参考资料（' + conversationSources(r).length + '）</button>' : "") +
+    (!learner && r.outcome ? '<button class="chatMenuRow" data-msg-action="practice">' + icon("book", 18) + '练习详情</button>' : "") +
+    (!learner && !r.skill_result && typeof evidenceMenuItem === "function" ? evidenceMenuItem(i) : "") +
+    (!learner && r.command === "hint" && r.question ? '<details class="messageTask"><summary>查看原题</summary><p>' +
       esc(r.question) + '</p></details>' : "") + '</div>');
   const panel = $(".sheet");
   panel.addEventListener("click", event => {
@@ -386,7 +450,7 @@ function messageOptions(turn) {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (historyIndex(id) < 0) toast("原消息已变化，请重新查看");
-    else messageOptions(id);
+    else messageOptions(id, kind);
   }, { capture: true });
   panel.querySelectorAll("[data-msg-action]").forEach(button => {
     button.onclick = () => {
@@ -396,8 +460,8 @@ function messageOptions(turn) {
       if (action === "speak") return speak(index, button);
       if (action === "save") return toggleSave(index, button);
       closeSheet();
-      if (action === "copy") return copyReply(index);
-      if (action === "quote") return setQuote(index);
+      if (action === "copy") return copyReply(index, kind);
+      if (action === "quote") return setQuote(index, selected);
       if (action === "sources") return sources(index);
       if (action === "practice") return practiceDetail(index);
     };
@@ -406,7 +470,7 @@ function messageOptions(turn) {
 }
 function lesson(r, i, inChat = false) {
   const quoted = r.quote_id && s.history.find((x) => x.id === r.quote_id);
-  const details = trace(r, i);
+  const details = inChat ? "" : trace(r, i);
   const outcome = r.skill_result ? attemptVerdict(r) : r.diagnostic && r.outcome === "assisted"
     ? "追问完成，再试原题"
     : r.review && !r.exercise?.rehearsal && r.outcome === "pass"
@@ -415,7 +479,7 @@ function lesson(r, i, inChat = false) {
   const materials = (r.materials || (r.media ? [r.media] : []))
     .map(
       (f, j) =>
-        `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${inChat ? readingButton(f, i, j) : ""}${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
+        `<button class="file original" onclick="original(${i},${j})">${f.size ? fileBadge(f) : icon("paper") + esc(f.name)}${icon("next", 16)}</button>${materialFacts(f)}${inChat ? readingButton(f, i, j) : ""}${f.transcript ? "<div class='mine'>" + esc(f.transcript) + "</div>" : ""}`,
     )
     .join("");
   const question = r.question && !(inChat && r.command === "hint")
@@ -427,7 +491,7 @@ function lesson(r, i, inChat = false) {
   const answer = r.responses
     ? (inChat ? `<div class="mine">${r.responses.map((answer, j) => `<p>${j + 1}. ${esc(answer)}</p>`).join("")}</div>` : caseHistory(r))
     : r.user
-      ? `<div class="mine">${quoted ? "<blockquote>" + esc(quoted.reply) + "</blockquote>" : ""}${esc(r.user)}</div>`
+      ? `<div class="mine">${quoted ? `<blockquote><button type="button" data-quote="${esc(quoted.id)}" onclick="historyLocate(this.dataset.quote)">${esc(quoted.reply)}</button></blockquote>` : ""}${esc(r.user)}</div>`
       : "";
   const feedback = markList(r);
   const header = outcome
@@ -441,26 +505,40 @@ function lesson(r, i, inChat = false) {
       ? `<button class="file" onclick="showDoc(${i})">${icon("book")}<span>${esc(r.artifact.title)}</span>${icon("next", 18)}</button>`
       : "");
   return inChat
-    ? chatMessage(materials + answer, true) + chatMessage(reply + artifact, false, r.id)
+    ? chatMessage(materials + answer, true, r.id) + chatMessage(reply + artifact, false, r.id)
     : materials + question + task + answer + reply + artifact;
 }
 function sources(i, focus) {
-  const refs = s.history[i].sources;
+  const row = s?.history[i];
+  const refs = conversationSources(row);
+  const returnFocus = document.activeElement;
+  if (!refs.length) return toast("资料已不可用");
+  closeSheet();
   sheet(
     "参考资料",
     `<div class="refList">${refs
-      .map((x, k) => {
-        const desc = x.summary
+      .map((x) => {
+        const desc = (x.summary || "")
           .replace(/[#*_>]/g, "")
           .replace(/\s+/g, " ")
           .slice(0, 140);
-        return `<a class="${k === focus ? "highlight" : ""}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span>${k + 1} · ${esc(new URL(x.url).hostname.replace(/^www\./, ""))}</span><strong>${esc(x.title)}</strong><p>${esc(desc)}</p></a>`;
+        const boundary = sourceBoundary(x);
+        return `<a class="${x.indices.includes(focus) ? "highlight" : ""}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span>${x.indices.map(n => n + 1).join("、")} · ${esc(new URL(x.url).hostname.replace(/^www\./, ""))}</span><strong>${esc(x.title || x.url)}</strong>${boundary ? `<p class="sourceBoundary">${esc(boundary)}</p>` : ""}<p>${esc(desc)}</p></a>`;
       })
       .join("")}</div>`,
   );
-  $(".refList .highlight")?.scrollIntoView({ block: "nearest" });
+  const target = $(".refList .highlight");
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "nearest" });
+  whenClosed($(".sheet"), () => returnFocus?.isConnected && returnFocus.focus({ preventScroll: true }));
 }
-function chat() {
+function chat(restoredPosition = null) {
+  const position = restoredPosition || conversationPosition();
+  const previousTurn = $(".conversation")?.dataset.lastTurn;
+  const newReply = !!position && previousTurn && previousTurn !== s.history.at(-1)?.id;
+  if (quoteId && !conversationQuoteAllowed(s.history.find(r => r.id === quoteId))) {
+    quoteId = null; quoteExcerpt = "";
+  }
   if (typeof historyStart === "function") historyStart();
   closeSheet();
   stopAudio();
@@ -472,7 +550,7 @@ function chat() {
     : "";
   let extra = last ? practiceNotebook(last) : "";
   if (s.pending)
-    extra = `<section class="trial"><h3>换成这条路线吗？</h3><p>${esc(s.pending.goal)}</p><ol>${s.pending.nodes.map((n) => "<li>" + esc(n.title) + "</li>").join("")}</ol><div class="actions"><button onclick="act('cancel')">保留原路线</button><button class="primary" onclick="act('confirm')">确认更换</button></div></section>`;
+    extra = `<section class="trial"><h3>换成这条路线吗？</h3><p>${esc(s.pending.goal)}</p><ol>${s.pending.nodes.map((n) => "<li>" + esc(n.title) + "</li>").join("")}</ol>${reviewGoal(s.pending)}<div class="actions"><button onclick="act('cancel')">保留原路线</button><button class="primary" onclick="act('confirm')">确认更换</button><button onclick="revisePendingGoal()">修改目标</button></div></section>`;
   else {
     if (ex && last?.resumed === ex.node)
       extra += `<strong class="practiceReturn">${icon("map", 17)} 回到原题 · ${esc(node(ex.node).title)}</strong>`;
@@ -487,7 +565,7 @@ function chat() {
       !last?.bridge &&
       (last?.created || last?.changes || last?.command === "confirm")
     )
-      extra += routePreview();
+      extra += routePreview() + reviewGoal(s.plan);
     if (
       s.plan &&
       !s.current &&
@@ -499,7 +577,7 @@ function chat() {
   }
   page(
     `<header class="chatTop">${ic("back", "返回私教", "home()")}${s.name ? portraitOf(s, 36) : ""}<b>${esc(s.name || "创建私教")}</b>${top}${ic("more", "私教记忆", "memory()")}</header>${lessonBookmark()}<main class="chat conversation">${threadBody()}${historyProjectPending()}${planOffer(last)}${extra}</main>`,
-    s.pending ? "" : composer(),
+    (newReply ? '<div class="historyPending conversationNewReply"><button type="button">有新回复 · 查看</button></div>' : '') + (s.pending ? "" : composer()),
   );
   bindMessageMenus();
   bindNotebook();
@@ -519,18 +597,25 @@ function chat() {
         act("talk");
       }
     };
-    if (quoteId) setQuote(s.history.findIndex((r) => r.id === quoteId));
+    const savedDraft = conversationDrafts.get(conversationKey());
+    if (savedDraft?.text === field.value)
+      field.setSelectionRange(Math.min(savedDraft.start ?? field.value.length, field.value.length),
+        Math.min(savedDraft.end ?? field.value.length, field.value.length), savedDraft.direction || "none");
+    if (quoteId) setQuote(s.history.findIndex((r) => r.id === quoteId), quoteExcerpt);
     showFile();
   }
   readLetter();
   if (s.letter?.unread) {
     bottom();
+    conversationBindViewport(position);
     return;
   }
   if (!s.history.length) {
     $("main").scrollTop = 0;
+    conversationBindViewport(position);
     return;
   }
+  if (position) { conversationBindViewport(position); return; }
   bottom();
   const main = $("main"),
     reply = [...main.querySelectorAll(".response")].at(-1)?.closest(".chatMessage");
@@ -540,6 +625,12 @@ function chat() {
   )
     main.scrollTop -=
       main.getBoundingClientRect().top - reply.getBoundingClientRect().top + 12;
+  conversationBindViewport();
+}
+async function revisePendingGoal() {
+  const coach = cid, owner = token;
+  await act("cancel");
+  if (cid === coach && token === owner && !s?.pending) seedDraft("我想把学习目标改为：");
 }
 function bottom() {
   const el = $("main");
@@ -549,16 +640,22 @@ function draftText(el) {
   if (el.dataset.question && !el.value.startsWith(el.dataset.question)) {
     delete el.dataset.topic;
     delete el.dataset.question;
+    delete el.dataset.resourceNode;
   }
-  if (el.dataset.topic && s?.scopes?.[el.dataset.topic]) {
-    sessionStorage.setItem("mapTopic:" + cid, JSON.stringify({ id: el.dataset.topic,
-      scope: s.scopes[el.dataset.topic], question: el.dataset.question }));
+  const binding = el.dataset.resourceNode || el.dataset.topic;
+  if (binding && s?.scopes?.[binding]) {
+    sessionStorage.setItem("mapTopic:" + cid, JSON.stringify({ id: binding,
+      scope: s.scopes[binding], question: el.dataset.question,
+      ...(el.dataset.resourceNode === binding ? { kind: "resource" } : {}) }));
   } else sessionStorage.removeItem("mapTopic:" + cid);
   sessionStorage.setItem("draft:" + cid, el.value);
+  conversationCapture(true);
   el.style.height = "auto";
   el.style.height = Math.min(120, el.scrollHeight) + "px";
 }
 function suggest(i) {
+  if (!s.history.at(-1)?.suggestions?.[i]) return;
+  if ($("#text").value && !confirm("用这条建议替换当前草稿？")) return;
   $("#text").value = s.history.at(-1).suggestions[i];
   draftText($("#text"));
   $("#text").focus();
@@ -616,7 +713,8 @@ function chatAttachmentMenu() {
   return `<div class="uploadTools">${items.filter(([, , kind]) => accepts(kind)).map(([symbol, label, kind]) =>
     `<button type="button" onclick="choose('${kind}')">${icon(symbol, 22)}${label}</button>`
   ).join("")}${accepts("photo") ? `<button type="button" onclick="chatPhotoCapture()">${icon("photo", 22)}拍摄</button>` : ""}
-    <button type="button" onclick="recordVoice()">${icon("mic", 22)}录音</button></div>`;
+    <button type="button" onclick="recordVoice()">${icon("mic", 22)}录音</button>
+    ${typeof choosePracticeRecord === "function" ? `<button type="button" onclick="choosePracticeRecord()">${icon("quote",22)}引用练习记录</button>` : ""}</div>`;
 }
 function toolsMenu() {
   const ex = s.exercise, last = s.history.at(-1);
@@ -629,6 +727,7 @@ function toolsMenu() {
   const practice = [
     s.current && !ex ? row("chat", "临场对练", "startLive(false)") : "",
     s.plan ? row("target", "反复练习", "historyRehearsalMenu()") : "",
+    conversationRecentAnswer() ? row("history", "最近一次有效作答", "openRecentAnswer()") : "",
     typeof studySessionEntry === "function" ? studySessionEntry() : "",
     typeof projectEntry === "function" ? projectEntry() : "",
     canChallenge ? row("flag", "挑战这一关", "quick(0)") : "",
@@ -672,8 +771,9 @@ async function act(
     return historyOpenPending();
   }
   const submit = command === "submit",
-    v = view,
-    old = cid;
+    v = view, owner = token,
+    old = cid,
+    readingPosition = command === "talk" ? conversationPosition() : null;
   const input =
     text ??
     (command === "talk"
@@ -682,6 +782,11 @@ async function act(
         ? $("#answer")?.value
         : "") ??
     "";
+  if (input.length > 8000) {
+    toast("消息超过 8000 字，请精简后发送。草稿已保留。");
+    $("#text")?.focus();
+    return;
+  }
   const pendingFiles =
     submit || (command === "talk" && text === undefined)
       ? basket().slice()
@@ -697,8 +802,16 @@ async function act(
     coach_loop: command === "talk" && deep,
     quote_id: command === "talk" && text === undefined ? quoteId : null,
   };
-  if (command === "talk" && text === undefined && $("#text")?.dataset.topic)
-    data.topic_node = $("#text").dataset.topic;
+  if (command === "talk" && text === undefined &&
+      ($("#text")?.dataset.topic || $("#text")?.dataset.resourceNode)) {
+    const field = $("#text"), key = field.dataset.resourceNode || field.dataset.topic;
+    let binding;
+    try { binding = JSON.parse(sessionStorage.getItem("mapTopic:" + cid) || "null"); } catch {}
+    if (!binding || binding.id !== key || binding.scope !== s.scopes?.[key])
+      return toast("节点范围已变化，请重新选择节点后发送。草稿已保留。");
+    if (field.dataset.resourceNode === key && binding.kind === "resource") resourceNode = key;
+    else data.topic_node = key;
+  }
   if (submit)
     Object.assign(data, {
       picks: attempt.picks,
@@ -730,8 +843,10 @@ async function act(
     data.search = true;
   }
   busy = true;
+  const operation = conversationOperation = { view: v, coach: old };
   const typing = command === "talk" && text === undefined ? $("#text") : null;
   if (typing) {
+    conversationCapture(true);
     typing.value = "";
     typing.style.height = "";
   }
@@ -748,14 +863,15 @@ async function act(
   }
   const frozen = [...app.querySelectorAll("button,input,textarea")].filter(
     (el) =>
-      !el.disabled &&
+      el !== typing && !el.disabled &&
       (!el.closest("header") || el.getAttribute("aria-label") !== "返回私教"),
   );
   frozen.forEach((el) => (el.disabled = true));
   if(typing)Island.fly($(".chatComposer .send"));
-  const stopProgress = liveProgress(command, data.request_id, v, old);
+  const stopProgress = conversationLiveProgress(command, data.request_id, v, old);
   const recoveryContext = {
     command, input, typing: !!typing, exerciseId: submit ? data.exercise_id : null,
+    anchor: readingPosition,
     exercise: submit ? { id: s.exercise?.id, title: s.exercise?.title,
       prompt: s.exercise?.prompt, items: s.exercise?.items } : null,
     attempt: submit ? { ...attempt } : null
@@ -766,6 +882,12 @@ async function act(
       if (v !== view || cid !== old) return;
     }
     const result = await postRecoverable(old, "turn", data, recoveryContext);
+    const completedStages = stopProgress();
+    const completedTurn = result.history?.at(-1);
+    if (completedTurn && completedStages.length) {
+      completedTurn.steps = [...new Set([...(completedTurn.steps || []), ...completedStages])];
+    }
+    if (token === owner && typing && account) conversationComplete(old, input, data.quote_id, pendingFiles.length > 0);
     if (
       command !== "hint" &&
       (data.exercise_id ||
@@ -784,9 +906,11 @@ async function act(
     }
     s = result;
     if (command === "talk" && text === undefined) {
-      quoteId = null;
-      sessionStorage.removeItem("draft:" + cid);
-      sessionStorage.removeItem("mapTopic:" + cid);
+      if (!typing?.value) {
+        quoteId = null; quoteExcerpt = "";
+        sessionStorage.removeItem("draft:" + cid);
+        sessionStorage.removeItem("mapTopic:" + cid);
+      }
       const previousBook = $(".notebook");
       if (previousBook) sessionStorage.removeItem(previousBook.dataset.entry);
     }
@@ -803,12 +927,13 @@ async function act(
     )
       exercise();
     else {
-      chat();
+      chat(readingPosition);
       revealReply(result.history.at(-1)?.id);
     }
   } catch (e) {
     if (typing?.isConnected) {
-      typing.value = input;
+      const newer = typing.value;
+      typing.value = newer && newer !== input ? input + "\n" + newer : input;
       draftText(typing);
     }
     if (v === view && old === cid && e.recovery) {
@@ -828,18 +953,18 @@ async function act(
       if (v === view && old === cid && e.latest && e.latest.revision >= s.revision) {
         const same = s.exercise?.id === e.latest.exercise?.id;
         s = e.latest;
-        if ($(".conversation")) chat();
-        else if (!same && $(".livePage, .exercisePage, .trialPage")) chat();
+        if ($(".conversation")) chat(readingPosition);
+        else if (!same && $(".livePage, .exercisePage, .trialPage")) chat(readingPosition);
       }
       historyShowError(e, old);
     }
+    if (v === view && old === cid && e.file_errors?.length)
+      showFileErrors(e.file_errors, pendingFiles);
   } finally {
-    busy = false;
+    if (conversationOperation === operation) { conversationOperation = null; busy = false; }
     stopProgress();
     frozen.forEach((el) => (el.disabled = false));
     pending?.remove();
-    if (v !== view && token && !cid && $("nav button:first-child.on"))
-      await home();
   }
 }
 function exercise() {
@@ -892,8 +1017,65 @@ function pick(i) {
 function memory() {
   sheet(
     "私教记忆",
-    `${s.plan ? `<button class="coachPick" onclick="editRoutine()">${icon("clock")}<strong>私教来信</strong><span>${routineLine(s.routine)}</span>${icon("next", 16)}</button><button class="coachPick" onclick="openAdjustments()">${icon("clock")}<strong>学习调整</strong>${icon("next", 16)}</button><button class="coachPick" onclick="coachRecall()">${icon("book")}<strong>学习记忆</strong>${icon("next", 16)}</button>` : ""}<button class="choice portraitRow" onclick="choosePortrait()">${portraitOf(s, 44)}更换头像${icon("next", 16)}</button>${Object.keys(s.notes || {}).length ? `<button class="choice" onclick="notebook()">${icon("book")}我的笔记</button>` : ""}${identityPanel()}<p>${esc(s.personal || account.profile.preference || "")}</p>${s.personal ? '<button class="lite" onclick="act(\'inherit\')">恢复全局偏好</button>' : ""}<button class="choice" onclick="enter(cid)">刷新对话</button>${manageActions(s)}`,
+    `${s.plan ? `<button class="coachPick" onclick="editRoutine()">${icon("clock")}<strong>私教来信</strong><span>${routineLine(s.routine)}</span>${icon("next", 16)}</button><button class="coachPick" onclick="openAdjustments()">${icon("clock")}<strong>学习调整</strong>${icon("next", 16)}</button><button class="coachPick" onclick="coachRecall()">${icon("book")}<strong>学习记忆</strong>${icon("next", 16)}</button>` : ""}<button class="choice" onclick="openPreferenceScopes()">${icon("tune")}学习偏好${icon("next",16)}</button><button class="choice portraitRow" onclick="choosePortrait()">${portraitOf(s, 44)}更换头像${icon("next", 16)}</button>${Object.keys(s.notes || {}).length ? `<button class="choice" onclick="notebook()">${icon("book")}我的笔记</button>` : ""}${identityPanel()}<button class="choice" onclick="enter(cid)">刷新对话</button>${manageActions(s)}`,
   );
+}
+async function openPreferenceScopes() {
+  const coach = cid, owner = token, v = view;
+  if (!coach) return;
+  closeSheet(); sheet("学习偏好", '<p role="status">正在读取…</p>');
+  const panel = $(".sheet");
+  try {
+    const [profile, state] = await Promise.all([api("coaches"), api("coaches/" + encodeURIComponent(coach))]);
+    if (!panel.isConnected || owner !== token || coach !== cid || v !== view) return;
+    account.profile = profile.profile;
+    closeSheet();
+    sheet("学习偏好", `<section><h3>全局偏好</h3><p>${esc(profile.profile.preference || "尚未填写")}</p>
+      <button class="choice" id="editGlobalPref">编辑全局偏好</button></section>
+      <section><h3>${esc(state.name)}的偏好</h3><p>${esc(state.personal || "继承全局偏好")}</p>
+      <button class="choice" id="editCoachPref">用对话调整</button>
+      ${state.personal ? '<button class="choice" id="inheritPref">恢复全局偏好</button>' : ""}</section>`);
+    $("#editGlobalPref").onclick = () => editGlobalPreference(profile.profile, coach);
+    $("#editCoachPref").onclick = () => { closeSheet(); seedDraft("我希望你以后这样带我："); };
+    if ($("#inheritPref")) $("#inheritPref").onclick = () => {
+      closeSheet(); sheet("恢复全局偏好？", `<p>只清除${esc(state.name)}的专属偏好。全局偏好和学习记录保留。</p>
+        <button class="lite" onclick="closeSheet()">取消</button><button class="primary" id="confirmInherit">确认恢复</button>`);
+      $("#confirmInherit").onclick = async () => {
+        if (cid !== coach || token !== owner || view !== v) return;
+        closeSheet(); await act("inherit");
+      };
+    };
+  } catch (error) {
+    if (panel.isConnected && owner === token && v === view) {
+      closeSheet(); sheet("学习偏好", `<p role="alert">${esc(error.message)}</p><button id="retryPref">重新读取</button>`);
+      $("#retryPref").onclick = openPreferenceScopes;
+    }
+  }
+}
+function editGlobalPreference(profile, coach) {
+  closeSheet(); sheet("全局偏好", `<form id="globalPrefForm"><label>适用于继承全局偏好的私教
+    <textarea maxlength="100" class="answer">${esc(profile.preference || "")}</textarea></label>
+    <p role="alert"></p><button class="primary">保存</button></form>`);
+  const form = $("#globalPrefForm"), owner = token, v = view;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector("button"), text = form.querySelector("textarea").value.trim();
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const latest = (await api("coaches")).profile;
+      if (!form.isConnected || token !== owner || view !== v || cid !== coach) return;
+      if ((latest.preference || "") !== (profile.preference || "")) {
+        form.querySelector("[role=alert]").textContent = "全局偏好已变化，请重新读取后核对。";
+        return;
+      }
+      const result = await api("preferences", { preference: text, weekly: latest.weekly || 4 });
+      if (!form.isConnected || token !== owner || view !== v) return;
+      account.profile = result; closeSheet(); await openPreferenceScopes();
+    } catch (error) {
+      if (form.isConnected) form.querySelector("[role=alert]").textContent = error.message + "。请先重新核对全局偏好。";
+    } finally { button.disabled = false; }
+  };
 }
 async function logout() {
   await api("logout", {});
@@ -915,6 +1097,13 @@ async function boot() {
 boot();
 
 function backInAtlas() {
+  const field = $("#text");
+  if (field && document.activeElement === field && (field.dataset.composing ||
+      (window.visualViewport && window.innerHeight - window.visualViewport.height > 100))) {
+    field.blur();
+    conversationFlush();
+    return true;
+  }
   const control =
     $(".sheet .ic") ||
     $('header [aria-label="返回"]') ||

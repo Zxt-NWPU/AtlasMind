@@ -343,14 +343,22 @@ function mapDraftTopic(field) {
   try {
     const topic = JSON.parse(sessionStorage.getItem("mapTopic:" + cid) || "null");
     if (topic && s?.scopes?.[topic.id] === topic.scope && field.value.startsWith(topic.question)) {
-      field.dataset.topic = topic.id;
+      if (topic.kind === "resource") {
+        delete field.dataset.topic;
+        field.dataset.resourceNode = topic.id;
+      } else {
+        delete field.dataset.resourceNode;
+        field.dataset.topic = topic.id;
+      }
       field.dataset.question = topic.question;
     } else {
       delete field.dataset.topic;
+      delete field.dataset.resourceNode;
       delete field.dataset.question;
     }
   } catch {
     delete field.dataset.topic;
+    delete field.dataset.resourceNode;
     delete field.dataset.question;
   }
 }
@@ -964,18 +972,31 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
 }
 async function askNode(id, reading = false) {
   if (busy || !node(id) || s.pending) return;
-  if (!(await mapActionReady(id)) || busy || !node(id) || s.pending) return;
+  const owner = token, coach = cid, scope = s.scopes?.[id];
+  if (reading && !scope) return toast("节点范围未确认，请重新查看地图");
+  // Drafting is local. When offline, retain the known scope and validate again
+  // on the explicit send through the ordinary turn flow.
+  if ((online || !scope) && !(await mapActionReady(id))) return;
+  if (busy || owner !== token || coach !== cid || !node(id) || s.scopes?.[id] !== scope || s.pending) return;
   mapCommit();
   chat();
   const field = $("#text");
   if (field) {
-    const prompt = reading
+    const prompt = reading === "materials"
+      ? "请为「" + node(id).title + "」找两份可靠的学习资料，并给出具体练法。"
+      : reading
       ? "请结合我之前的尝试，带我跟着「" + node(id).title + "」的节点资料练一步。"
       : "帮我讲讲「" + node(id).title + "」";
-    const draft=field.value.startsWith(prompt) ? field.value : prompt + (field.value ? "\n" + field.value : "");
+    let original = field.value;
+    if (field.dataset.question && original.startsWith(field.dataset.question))
+      original = original.slice(field.dataset.question.length).replace(/^\n/, "");
+    const draft = field.value.startsWith(prompt) ? field.value : prompt + (original ? "\n" + original : "");
     if (draft.length > field.maxLength) return toast("草稿太长了，请先精简几句");
     field.value = draft;
-    field.dataset.topic=id;
+    delete field.dataset.topic;
+    delete field.dataset.resourceNode;
+    if (reading === "materials") field.dataset.resourceNode = id;
+    else field.dataset.topic = id;
     field.dataset.question=prompt;
     draftText(field);
     field.focus();

@@ -144,6 +144,12 @@ public class MainActivity extends Activity {
 
     private final class DeviceReminderBridge {
         @JavascriptInterface public void saveReview(String ext, String encoded) {
+            saveReviewFile(ext, encoded, null);
+        }
+        @JavascriptInterface public void saveReviewNamed(String ext, String encoded, String filename) {
+            saveReviewFile(ext, encoded, filename);
+        }
+        private void saveReviewFile(String ext, String encoded, String filename) {
             runOnUiThread(() -> {
                 if (page == null || !HOME.equals(page.getUrl()) || reviewFile != null ||
                     ext == null || !ext.matches("apkg|txt|ics") || encoded == null || encoded.length() > 300000) return;
@@ -152,13 +158,22 @@ public class MainActivity extends Activity {
                     Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     save.addCategory(Intent.CATEGORY_OPENABLE);
                     save.setType(ext.equals("ics") ? "text/calendar" : ext.equals("txt") ? "text/plain" : "application/octet-stream");
-                    save.putExtra(Intent.EXTRA_TITLE, "AtlasMind." + ext);
+                    save.putExtra(Intent.EXTRA_TITLE, reviewFilename(ext, filename));
                     startActivityForResult(save, 11);
                 } catch (RuntimeException e) {
                     reviewFile = null;
                     Toast.makeText(MainActivity.this, "无法打开文件选择器", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+        private String reviewFilename(String ext, String requested) {
+            String fallback = "AtlasMind." + ext;
+            if (requested == null || requested.length() > 64 || !requested.endsWith("." + ext)) return fallback;
+            String basename = requested.substring(0, requested.length() - ext.length() - 1);
+            if (basename.trim().isEmpty() || basename.length() > 48 ||
+                basename.equals(".") || basename.equals("..") ||
+                !basename.matches("[\\p{L}\\p{N} _()-]+")) return fallback;
+            return basename + "." + ext;
         }
         @JavascriptInterface public void editReview(String title, long start, long end) {
             runOnUiThread(() -> {

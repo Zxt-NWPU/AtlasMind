@@ -84,12 +84,96 @@ def decode_text(buf):
     return text
 
 
+def display_name(name):
+    """Client names are labels, never paths or upstream identifiers."""
+    return str(name).replace("\\", "/").rsplit("/", 1)[-1].strip() or "练习附件"
+
+
+def practice_result(kind, report):
+    """Project bounded local facts; never publish the document excerpt itself."""
+    if not isinstance(report, dict) or kind not in {"recording", "meter", "bibliography"}:
+        return None
+    result = {"kind": kind}
+    counters = {
+        "recording": ("points", "longest_count", "longest_truncated"),
+        "meter": ("checked", "skipped", "differences", "examples_total", "examples_truncated",
+                  "skipped_examples_total", "skipped_examples_truncated"),
+        "bibliography": ("count", "unresolved", "duplicate_occurrences", "missing_doi", "invalid_doi",
+                         "duplicate_examples_total", "duplicate_examples_truncated",
+                         "missing_examples_total", "missing_examples_truncated",
+                         "invalid_examples_total", "invalid_examples_truncated"),
+    }[kind]
+    for key in counters:
+        value = report.get(key)
+        if type(value) is int and 0 <= value <= 1000000:
+            result[key] = value
+    for key in ("shortest_ms", "longest_ms") if kind == "recording" else ():
+        value = report.get(key)
+        if isinstance(value, str) and re.fullmatch(r"\d{1,16}(?:\.\d{1,16})?", value):
+            result[key] = value
+    groups = {
+        "recording": {"longest_pairs": ("from_point", "to_point")},
+        "meter": {"examples": ("part", "bar_index"), "skipped_examples": ("part", "bar_index")},
+        "bibliography": {"duplicate_examples": ("first_index", "duplicate_index"),
+                         "missing_examples": ("index",), "invalid_examples": ("index",)},
+    }[kind]
+    for key, positions in groups.items():
+        rows = report.get(key)
+        if not isinstance(rows, list):
+            continue
+        result[key] = []
+        for row in rows[:8]:
+            if not isinstance(row, dict) or not all(
+                type(row.get(p)) is int and 1 <= row[p] <= 1000000 for p in positions
+            ):
+                continue
+            item = {p: row[p] for p in positions}
+            if kind == "meter" and key == "examples":
+                for number in ("expected", "observed"):
+                    value = row.get(number)
+                    if isinstance(value, str) and re.fullmatch(r"\d{1,16}(?:/\d{1,16})?", value):
+                        item[number] = value
+            elif kind == "meter" and key == "skipped_examples":
+                reason = row.get("reason")
+                allowed = {"弱起小节，按不完整小节跳过", "时值单位格式无法判定", "拍号信息不足，无法核对",
+                           "复合拍号格式无法判定", "拍号格式无法判定", "小节内拍号变化，无法判定",
+                           "缺少拍号时值，无法判定", "时值格式无法判定", "时值顺序无法判定",
+                           "没有可核对的时值", "小节无法完整核对"}
+                if reason in allowed:
+                    item["reason"] = reason
+            result[key].append(item)
+    if kind == "recording" and isinstance(report.get("longest_after"), list):
+        result["longest_after"] = [v for v in report["longest_after"][:8]
+                                   if type(v) is int and 1 <= v <= 1000000]
+    result["note"] = {
+        "recording": "仅统计标签时间戳，不推断声音或演奏表现。点号从一开始。",
+        "meter": "仅核对小节时值；弱起或无法判定的小节跳过，不判断音高或演奏。位置从一开始。",
+        "bibliography": "仅核对导出题录和 DOI，不自动合并或删除。缺 DOI 不代表文献无效。位置从一开始。",
+    }[kind]
+    return result
+
+
+def public_info(info):
+    """Keep existing attachment metadata while excluding raw material and paths."""
+    if not isinstance(info, dict):
+        return info
+    public = {k: v for k, v in info.items() if k not in ("image", "excerpt", "practice_result")}
+    if "name" in public:
+        public["name"] = display_name(public["name"])
+    if isinstance(info.get("attachments"), list):
+        public["attachments"] = [public_info(x) for x in info["attachments"]]
+    if report := practice_result(info.get("practice_tool"), info.get("practice_result")):
+        public["practice_result"] = report
+    return public
+
+
 def inspect(f):
     try:
         buf = base64.b64decode(f.data, validate=True)
         if not 0 < len(buf) <= 8 * 1024 * 1024:
             raise ValueError
-        info = {"name": f.name}
+        # Preserve a useful display name without sending a client-side file path upstream.
+        info = {"name": display_name(f.name)}
         suffix = Path(f.name).suffix.lower()
         if suffix in (".jpg", ".jpeg", ".png", ".webp"):
             if "image" not in model.config()["inputs"]:
@@ -126,6 +210,7 @@ def inspect(f):
                 else "application/json",
                 practice_tool="meter" if score else "bibliography",
                 excerpt=json.dumps(report, ensure_ascii=False),
+                practice_result=practice_result("meter" if score else "bibliography", report),
             )
         elif suffix in (".txt", ".md", ".csv", ".pdf"):
             if suffix == ".pdf":
@@ -191,10 +276,15 @@ def inspect(f):
 
 def prepare(t):
     # Complete all local checks before sending any bytes to an external service.
-    batch = [inspect(f) for f in t.uploads]
-    if "audacity" in t.text.lower() or "点标签" in t.text:
-        for info, _ in batch:
-            if info["name"].lower().endswith(".txt"):
+    batch, errors = [], []
+    labels = "audacity" in t.text.lower() or "点标签" in t.text
+    for index, upload in enumerate(t.uploads, 1):
+        suffix = Path(upload.name).suffix.lower()
+        code = {".musicxml": "invalid_musicxml", ".json": "invalid_bibliography"}.get(suffix, "unreadable_file")
+        try:
+            info, raw = inspect(upload)
+            if labels and info["name"].lower().endswith(".txt"):
+                code = "invalid_label"
                 try:
                     report = practice_files.label_report(info["excerpt"])
                 except ValueError as e:
@@ -202,7 +292,16 @@ def prepare(t):
                 info.update(
                     practice_tool="recording",
                     excerpt=json.dumps(report, ensure_ascii=False),
+                    practice_result=practice_result("recording", report),
                 )
+            batch.append((info, raw))
+        except HTTPException as exc:
+            if exc.status_code != 422:
+                raise
+            errors.append(dict(index=index, name=display_name(upload.name), code=code,
+                               message=str(exc.detail)))
+    if errors:
+        raise HTTPException(422, dict(message="部分文件无法读取", file_errors=errors))
     if sum(len(raw) for _, raw in batch) > 16 * 1024 * 1024:
         raise HTTPException(422, "附件合计请控制在 16 MB 以内")
     documents = [info for info, _ in batch if "excerpt" in info]

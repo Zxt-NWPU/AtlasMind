@@ -353,7 +353,9 @@ def run(browser, base):
         assert "固定练习" in panel.inner_text() and "范围未确认" in panel.inner_text()
         context.set_offline(True)
         panel.get_by_text("先检查来源再比较。", exact=False).click()
-        page.locator('[data-message-index="0"]').wait_for()
+        # Each turn renders learner and coach message groups with the same
+        # history index; target the coach reply article for its original.
+        page.locator('article.response[data-message-index="0"]').wait_for()
         context.set_offline(False)
         page.locator("button.original").first.click()
         page.locator(".filePreview").wait_for()
@@ -381,7 +383,7 @@ def run(browser, base):
         open_node(page, "n4")
         panel.get_by_text("先修与待巩固").click()
         panel.get_by_text("待巩固 · 说出比较所用的基准").click()
-        page.locator('[data-message-id="gap4"]').wait_for()
+        page.locator('article.response[data-message-id="gap4"]').wait_for()
         page.get_by_role("button", name="返回私教").click()
         page.locator(".atlasMap").wait_for()
         with db() as con:

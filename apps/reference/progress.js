@@ -290,7 +290,8 @@ function pairSection() {
   const list = pairs();
   if (!list.length) return "";
   return `<h2>前后对照</h2>${list.slice(0, 3).map(([e, ...prior], i) =>
-    `<button class="trialLine compareLine" onclick="compareAttempts(${i})">${sticker(3, 47)}<span><b>${esc(e.title)}</b><small>${esc(account.coaches.find(c => c.id === e.coach)?.name || "")} · ${prior.length + 1} 次作答</small></span>${icon("next", 17)}</button>`
+    `<div class="growthNodePair"><button class="trialLine compareLine" onclick="compareAttempts(${i})">${sticker(3, 47)}<span><b>${esc(e.title)}</b><small>${esc(account.coaches.find(c => c.id === e.coach)?.name || "")} · ${prior.length + 1} 次作答</small></span>${icon("next", 17)}</button>
+      ${mapLink(e.coach, e.node, null, e.scope).replace("在地图中查看", "回到对应节点")}</div>`
   ).join("")}`;
 }
 async function compareAttempts(i) {
@@ -428,6 +429,8 @@ function renderComparison(indexes, title, back, fixed = false) {
   const task = s.history[indexes[0]].exercise;
   page(head("前后对照", back) + `<main class="comparisons"><h2>${esc(fixed ? title : s.history[indexes[0]].exercise?.title || title)}</h2>
     <p>${fixed ? "固定练习" : esc(title) + " · 主线节点"}${!fixed && s.scopes?.[s.history[indexes[0]].node] !== s.history[indexes[0]].scope ? " · 历史版本" : ""}</p>
+    ${!fixed && s.scopes?.[s.history[indexes[0]].node] === s.history[indexes[0]].scope
+      ? mapLink(cid, s.history[indexes[0]].node, null, s.history[indexes[0]].scope).replace("在地图中查看", "回到对应节点") : ""}
     ${fixed ? originalTask(task) : ""}
     ${selector}<div id="twoAttempts"></div>
     ${fixed ? `<button class="primary" onclick="repeatPractice(${indexes[0]})">再练这段</button>` : ""}</main>`);

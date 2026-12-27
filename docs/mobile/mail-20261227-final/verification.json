@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-27T13:48:41.444811+00:00",
+  "baseline": "3097b79f1c8bd87523827d6e35f9f3e947df1c46",
+  "pytest": {
+    "passed": 513,
+    "skipped": 2,
+    "warnings": 1,
+    "seconds": 128.39
+  },
+  "android": "Offline assembleDebug succeeded; source hashes matched; not installed",
+  "browser_core": [
+    "browser_flow",
+    "browser_mail_conversation",
+    "browser_map",
+    "browser_issue17_details",
+    "browser_issue17_navigation",
+    "browser_node_readings",
+    "browser_node_library",
+    "browser_review_kit",
+    "browser_study",
+    "browser_public_materials",
+    "browser_mail_beat"
+  ],
+  "post_anchor_fix": [
+    "browser_mail_conversation",
+    "browser_issue17_navigation",
+    "browser_issue17_details",
+    "browser_mail_final_quality"
+  ],
+  "external_pending": [
+    "OPPO/ColorOS physical-device validation",
+    "real system IME and TalkBack",
+    "incoming external frontend migration",
+    "real-model human evaluation"
+  ],
+  "snapshot": "D:\\Code\\软创\\handoff\\2026-12-27-frontend-final",
+  "additional_acceptance": [
+    "browser_mail_creation_final",
+    "browser_mail_attachments",
+    "browser_practice_files"
+  ],
+  "quality_scenarios": 8,
+  "final_client_snapshot_files": 37
+}

@@ -1,0 +1,38 @@
+{
+  "build": "assembleDebug",
+  "offline": true,
+  "ascii_copy_matches_source": true,
+  "source_files": [
+    {
+      "path": "src/main/AndroidManifest.xml",
+      "sha256": "c110e2a57ba0fd6a70464ab619c8d8c7c4e86b4b342d8fb83297a3af9c04fbd7"
+    },
+    {
+      "path": "src/main/java/dev/atlasmind/reference/MainActivity.java",
+      "sha256": "d3d7283c48215a74b103ac729188280fec7d890e715de30c9b610fa39f5c9ae1"
+    },
+    {
+      "path": "src/main/java/dev/atlasmind/reference/PracticeReminder.java",
+      "sha256": "54e34a044425099f8aaf6f4b6e0dc0462058fc1eaf21708560a5b65fdb05dd7b"
+    },
+    {
+      "path": "src/main/res/values/strings.xml",
+      "sha256": "6ddb62477d6bd3687a1420add5da66e5d853a91252e1b99f36532705df603547"
+    },
+    {
+      "path": "src/main/res/xml/network.xml",
+      "sha256": "ba9460132d06b7f92a480814629aaa11d839708383856f64b85eb55044f55ee3"
+    },
+    {
+      "path": "src/main/res/xml/shortcuts.xml",
+      "sha256": "753b6c23da8b2ce7ac6b7d8508acd361be9784223560c011727d3f7824ba5c45"
+    }
+  ],
+  "apk_bytes": 26501,
+  "apk_sha256": "7de9bef5a524fcb814a04cbd52b199daece8d13f7dfd129f79c0493050fa8cb2",
+  "gradle": "8.14.3",
+  "agp": "8.13.0",
+  "sdk": 36,
+  "jdk": 21,
+  "installed": false
+}

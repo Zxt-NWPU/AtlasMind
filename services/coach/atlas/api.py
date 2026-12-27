@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -11,6 +12,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Literal
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
@@ -19,6 +21,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr, ValidationError
 
 from . import (
+    node_readings,
     node_library,
     review_kit,
     measurement_log,
@@ -208,12 +211,59 @@ def coach_view(state):
     return public
 
 
+def completed_steps(labels, attachment_count=0, sources=()):
+    """Public execution receipts, not a persisted copy of the live activity log."""
+    allowed = {"已比较不同追问", "已回看节点资料", "已核对之前的原话",
+               "已根据作答调整练习", "检索未完成"}
+    counted = r"(?:回看了 \d{1,3} 次练习|已检查 \d{1,3} 处调整|已整理 \d{1,3} 张复习卡|已拟定 \d{1,3} 次复习|已为 \d{1,3} 个主题匹配资料)"
+    result = []
+    for label in labels:
+        if isinstance(label, str) and (label in allowed or re.fullmatch(counted, label)):
+            if label not in result:
+                result.append(label)
+    if attachment_count:
+        result.append(f"已读取 {attachment_count} 份附件")
+    for source in sources:
+        if not isinstance(source, dict) or not isinstance(source.get("url"), str):
+            continue
+        try:
+            parsed = urlsplit(source.get("url", ""))
+        except ValueError:
+            continue
+        title = source.get("title")
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                or not isinstance(title, str)):
+            continue
+        title = " ".join(re.sub(r"[<>\x00-\x1f\x7f]", " ", title).split())[:120]
+        if title:
+            value = "已查阅「" + title + "」"
+            if value not in result:
+                result.append(value)
+    return result[:24]
+
+
+def visible_steps(row, hidden):
+    if row.get("id") in hidden or not isinstance(row.get("steps"), list):
+        return []
+    # Source labels are rebuilt from currently visible sources. A removed or
+    # replaced source must not leave its old title in the completed action list.
+    return completed_steps(row["steps"], len(row.get("materials") or []) or int(bool(row.get("media"))),
+                           row.get("sources") or [])
+
+
 def history_view(state, rows, now):
     offers = adjustments.view_offers(state, now)
     hidden = evidence.unavailable_sources(state)
     result = []
     for row in rows:
         item = {k: v for k, v in row.items() if not k.startswith("_")}
+        item.pop("steps", None)
+        if completed := visible_steps(row, hidden):
+            item["steps"] = completed
+        if row.get("media"):
+            item["media"] = files.public_info(row["media"])
+        if isinstance(row.get("materials"), list):
+            item["materials"] = [files.public_info(info) for info in row["materials"]]
         old = row.get("artifact") or {}
         if (
             old.get("kind") == "html"
@@ -991,6 +1041,18 @@ def export_review(cid: str, rid: Key, body: review_kit.Export, user=Depends(owne
     )
 
 
+@app.get("/api/coaches/{cid}/nodes/{node}/readings")
+def node_reading_snapshot(
+    cid: str, node: Key, limit: int = Query(default=3, ge=1, le=10), user=Depends(owner)
+):
+    with db() as con:
+        state = read(con, user, cid)
+    result = node_readings.snapshot(state, node, limit)
+    if result is None:
+        raise HTTPException(404, "会话不存在")
+    return result
+
+
 @app.get("/api/coaches/{cid}/history")
 def history_page(
     cid: str,
@@ -1567,7 +1629,11 @@ def turn_receipt(cid: str, rid: Key, user=Depends(owner)):
         if rid in state.get("_adjustment_requests", {}) or any(
             row["id"] == rid for row in state["history"]
         ):
-            return {"status": "completed", "revision": state["revision"]}
+            result = {"status": "completed", "revision": state["revision"]}
+            row = next((row for row in state["history"] if row["id"] == rid), {})
+            if completed := visible_steps(row, evidence.unavailable_sources(state)):
+                result["steps"] = completed
+            return result
         ticket = receipts.get(con, cid, rid, time.time())
     return {
         "status": ticket["status"] if ticket else "absent",
@@ -1775,10 +1841,7 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
                 report("正在阅读材料")
             batch = files.prepare(t)
             materials = [info for info, _ in batch]
-            public = [
-                {k: v for k, v in info.items() if k not in ("image", "excerpt")}
-                for info in materials
-            ]
+            public = [files.public_info(info) for info in materials]
             media = (
                 {"attachments": materials}
                 if len(batch) > 1
@@ -1913,6 +1976,8 @@ def turn(cid: str, t: Turn, user=Depends(owner)):
             event["deep"] = t.thinking
             event["searched"] = any(x.startswith("检索「") for x in steps)
         event["sources"] = refs
+        if completed := completed_steps(steps, len(batch), refs):
+            event["steps"] = completed
         s["history"][-1]["fingerprint"] = fingerprint
         if s["plan"] is not previous_plan and previous_plan:
             adjustments.invalidate(s)

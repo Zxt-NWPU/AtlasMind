@@ -11,7 +11,7 @@ function historyStart(reset = false) {
   const rows = s.history;
   chatHistory = { key, ids: new Set(rows.slice(-20).map(r => r.id)),
     before: Math.max(0, rows.length - 20) || null, last: rows.at(-1)?.id,
-    started: false, loading: false, legacy: false };
+    started: false, initializing: false, loading: false, legacy: false };
   historyEnsure();
 }
 function historyEnsure() {
@@ -20,7 +20,7 @@ function historyEnsure() {
   const rows = s.history;
   if (rows.at(-1)?.id !== h.last) {
     const i = rows.findIndex(r => r.id === h.last);
-    if (i >= 0) rows.slice(i + 1).forEach(r => h.ids.add(r.id));
+    if (i >= 0) rows.slice(i + 1).forEach(r => (h.returnPage ? h.returnPage.ids : h.ids).add(r.id));
     else {
       h.ids = new Set(rows.slice(-20).map(r => r.id));
       h.before = Math.max(0, rows.length - 20) || null;
@@ -40,6 +40,8 @@ function historyCurrent(h, coach, owner) {
   return chatHistory === h && cid === coach && token === owner && h.key === historyOwner();
 }
 async function historyFirstPage(h, coach, owner) {
+  h.initializing = true;
+  historyUpdateControl();
   const base = "coaches/" + encodeURIComponent(coach);
   const [resume, page] = await Promise.allSettled([
     api(base + "/resume"), api(base + "/history?limit=20")
@@ -55,12 +57,13 @@ async function historyFirstPage(h, coach, owner) {
     const data = page.value;
     if (data.revision > s.revision) await historyRefresh(h, coach, owner);
     if (!historyCurrent(h, coach, owner)) return;
-    data.items.forEach(r => { if (historyIndex(r.id) >= 0) h.ids.add(r.id); });
-    h.before = data.before ?? null;
+    if (!h.restoredWindow) data.items.forEach(r => { if (historyIndex(r.id) >= 0) h.ids.add(r.id); });
+    if (!h.restoredWindow) h.before = data.before ?? null;
   } else {
     h.legacy = true;
   }
   h.ready = true;
+  h.initializing = false;
   historyUpdateControl();
 }
 async function historyResume(h, coach, owner) {
@@ -90,8 +93,51 @@ function historyVisit(id) {
   closeSheet();
   chat();
   const i = historyIndex(id);
-  const el = $(".conversation")?.querySelector('[data-message-index="' + i + '"]');
+  const el = $(".conversation")?.querySelector('.response[data-message-index="' + i + '"]');
   if (el) { (el.closest(".chatMessage") || el).scrollIntoView({ block: "center" }); el.classList.add("litReply"); }
+}
+// Load the page containing a quoted turn before changing the visible window.
+// A failed read leaves the reader and composer exactly where they were.
+async function historyLocate(id) {
+  const h = chatHistory, coach = cid, owner = token, v = view;
+  if (!h || !historyCurrent(h, coach, owner)) return;
+  const index = historyIndex(id);
+  if (index < 0) return toast("原消息已不可用");
+  if (h.ids.has(id)) {
+    if (!h.returnPage) h.returnPage = { ids: new Set(h.ids), before: h.before, anchor: historyAnchor() };
+    return historyVisit(id);
+  }
+  if (h.locating) return;
+  h.locating = true;
+  try {
+    if (!h.legacy) {
+      const page = await api("coaches/" + encodeURIComponent(coach) + "/history?limit=20&before=" + (index + 1));
+      if (!historyCurrent(h, coach, owner) || v !== view) return;
+      if (!Array.isArray(page.items) || !page.items.some(r => r.id === id))
+        throw new Error("原消息已变化，请刷新后重试");
+      if (page.revision > s.revision && !await historyRefresh(h, coach, owner))
+        throw new Error("无法核对原消息");
+    }
+    if (!historyCurrent(h, coach, owner) || v !== view) return;
+    historyVisit(id);
+  } catch (e) {
+    if (historyCurrent(h, coach, owner) && v === view) toast(e.message || "读取原消息失败，请重试");
+  } finally { h.locating = false; }
+}
+function historyRestoreWindow(state) {
+  const h = chatHistory;
+  if (!h || !Array.isArray(state?.ids)) return;
+  const ids = state.ids.filter(id => historyIndex(id) >= 0);
+  if (!ids.length) return;
+  h.ids = new Set(ids); h.before = state.before; h.restoredWindow = true;
+  if (state.returnPage) h.returnPage = { ...state.returnPage, ids: new Set(state.returnPage.ids) };
+}
+function historyReturnWindow() {
+  const h = chatHistory, saved = h?.returnPage;
+  if (!saved) return;
+  h.ids = saved.ids; h.before = saved.before; h.returnPage = null; h.restoredWindow = true;
+  chat();
+  historyRestoreAnchor(saved.anchor);
 }
 async function historyRefresh(h, coach, owner) {
   try {
@@ -112,12 +158,12 @@ function historyReveal(id) {
   historyStart();
   const h = chatHistory;
   if (!h) return false;
-  // Keep the visible interval contiguous when an old source is opened.
   const first = s.history.findIndex(r => h.ids.has(r.id));
   if (first < 0 || i < first) {
-    s.history.slice(i, first < 0 ? undefined : first).forEach(r => h.ids.add(r.id));
-    h.ids.add(id);
-    h.before = i || null;
+    if (!h.returnPage) h.returnPage = { ids: new Set(h.ids), before: h.before, anchor: historyAnchor() };
+    const end = Math.min(s.history.length, i + 1), start = Math.max(0, end - 20);
+    h.ids = new Set(s.history.slice(start, end).map(r => r.id));
+    h.before = start || null; h.restoredWindow = true;
   } else h.ids.add(id);
   return true;
 }
@@ -125,13 +171,14 @@ function historyControl() {
   const h = chatHistory;
   return '<div class="historyControl" ' + (!h?.before ? 'hidden' : '') +
     '><button type="button" onclick="historyLoadOlder()">加载更早记录</button><span role="status"></span></div>' +
+    (h?.returnPage ? '<div class="historyControl"><button type="button" onclick="historyReturnWindow()">返回刚才位置</button></div>' : '') +
     (historyPending().length ? '<div class="historyPending"><button type="button" onclick="historyOpenPending()">检查未完成请求</button></div>' : '');
 }
 function historyUpdateControl() {
   const el = $(".historyControl");
   if (el && chatHistory) {
     el.hidden = !chatHistory.before;
-    el.querySelector("button").disabled = !!chatHistory.loading;
+    el.querySelector("button").disabled = !!chatHistory.loading || !!chatHistory.initializing;
   }
 }
 function historyAnchor() {
@@ -139,22 +186,27 @@ function historyAnchor() {
   if (!main) return null;
   const bounds = main.getBoundingClientRect();
   const row = [...main.querySelectorAll("[data-message-index]")]
-    .find(el => el.getBoundingClientRect().bottom > bounds.top);
+    .find(el => (el.closest(".chatMessage") || el).getBoundingClientRect().bottom > bounds.top);
   const id = row && s.history[Number(row.dataset.messageIndex)]?.id;
-  return { id, offset: row ? row.getBoundingClientRect().top - bounds.top : 0, top: main.scrollTop };
+  const target = row?.closest(".chatMessage") || row;
+  return { id, kind: target?.classList.contains("fromLearner") ? "learner" : "coach",
+    offset: target ? target.getBoundingClientRect().top - bounds.top : 0, top: main.scrollTop };
 }
 function historyRestoreAnchor(anchor) {
   const main = $(".conversation");
   if (!main || !anchor) return;
   const i = historyIndex(anchor.id);
-  const row = i >= 0 && main.querySelector('[data-message-index="' + i + '"]');
+  const selector = anchor.kind === "coach" ? "article.response" :
+    anchor.kind === "learner" ? ".fromLearner" : "";
+  const found = i >= 0 && main.querySelector(selector + '[data-message-index="' + i + '"]');
+  const row = found && (found.closest(".chatMessage") || found);
   if (row) main.scrollTop += row.getBoundingClientRect().top -
     main.getBoundingClientRect().top - anchor.offset;
   else main.scrollTop = anchor.top;
 }
 async function historyLoadOlder() {
   const h = chatHistory, coach = cid, owner = token;
-  if (!h?.before || h.loading || !historyCurrent(h, coach, owner)) return;
+  if (!h?.before || h.loading || h.initializing || !historyCurrent(h, coach, owner)) return;
   h.loading = true;
   historyUpdateControl();
   try {
@@ -440,7 +492,7 @@ function historyDetachedDraft(entry, fresh) {
     attachment = [...attachment, ...files];
     if (fresh.revision >= s.revision) s = fresh;
     recoveryRemove(entry.key);
-    chat();
+    chat(ctx.anchor || null);
   };
   keep.textContent = ctx.rejected ? "保留草稿" : "保留待核查";
   keep.onclick = closeSheet;
@@ -460,7 +512,7 @@ function historyApplyRecovered(entry, fresh, restore = false) {
       return;
     }
     if (entry.payload.files) attachment = historyFiles(entry.payload.files);
-    chat();
+    chat(ctx.anchor || null);
     return;
   }
   if (ctx.typing && sessionStorage.getItem("draft:" + cid) === ctx.input) {
@@ -473,7 +525,7 @@ function historyApplyRecovered(entry, fresh, restore = false) {
     (s.exercise?.kind === "dialogue" && (ctx.command === "interview" || ctx.command === "submit")))
     exercise();
   else {
-    chat();
+    chat(ctx.anchor || null);
     if (ctx.command === "adjustment" && ctx.source) {
       historyVisit(ctx.source);
       openAdjustments("已恢复原请求结果。", ctx.source);

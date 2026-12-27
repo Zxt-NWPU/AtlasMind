@@ -207,11 +207,6 @@
 #app .guideGrid .guideTile .favGuide, #app header .favGuide{position:relative;overflow:visible;inset:auto}
 .heartRing,.heartDot{position:absolute;pointer-events:none;opacity:0;inset:8px;border:2px solid #e93c69;border-radius:50%}
 .heartDot{inset:calc(50% - 2px);background:#f48851;border:none}
-#app .atlasMap.flightMap .surface .orbit.selected .mapBadge{border-color:white;outline-color:#4861dc;background:linear-gradient(140deg,#658bfa,#3452c4);color:white;box-shadow:0 6px 20px #405add40}
-#app .atlasMap.flightMap .surface .orbit.selected .mapSymbol{color:white}
-#app .atlasMap.flightMap .surface .orbit.selected strong{color:#213a83;text-decoration:none}
-#app .atlasMap.flightMap .surface .orbit .nodeState{font-size:1rem}
-#app .atlasMap.flightMap .orbit.here .mapStatus{background:#3f58c7;border-color:white}
 #app .atlasMap .mapBar .traceSwitch span{font-size:1rem}
 #app .atlasMap:is(.flightMap,.linear) .mapMeta .mapMinutes{font-size:1rem}
 #app .atlasMap .mapDock .mapGuide summary{font-size:1rem}

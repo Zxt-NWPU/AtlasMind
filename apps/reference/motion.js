@@ -15,7 +15,7 @@ const atlasMotion = (() => {
     if(active && previous && previous!==active.dataset.tab)
       animate(app.querySelector("main"),[{opacity:.76,transform:"scale(.987)"},{opacity:1,transform:"none"}],440);
     const chat=app.querySelector(".conversation");
-    if (chat) {
+    if (chat && !$(".conversationNewReply")) {
       const jump=document.createElement("button");
       jump.className="jumpLatest";
       jump.ariaLabel="回到最新消息";

@@ -1,5 +1,20 @@
 function manageActions(item, i = -1) {
-  return `<button class="choice" onclick="manageCoach('${item.pinned ? "unpin" : "pin"}',${i})">${icon("pin", 20)}${item.pinned ? "取消置顶" : "置顶私教"}</button><button class="choice danger" onclick="confirmRemoval(${i})">${icon("trash", 20)}删除私教</button>`;
+  const id = i < 0 ? cid : item.id;
+  return `<button class="choice" data-coach="${esc(id)}" onclick="manageCoachById('${item.pinned ? "unpin" : "pin"}',this.dataset.coach)">${icon("pin", 20)}${item.pinned ? "取消置顶" : "置顶私教"}</button><button class="choice danger" data-coach="${esc(id)}" onclick="confirmRemovalById(this.dataset.coach)">${icon("trash", 20)}删除私教</button>`;
+}
+function confirmRemovalById(id, purge = false) {
+  const list = purge ? removed : account.coaches;
+  const i = list.findIndex(c => c.id === id);
+  if (i >= 0) return confirmRemoval(i, purge);
+  if (!purge && cid === id && s) return confirmRemoval(-1);
+  toast("私教列表已变化，请重新查看");
+}
+function manageCoachById(action, id) {
+  if (cid === id && s && !["restore", "purge"].includes(action)) return manageCoach(action, -1);
+  const list = ["restore", "purge"].includes(action) ? removed : account.coaches;
+  const i = list.findIndex(c => c.id === id);
+  if (i >= 0) return manageCoach(action, i);
+  toast("私教列表已变化，请重新查看");
 }
 function manageSheet(i) {
   const c = account.coaches[i];
@@ -29,7 +44,7 @@ function confirmRemoval(i, purge = false) {
   closeSheet();
   sheet(
     purge ? "彻底删除私教？" : "删除私教？",
-    `<p>${esc(item.name || "这位私教")}的对话、地图、收藏和作品${purge ? "将永久删除，无法恢复。" : "可在「我的 → 最近删除」中恢复。"}</p><div class="removeRow"><button onclick="${purge ? "showTrash()" : "closeSheet()"}">取消</button><button class="danger" onclick="manageCoach('${purge ? "purge" : "trash"}',${i})">${purge ? "确认彻底删除" : "移至最近删除"}</button></div>`,
+    `<p>${esc(item.name || "这位私教")}的对话、地图、收藏和作品${purge ? "将永久删除，无法恢复。" : "可在「我的 → 最近删除」中恢复。"}</p><div class="removeRow"><button onclick="${purge ? "showTrash()" : "closeSheet()"}">取消</button><button class="danger" data-coach="${esc(item.id || cid)}" onclick="manageCoachById('${purge ? "purge" : "trash"}',this.dataset.coach)">${purge ? "确认彻底删除" : "移至最近删除"}</button></div><p class="manageError" role="alert"></p>`,
   );
 }
 async function manageCoach(action, i) {
@@ -50,11 +65,13 @@ async function manageCoach(action, i) {
     if (v !== view) return;
     closeSheet();
     if (archived) {
+      if (action === "purge") conversationForget(item.id);
       await me();
       await showTrash();
       if (!removed.length)
         toast(action === "restore" ? "已恢复私教" : "已彻底删除");
     } else if (action === "trash") {
+      conversationForget(item.id);
       sessionStorage.removeItem("draft:" + item.id);
       sessionStorage.removeItem("practice:" + item.id);
       s = null;
@@ -68,6 +85,13 @@ async function manageCoach(action, i) {
       } else await home();
       toast(action === "pin" ? "已置顶" : "已取消置顶");
     }
+  } catch (error) {
+    const alert = $(".manageError");
+    if (alert) {
+      alert.textContent = error.message || "操作失败，私教记录已保留。";
+      const retry = document.createElement("button"); retry.type = "button"; retry.textContent = "重新核对列表";
+      retry.onclick = () => archived ? showTrash() : home(); alert.append(retry);
+    } else toast(error.message || "操作失败，请重新核对");
   } finally {
     busy = false;
   }

@@ -166,18 +166,6 @@ body {background:#e9edf4}
 #app .jumpLatest{position:absolute;bottom:12px;right:18px;width:46px;height:46px;z-index:5;display:grid;place-items:center;
   border-radius:50%;color:var(--ink);background:white;box-shadow:0 3px 14px #19203224;border:1px solid var(--line)}
 .jumpLatest svg{transform:rotate(180deg)}
-/* The map shares one coordinate system for nodes, edges, hit tests and zoom. */
-#app .mapScreen .flightMap,#app .mapScreen .mapBar{background:#f2f5fc}
-#app .mapScreen .flightMap .graph{
-  background:radial-gradient(#849bc540 1px,transparent 1.35px) 50% 50%/19px 19px,linear-gradient(165deg,#f8faff,#eaf0ff 80%,#f2f5fc);
-}
-#app .flightMap .stars{opacity:.26}
-#app .mapScreen .sunrise{background:radial-gradient(#b4c3ff80,transparent 68%)}
-#app .mapScreen .mapTools{background:#fff;padding:6px 12px 12px}
-#app .mapScreen .mapTools :is(.tab,.mapSearch,.motionSwitch),#app .mapScreen .mapSwitch{background:var(--mist);color:var(--ink)}
-#app .atlasMap .mapTools button[aria-pressed=true]{background:white;color:var(--iris);box-shadow:0 2px 6px #19203210}
-#app .mapScreen .flightMap .edges>path.linked{stroke:#788cd3}
-#app .mapScreen .flightMap .trails path{stroke:#536dea;filter:none}
 #app .mapScreen .mapDock{padding:10px 19px 13px;box-shadow:0 -6px 20px #243f7808;border-radius:28px 28px 0 0}
 #app .mapScreen .mapDock .mapMeta{gap:10px;min-height:44px}
 #app .mapScreen .mapProgress{max-width:70px;background:#ebeffa}

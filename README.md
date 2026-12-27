@@ -2,6 +2,8 @@
 
 [远程 MCP 与复测教学](docs/remote-teaching.md) · [可移植教学 Skill](skills/atlasmind-practice/SKILL.md) · [开发分工](TASKS.md)
 
+[12 月 27 日统一交付与验收](docs/mail-20261227-final.md) · [节点/附件公共协议](docs/mail-20261227-api-contract.md) · [离线配对盲评](docs/teaching-eval.md)
+
 把两次练习一起发给私教。「第一次目标频率 440 Hz，实测 442 Hz。第二次目标频率 440 Hz，实测 439 Hz。下一次怎么调？」点「查看复算」核对读数，再发第三次结果。也可以上传 MusicXML、Audacity 标签或 Zotero CSL JSON，从自己的作品开始练。
 
 [节点资料与诊断追问](docs/node-readings.md) · [多工具复测与竞品对照](docs/evidence-24.md) · [Anki、日历与 GitHub 实战](docs/practice-integrations.md) · [教学 Skill、MCP 与插件](docs/teaching-plugins.md) · [早期教学实测](docs/evidence-21.md) · [OPPO 准入与设备联调](docs/oppo-setup.md)

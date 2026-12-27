@@ -115,15 +115,82 @@ function fileBadge(f) {
   const type = fileType(f.name);
   return `<i class="badgeFile ${type}">${icon(type, 20)}</i><span>${esc(f.name)}<small>${esc(f.name.split(".").pop().toUpperCase())} · ${fileSize(f.size)}</small></span>`;
 }
+function sourceBoundary(source) {
+  const kind = ({ directory_entry: "资料目录", directory: "资料目录",
+    document_excerpt: "文档摘录", "official-document": "官方资料",
+    original_page: "原始网页", "source-page": "原始页面",
+    metadata_record: "出版或发行记录" })[source.kind];
+  const status = ({ listing_only: "仅目录信息", excerpt_only: "局部摘录，非全文",
+    metadata_only: "仅元数据", full_text: "完整正文" })[source.read_status];
+  return [kind, status].filter(Boolean).join(" · ");
+}
+function materialFacts(file) {
+  const report = file.practice_result;
+  if (!report || typeof report !== "object") return "";
+  const count = value => Number.isInteger(value) && value >= 0 ? String(value) : "—";
+  const number = value => typeof value === "number" && Number.isFinite(value) ||
+    typeof value === "string" && /^\d+(?:\.\d+|\/[1-9]\d*)?$/.test(value) ? String(value) : "—";
+  const positions = (rows, render) => Array.isArray(rows) && rows.length
+    ? `<ul>${rows.slice(0, 8).map(row => `<li>${render(row)}</li>`).join("")}</ul>` : "";
+  const truncated = value => Number.isInteger(value) && value > 0
+    ? `<p>另有 ${value} 项，位置示例已截断。</p>` : "";
+  let title, body;
+  if (report.kind === "recording") {
+    title = "查看点标签核对";
+    body = `<p>${count(report.points)} 个点标签；最短间隔 ${number(report.shortest_ms)} 毫秒，最长间隔 ${number(report.longest_ms)} 毫秒。</p>` +
+      positions(report.longest_pairs, row => `最长间隔：第 ${count(row.from_point)} 点 → 第 ${count(row.to_point)} 点`) +
+      truncated(report.longest_truncated) + "<p>此结果来自点标签时间，不代表已分析录音或演奏表现。</p>";
+  } else if (report.kind === "meter") {
+    title = "查看小节时值核对";
+    body = `<p>已核对 ${count(report.checked)} 小节；跳过 ${count(report.skipped)} 小节；时值差异 ${count(report.differences)} 处。时值单位为四分音符。</p>` +
+      positions(report.examples, row => `第 ${count(row.part)} 分谱，第 ${count(row.bar_index)} 小节：预期 ${number(row.expected)}，记录 ${number(row.observed)}`) +
+      truncated(report.examples_truncated) +
+      positions(report.skipped_examples, row => `跳过第 ${count(row.part)} 分谱，第 ${count(row.bar_index)} 小节：${esc(String(row.reason || "无法判定").slice(0, 180))}`) +
+      truncated(report.skipped_examples_truncated);
+  } else if (report.kind === "bibliography") {
+    title = "查看题录核对";
+    body = `<p>${count(report.count)} 条题录；重复 DOI ${count(report.duplicate_occurrences)} 处；缺 DOI ${count(report.missing_doi)} 条；格式待核对 ${count(report.invalid_doi)} 条。</p>` +
+      positions(report.duplicate_examples, row => `第 ${count(row.duplicate_index)} 条与第 ${count(row.first_index)} 条 DOI 相同`) +
+      truncated(report.duplicate_examples_truncated) +
+      positions(report.missing_examples, row => `第 ${count(row.index)} 条缺少 DOI`) +
+      truncated(report.missing_examples_truncated) +
+      positions(report.invalid_examples, row => `第 ${count(row.index)} 条 DOI 格式待核对`) +
+      truncated(report.invalid_examples_truncated) + "<p>请核对版本与出版信息；没有合并或删除原条目。</p>";
+  } else return "";
+  return `<details class="materialFacts" data-material-kind="${esc(report.kind)}"><summary>${title}</summary>${body}</details>`;
+}
+function showFileErrors(errors, submitted) {
+  const bar = $("#attached");
+  if (!bar) return;
+  let first;
+  for (const error of errors) {
+    if (!Number.isInteger(error.index) || error.index < 1 || error.index > submitted.length) continue;
+    const file = submitted[error.index - 1], current = basket().indexOf(file);
+    if (current < 0) continue;
+    const row = bar.querySelector(`[data-file-index="${current}"]`);
+    if (!row) continue;
+    row.classList.add("uploadInvalid");
+    row.querySelector(".uploadError")?.remove();
+    const message = document.createElement("p");
+    message.className = "uploadError"; message.setAttribute("role", "alert"); message.tabIndex = -1;
+    message.textContent = `${error.index}. ${file.name}：${String(error.message || "此文件无法读取").slice(0, 240)}`;
+    row.append(message);
+    first ??= message;
+  }
+  first?.scrollIntoView({ block: "nearest" });
+  first?.focus({ preventScroll: true });
+}
 function showFile() {
   const bar = $("#attached");
   if (!bar) return;
-  bar.innerHTML = basket()
-    .map(
-      (f, i) =>
-        `<div class="upload"><button onclick="previewDraft(${i})">${fileBadge(f)}</button>${ic("close", "移除 " + esc(f.name), "removeFile(" + i + ")")}</div>`,
-    )
-    .join("");
+  const groups = new Map(), labels = {photo:"图片", paper:"文档", wave:"音视频", film:"音视频"};
+  basket().forEach((f, i) => {
+    const label = labels[fileType(f.name)];
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(`<div class="upload" data-file-index="${i}"><button type="button" aria-label="${esc((i+1)+". "+f.name+"，"+fileSize(f.size))}" onclick="previewDraft(${i})"><b class="uploadOrder">${i+1}</b>${fileBadge(f)}</button>${ic("close", "移除 " + (i+1) + " " + esc(f.name), "removeFile(" + i + ")")}</div>`);
+  });
+  // Group by category and retain insertion ordinals so the send order stays clear.
+  bar.innerHTML = [...groups].map(([label, rows]) => `<section class="uploadGroup" aria-label="${label}"><b>${label}</b>${rows.join("")}</section>`).join("");
   basket().forEach((f, i) => {
     if (fileType(f.name) !== "photo") return;
     const img = new Image();
@@ -131,9 +198,24 @@ function showFile() {
     const url = URL.createObjectURL(f);
     img.onload = img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
-    bar.children[i].querySelector("i").replaceChildren(img);
+    bar.querySelector(`[data-file-index="${i}"] i`).replaceChildren(img);
   });
   bar.scrollLeft = bar.scrollWidth;
+}
+function choosePracticeRecord() {
+  const coach = cid, owner = token;
+  const rows = (s?.history || []).filter(r => r.outcome && conversationQuoteAllowed(r)).reverse();
+  closeSheet();
+  sheet("引用练习记录", `<div class="practiceRecordList">${rows.map(r =>
+    `<button type="button" class="practiceRecordRow" data-record-id="${esc(r.id)}"><span><strong>${esc(r.exercise?.title || "练习记录")}</strong><small>${r.at ? esc(new Date(r.at*1000).toLocaleString("zh-CN")) : ""}</small></span>${icon("next",16)}</button>`
+  ).join("") || "<p>暂无可引用的练习点评</p>"}</div>`);
+  $(".practiceRecordList").querySelectorAll("[data-record-id]").forEach(b => b.onclick = () => {
+    if (cid !== coach || token !== owner) return;
+    const i = s.history.findIndex(r => r.id === b.dataset.recordId && r.outcome && conversationQuoteAllowed(r));
+    if (i < 0) return toast("此练习记录已不可引用");
+    closeSheet();
+    setQuote(i);
+  });
 }
 function removeFile(i) {
   basket().splice(i, 1);
@@ -148,7 +230,8 @@ async function previewBlob(blob, name, index) {
   const url = URL.createObjectURL(blob);
   const content =
     type === "photo"
-      ? `<img src="${url}" alt="图片预览">`
+      ? `<div class="imagePreview"><div class="imageViewport"><img src="${url}" alt="图片预览"></div>
+        <div class="imageZoom"><button type="button" data-zoom="out" aria-label="缩小图片">−</button><output>100%</output><button type="button" data-zoom="in" aria-label="放大图片">＋</button></div></div>`
       : type === "wave"
         ? `<audio controls src="${url}"></audio>`
         : type === "film"
@@ -169,6 +252,18 @@ async function previewBlob(blob, name, index) {
     }
   });
   observer.observe(app, { childList: true });
+  const image = panel.querySelector(".imagePreview");
+  if (image) {
+    let zoom = 1;
+    image.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => {
+      zoom = Math.max(1, Math.min(3, zoom + (b.dataset.zoom === "in" ? .5 : -.5)));
+      image.querySelector("img").style.width = (zoom * 100) + "%";
+      image.querySelector("output").textContent = Math.round(zoom * 100) + "%";
+      image.querySelector('[data-zoom="out"]').disabled = zoom === 1;
+      image.querySelector('[data-zoom="in"]').disabled = zoom === 3;
+    });
+    image.querySelector('[data-zoom="out"]').disabled = true;
+  }
   $("#handleFile").onclick = () => {
     if (index == null) download(blob, name);
     else {
@@ -192,9 +287,9 @@ async function previewBlob(blob, name, index) {
         const payload = await encodeUpload(file);
         if (!panel.isConnected) return;
         const result = await api("preview", payload);
-        const content = document.createElement("pre");
-        content.textContent = result.text + (result.truncated ? "…" : "");
+        const content = document.createElement("div");
         pdf.replaceWith(content);
+        await renderFileText(content, result.text + (result.truncated ? "\n（预览已截断）" : ""), blob);
       } finally {
         pdf.disabled = false;
       }
@@ -208,51 +303,109 @@ async function previewBlob(blob, name, index) {
         : bytes[0] === 254 && bytes[1] === 255
           ? "utf-16be"
           : "utf-8";
-    try {
-      pre.textContent = new TextDecoder(encoding, { fatal: true }).decode(
-        bytes,
-        { stream: blob.size > 65536 },
-      );
-    } catch {
-      pre.textContent = new TextDecoder("gb18030").decode(bytes);
-    }
-    if (blob.size > 65536) pre.textContent += "…";
+    const full = blob.size > bytes.length ? new Uint8Array(await blob.arrayBuffer()) : bytes;
+    let text;
+    try { text = new TextDecoder(encoding, { fatal: true }).decode(full); }
+    catch { text = new TextDecoder("gb18030").decode(full); }
+    if (!pre.isConnected) return;
+    const content = document.createElement("div");
+    pre.replaceWith(content);
+    await renderFileText(content, text, blob);
   }
+}
+async function renderFileText(root, text, blob) {
+  const paragraphs = text.split(/\r?\n/).flatMap(line => {
+    if (!line) return [];
+    const chunks = [];
+    for (let i = 0; i < line.length; i += 800) chunks.push(line.slice(i, i+800));
+    return chunks;
+  });
+  root.className = "fileReading";
+  root.innerHTML = '<div class="fileReadingScroll" tabindex="0" aria-label="文档正文"></div><div class="fileReadingPages"><button type="button" data-prev>上一段</button><output></output><button type="button" data-next>下一段</button></div>';
+  const scroll = root.querySelector(".fileReadingScroll"), size = 80;
+  const pages = Math.max(1, Math.ceil(paragraphs.length / size));
+  let page = 0, key = null, touched = false;
+  const save = () => {
+    if (!key) return;
+    const top = scroll.getBoundingClientRect().top;
+    const index = [...scroll.children].findIndex(p => p.getBoundingClientRect().bottom > top + 1);
+    try { sessionStorage.setItem(key, JSON.stringify({page, index:Math.max(0,index),
+      offset: index >= 0 ? scroll.children[index].getBoundingClientRect().top - top : 0})); } catch {}
+  };
+  function show(n) {
+    page = Math.max(0, Math.min(pages-1, n));
+    scroll.replaceChildren(...paragraphs.slice(page*size,(page+1)*size).map(line => {
+      const p = document.createElement("p"); p.textContent = line; return p;
+    }));
+    scroll.scrollTop = 0;
+    root.querySelector("output").textContent = (page+1) + " / " + pages;
+    root.querySelector("[data-prev]").disabled = page === 0;
+    root.querySelector("[data-next]").disabled = page === pages-1;
+    save();
+  }
+  root.querySelector("[data-prev]").onclick = () => { touched = true; show(page-1); };
+  root.querySelector("[data-next]").onclick = () => { touched = true; show(page+1); };
+  scroll.onscroll = () => { touched = true; save(); };
+  show(0);
+  // Content hashes distinguish files with identical names and metadata.
+  if (!crypto.subtle || !account?.name) return;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    if (!root.isConnected) return;
+    const hash = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2,"0")).join("");
+    key = "readPos:" + account.name + ":" + hash;
+    const old = JSON.parse(sessionStorage.getItem(key) || "null");
+    if (!touched && old && Number.isInteger(old.page) && old.page >= 0 && old.page < pages) {
+      show(old.page);
+      const p = scroll.children[old.index];
+      if (p) scroll.scrollTop += p.getBoundingClientRect().top - scroll.getBoundingClientRect().top - (old.offset || 0);
+    }
+  } catch {}
 }
 function attach(files, target = basket()) {
   if (!$("#attached") || target !== basket() || busy) return;
   const queued = target.slice();
+  const issues = [], candidates = [];
   for (const f of files) {
-    if (queued.length === 4) return toast("一次最多 4 个附件");
-    if (!f.size || f.size > 8388608)
-      return toast("请选择非空文件，单个不超过 8 MB");
+    let reason = "";
+    if (!f.size || f.size > 8388608) reason = "文件为空或超过 8 MB";
     if (
       f.name.length > 100 ||
       !accepts("all")
         .split(",")
         .some((ext) => f.name.toLowerCase().endsWith(ext))
-    )
-      return toast("请检查文件名和格式");
-    if (
-      queued.some(
-        (x) =>
-          x.name === f.name &&
-          x.size === f.size &&
-          x.lastModified === f.lastModified,
-      )
-    )
-      return toast("已添加该文件");
-    if (
+    ) reason = "文件名过长或格式不支持";
+    if (!reason &&
       ["wave", "film"].includes(fileType(f.name)) &&
       queued.some((x) => ["wave", "film"].includes(fileType(x.name)))
-    )
-      return toast("一次只可添加一段录音或视频");
+    ) reason = "一次只可添加一段录音或视频";
+    if (!reason && queued.length >= 4) reason = "一次最多 4 个附件";
+    if (!reason && queued.reduce((n, x) => n + x.size, 0) + f.size > 16777216)
+      reason = "附件合计不能超过 16 MB";
+    if (reason) { issues.push({file:f, reason}); continue; }
+    const duplicate = queued.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified);
+    candidates.push({file:f, duplicate});
     queued.push(f);
   }
-  if (queued.reduce((n, f) => n + f.size, 0) > 16777216)
-    return toast("附件合计不能超过 16 MB");
-  target.splice(0, target.length, ...queued);
-  showFile();
+  const commit = chosen => {
+    if (target !== basket() || !$("#attached") || busy) return;
+    target.push(...chosen);
+    showFile();
+  };
+  if (!issues.length && !candidates.some(c => c.duplicate)) {
+    commit(candidates.map(c => c.file));
+    return;
+  }
+  closeSheet();
+  sheet("核对附件", `<div class="uploadReview">${issues.map(x => `<p role="alert">${esc(x.file.name)} · ${esc(x.reason)}</p>`).join("")}
+    ${candidates.map((x, i) => x.duplicate ? `<label><input type="checkbox" data-duplicate="${i}">保留重复选择的 ${esc(x.file.name)} · ${fileSize(x.file.size)}</label>` : `<p>${esc(x.file.name)} · ${fileSize(x.file.size)}</p>`).join("")}
+    ${candidates.length ? '<button type="button" class="primary">添加选中附件</button>' : ''}</div>`);
+  const panel = $(".uploadReview");
+  panel.querySelector("button")?.addEventListener("click", () => {
+    const chosen = candidates.filter((c, i) => !c.duplicate || panel.querySelector(`[data-duplicate="${i}"]`)?.checked).map(c => c.file);
+    closeSheet();
+    commit(chosen);
+  });
 }
 function encodeUpload(file) {
   return new Promise((resolve, reject) => {

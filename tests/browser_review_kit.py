@@ -29,7 +29,10 @@ def scripted(state, turn, profile, attachment):
             artifact=dict(
                 kind="html",
                 title="复盘页",
-                content="<h2>写下一个变化</h2><small>先听原来的录音，找出停顿位置。</small>",
+                content=("<h2>写下一个变化</h2><small>先听原来的录音，找出停顿位置。</small>"
+                         "<table><tr><td>合成宽表格单元格</td><td>第二列</td></tr></table>"
+                         "<pre>" + "长代码段 " * 300 + "</pre>"
+                         "<script>parent.document.body.dataset.intruded='yes'</script>"),
             ),
         ), []
     decision = Decision(
@@ -119,7 +122,8 @@ def check(page, base):
             shot("calendar")
         with page.expect_download() as hit:
             page.locator(f'[data-save="{kind}"]').click()
-        assert hit.value.suggested_filename == "AtlasMind." + ext
+        expected_name = {"txt": "复习卡.txt", "apkg": "复习卡.apkg", "ics": "复习日程.ics"}[ext]
+        assert hit.value.suggested_filename == expected_name
         content = hit.value.path().read_bytes()
         if kind == "txt":
             assert "怎样验证" not in content.decode() and "已经配置" in content.decode()
@@ -129,14 +133,18 @@ def check(page, base):
             assert content.startswith(b"PK")
     page.locator(".sheet .ic").first.click()
     page.evaluate(
-        "window.AtlasDevice={editReview:(...a)=>window.eventArgs=a,saveReview:(...a)=>window.saveArgs=a}"
+        "window.AtlasDevice={editReview:(...a)=>window.eventArgs=a,"
+        "saveReview:(...a)=>window.oldSaveArgs=a,saveReviewNamed:(...a)=>window.saveArgs=a}"
     )
     entries.last.click()
     page.get_by_label("选择第 2 项").uncheck()
     page.locator('[data-save="event"]').click()
     page.wait_for_function("window.eventArgs?.[2]-window.eventArgs?.[1]===600000")
     page.locator('[data-save="calendar"]').click()
-    page.wait_for_function("window.saveArgs?.[0]==='ics'")
+    page.wait_for_function("window.saveArgs?.[0]==='ics' && window.saveArgs?.[2]==='复习日程.ics'")
+    page.evaluate("window.AtlasDevice.saveReviewNamed=undefined")
+    page.locator('[data-save="calendar"]').click()
+    page.wait_for_function("window.oldSaveArgs?.[0]==='ics' && window.oldSaveArgs.length===2")
     page.locator(".sheet .ic").first.click()
     for i, txt in enumerate(
         ("讲了120个词，用时45秒", "对照上次，讲了120个词，用时60秒")
@@ -157,6 +165,8 @@ def check(page, base):
     page.get_by_role("button", name="复盘页").first.click()
     frame = page.frame_locator("iframe")
     frame.locator("summary").wait_for()
+    assert frame.locator("table").count() == 1 and frame.locator("pre").count() == 1
+    assert page.locator("body").get_attribute("data-intruded") is None
     assert frame.locator("small").count() == 0
     assert not frame.locator("details").evaluate("d=>d.open")
     frame.locator("summary").click()

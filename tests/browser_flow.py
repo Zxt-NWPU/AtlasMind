@@ -159,7 +159,7 @@ def decide(state, t, profile, attachment):
             ),
         ), []
     if t.resource_node:
-        assert t.search and t.resource_node == "uke_2"
+        assert t.search and t.resource_node in state["scopes"] and not t.topic_node
         return Decision(action="teach", reply="先慢速练第四拍[1]"), [
             dict(url="https://example.org", title="慢速跟拍", summary="从第四拍开始")
         ]
@@ -206,8 +206,17 @@ def run(page):
         if path := os.getenv("ATLAS_TEST_SHOTS"):
             page.screenshot(path=path + "/" + name + ".png")
 
+    def changed_preference_response(route):
+        response = route.fetch()
+        payload = response.json()
+        payload["profile"]["preference"] = "后台已更新全局偏好"
+        route.fulfill(response=response, json=payload)
+
     errors = []
+    coach_creates = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda request: coach_creates.append(request.url)
+            if request.method == "POST" and request.url.endswith("/api/coaches") else None)
     page.set_default_timeout(6000)
 
     def hit(text):
@@ -245,8 +254,10 @@ def run(page):
     page.locator("input[name=name]").fill("测试用户")
     page.locator("input[name=password]").fill("only-for-test")
     hit("注册并进入")
-    page.locator(".introRow").first.wait_for()
-    page.evaluate("Promise.all(Array.from(document.images).map(i=>i.decode()))")
+    page.locator(".emptyInbox").wait_for()
+    assert page.locator(".emptyInbox button").count() == 2
+    assert page.get_by_label("创建我的第一位私教", exact=True).count() == 1
+    assert page.get_by_role("button", name="选择已有场景", exact=True).count() == 1
     snap("first")
     hit("成长")
     page.locator("#agenda").get_by_text("创建第一位私教", exact=True).wait_for()
@@ -305,6 +316,30 @@ def run(page):
                   : Math.abs(row.left - body.left) < 1;
             });
         }"""), width
+    label("私教记忆")
+    page.get_by_role("button", name="学习偏好", exact=True).click()
+    page.locator("#editGlobalPref").wait_for()
+    preference_view = page.locator(".sheet")
+    assert "全局偏好" in preference_view.inner_text()
+    assert "的偏好" in preference_view.inner_text()
+    page.locator("#editGlobalPref").click()
+    preference = page.locator("#globalPrefForm textarea")
+    preference.fill("先展示实际依据，再解释下一步")
+    page.route("**/api/preferences", lambda route: route.fulfill(
+        status=502, json={"detail": "合成保存失败"}), times=1)
+    page.locator("#globalPrefForm button").click()
+    page.locator("#globalPrefForm [role=alert]").wait_for()
+    assert preference.input_value() == "先展示实际依据，再解释下一步"
+    page.unroute("**/api/preferences")
+    page.route("**/api/coaches", changed_preference_response, times=1)
+    page.locator("#globalPrefForm button").click()
+    page.wait_for_function("document.querySelector('#globalPrefForm [role=alert]').textContent.includes('全局偏好已变化')")
+    assert "全局偏好已变化" in page.locator("#globalPrefForm [role=alert]").inner_text()
+    assert preference.input_value() == "先展示实际依据，再解释下一步"
+    page.unroute("**/api/coaches")
+    page.locator("#globalPrefForm button").click()
+    preference_view.get_by_text("先展示实际依据，再解释下一步", exact=True).wait_for()
+    label("关闭")
     page.set_viewport_size({"width": 390, "height": 820})
     snap("chat-layout")
     hit("你上次卡在哪里？")
@@ -329,7 +364,7 @@ def run(page):
     label("关闭")
     page.wait_for_function("player === null")
     assert "play()" not in page.locator("#notice").inner_text()
-    label("消息操作")
+    page.locator(".fromCoach .messageMore").last.click()
     assert page.get_by_text("朗读", exact=True).is_visible()
     hit("引用")
     assert page.locator("#quoted").inner_text() == "你上次卡在哪里？"
@@ -458,7 +493,7 @@ def run(page):
     page.locator(".shortcuts").wait_for()
     page.locator(".shortcuts button").last.click()
     page.locator(".entryRow").first.click()
-    hit("本关通过")
+    page.locator(".journalPost").wait_for()
     label("返回")
     page.locator(".archive").wait_for()
     label("返回")
@@ -493,7 +528,28 @@ def run(page):
     page.locator(".sheet").wait_for(state="detached")
     label("私教记忆")
     hit("学习记忆")
-    assert "只带手机" in page.locator("#stay textarea").input_value()
+    recall_text = "周末可以用电脑，平时只带手机。"
+    assert page.locator("#stay textarea").input_value() == recall_text
+    page.locator("#stay textarea").fill("网络失败时保留的编辑草稿")
+    page.route("**/remember", lambda route: route.fulfill(status=502, json={
+        "detail": "合成网络失败"
+    }), times=1)
+    hit("记住")
+    page.locator("#recallError").wait_for()
+    assert "合成网络失败" in page.locator("#recallError").inner_text()
+    assert page.locator("#stay textarea").input_value() == "网络失败时保留的编辑草稿"
+    page.unroute("**/remember")
+    page.locator("#stay textarea").fill("冲突时保留的编辑草稿")
+    page.route("**/remember", lambda route: route.fulfill(status=409, json={
+        "detail": {"message": "合成版本冲突", "code": "revision_conflict"}
+    }), times=1)
+    hit("记住")
+    page.locator("#recallError").wait_for()
+    assert "合成版本冲突" in page.locator("#recallError").inner_text()
+    assert page.locator("#recallError button").get_by_text("重新读取当前内容").is_visible()
+    assert page.locator("#stay textarea").input_value() == "冲突时保留的编辑草稿"
+    page.unroute("**/remember")
+    page.locator("#stay textarea").fill(recall_text)
     page.locator("#notice").wait_for(state="hidden")
     snap("memory")
     hit("忘掉这段")
@@ -562,7 +618,7 @@ def run(page):
             dict(name="草稿.txt", mimeType="text/plain", buffer=b"text"),
         ]
     )
-    label("移除 草稿.txt")
+    page.locator(".upload").filter(has_text="草稿.txt").locator('button[aria-label^="移除 "]').click()
     page.locator(".upload button:first-child").nth(1).click()
     hit("周一,321")
     label("关闭")
@@ -582,7 +638,7 @@ def run(page):
     hit("周一,321")
     hit("再次附上")
     assert page.locator(".upload").count() == 1
-    label("移除 本周账本.csv")
+    page.locator(".upload").filter(has_text="本周账本.csv").locator('button[aria-label^="移除 "]').click()
     assert page.locator(".upload").count() == 0
     label("私教记忆")
     hit("删除私教")
@@ -618,7 +674,10 @@ def run(page):
     page.get_by_label("搜索广场", exact=True).fill("答辩")
     hit("还没有合适的教练")
     page.get_by_label("搜索广场", exact=True).fill("")
+    page.locator(".guideTasks summary").click()
     hit("尤克里里")
+    assert page.locator(".guideTile").count() == 1
+    page.locator(".guideTile .tileBody").first.click()
     page.locator(".guidePage").wait_for()
     style = page.locator(".guidePage .moreInfo").first
     assert not style.locator("p").is_visible()
@@ -682,6 +741,9 @@ def run(page):
     assert page.locator("#speed").inner_text() == "61"
     page.get_by_text("开始跟拍", exact=True).click()
     page.locator(".beatDots .pulse").wait_for()
+    assert page.locator(".beatDots .pulse").evaluate(
+        "el => getComputedStyle(el).transform"
+    ) == "none"
     snap("beat")
     hit("停止跟拍")
     label("关闭")
@@ -694,7 +756,8 @@ def run(page):
     page.locator("#artIdea").fill("一位机灵的森林精灵")
     hit("让私教设计头像")
     page.locator(".paintWait").wait_for()
-    hit("先去聊天")
+    hit("取消预览并重新选择")
+    label("关闭")
     page.reload()
     page.locator(".row").filter(has_text="小禾").first.click()
     label("私教记忆")
@@ -729,7 +792,9 @@ def run(page):
         assert page.evaluate(
             "document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth"
         )
+        page.locator(".guideTasks summary").click()
         hit("尤克里里")
+        page.locator(".guideTile .tileBody").first.click()
         page.locator("footer").get_by_text("继续学习", exact=True).click()
         page.locator(".guideIntro").wait_for()
         label("返回私教")
@@ -739,8 +804,12 @@ def run(page):
     label("私教记忆")
     hit("我的笔记")
     page.locator(".bookList .myNote").click()
-    hit("资料与笔记")
-    hit("找学习资料")
+    page.locator(".nodeReadings summary").first.click()
+    hit("查找更多资料")
+    page.locator("#text").wait_for()
+    assert "学习资料" in page.locator("#text").input_value()
+    label("发送")
+    page.locator(".wait").wait_for(state="detached")
     page.locator(".response").first.wait_for()
     label("私教记忆")
     hit("我的笔记")
@@ -754,8 +823,11 @@ def run(page):
     label("返回私教")
     page.locator("nav").get_by_text("广场", exact=True).click()
     page.locator(".guideTile").get_by_text("项目答辩", exact=True).click()
-    hit("加入我的私教")
+    creates_before_join = len(coach_creates)
+    page.locator(".actionFoot .primary").dblclick()
     page.locator(".guideIntro").wait_for()
+    page.wait_for_timeout(120)
+    assert len(coach_creates) == creates_before_join + 1, coach_creates[creates_before_join:]
     hit("临场对练")
     page.locator(".livePaper").wait_for()
     snap("opening")

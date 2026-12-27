@@ -8,29 +8,37 @@ function reviewEntries(row) {
     (sessions ? entry("sessions","calendar",sessions.length+" 次复习日程") : "");
 }
 
-function reviewPreview(id, type) {
-  const items = s.history.find(r => r.id === id)?.kit?.[type];
+async function reviewPreview(id, type) {
+  const coach = cid, owner = token, screen = view;
+  let fresh;
+  try { fresh = await api("coaches/" + encodeURIComponent(coach)); }
+  catch (error) { return toast(error.message || "无法刷新复习资料"); }
+  if (token !== owner || cid !== coach || view !== screen) return;
+  const row = fresh.history.find(r => r.id === id);
+  // The service omits kits whose evidence is no longer current.
+  s = fresh;
+  const items = row?.kit?.[type];
   if (!items) return toast("请重新打开这条消息");
-  const cards = type === "cards";
-  const coach = cid, session = token, screen = view, revision = s.revision;
+  const cards = type === "cards", session = owner, revision = s.revision;
   const clock = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
     weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   });
-  const rows = items.map((item, i) => {
-    const expired = !cards && item.start * 1000 <= Date.now();
-    const body = cards
-      ? `<details><summary>${esc(item.front)}${icon("next",18)}</summary><p>${esc(item.back)}</p></details>`
-      : `<label for="pick${i}"><time>${clock.format(item.start * 1000)} · ${expired ? "已过期" : (item.end-item.start)/60+" 分钟"}</time>${esc(item.title)}</label>`;
-    return `<div class="reviewPick"><label><input type="checkbox" id="pick${i}" value="${i}" aria-label="选择第 ${i+1} 项" ${expired ? "disabled" : "checked"}></label>${body}</div>`;
-  }).join("");
+  let order = items.map((_, i) => i);
   const actions = cards
     ? '<button data-save="txt">导出文本</button><button data-save="anki">Anki 牌组</button>'
     : (window.AtlasDevice?.editReview ? '<button data-save="event">打开日历</button>' : '') +
       '<button data-save="calendar">保存日历文件</button>';
   closeSheet();
+  const rowMarkup = i => {
+    const item = items[i], expired = !cards && item.start * 1000 <= Date.now();
+    const body = cards
+      ? `<details><summary>${esc(item.front)}${icon("next",18)}</summary><p>${esc(item.back)}</p></details>`
+      : `<label for="pick${i}"><time>${clock.format(item.start * 1000)} · ${expired ? "已过期" : (item.end-item.start)/60+" 分钟"}</time>${esc(item.title)}</label>`;
+    return `<div class="reviewPick"><label><input type="checkbox" id="pick${i}" value="${i}" aria-label="选择第 ${i+1} 项" ${expired ? "disabled" : "checked"}></label>${body}</div>`;
+  };
   sheet(cards ? "复习卡" : "复习日程 · 北京时间",
-    `<div class="reviewList">${rows}</div><div class="reviewActions">${actions}</div>`);
+    `<div class="reviewList">${order.map(rowMarkup).join("")}</div>${cards ? '<button type="button" class="reviewShuffle">重新洗牌</button>' : ""}<div class="reviewActions">${actions}</div>`);
   const panel = $(".sheet .panel");
   const buttons = panel.querySelectorAll("[data-save]");
   const selected = () => Array.from(panel.querySelectorAll("input:checked"), el => Number(el.value));
@@ -46,6 +54,17 @@ function reviewPreview(id, type) {
   }
   panel.querySelectorAll("input:disabled").forEach(el => el.dataset.expired = "1");
   panel.addEventListener("change", update);
+  panel.querySelector(".reviewShuffle")?.addEventListener("click", () => {
+    const selectedSet = new Set(selected());
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const list = panel.querySelector(".reviewList");
+    list.innerHTML = order.map(i => rowMarkup(i)).join("");
+    list.querySelectorAll("input[type=checkbox]").forEach(input => input.checked = selectedSet.has(Number(input.value)));
+    update();
+  });
   update();
   buttons.forEach(button => button.onclick = async () => {
     if (busy || !active()) return;
@@ -62,12 +81,19 @@ function reviewPreview(id, type) {
         return;
       }
       const ext = {anki:"apkg",txt:"txt",calendar:"ics"}[kind];
-      if (window.AtlasDevice?.saveReview) {
+      const filename = cards
+        ? (kind === "anki" ? "复习卡.apkg" : "复习卡.txt")
+        : "复习日程.ics";
+      if (window.AtlasDevice?.saveReviewNamed || window.AtlasDevice?.saveReview) {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let raw = "";
         for (const byte of bytes) raw += String.fromCharCode(byte);
-        if (active()) window.AtlasDevice.saveReview(ext, btoa(raw));
-      } else download(blob, "AtlasMind."+ext);
+        if (active()) {
+          if (typeof window.AtlasDevice.saveReviewNamed === "function")
+            window.AtlasDevice.saveReviewNamed(ext, btoa(raw), filename);
+          else window.AtlasDevice.saveReview(ext, btoa(raw));
+        }
+      } else download(blob, filename);
     } catch (error) {
       if (active()) toast(error.message);
     } finally {

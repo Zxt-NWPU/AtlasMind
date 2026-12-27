@@ -208,3 +208,17 @@
 @media (max-height:650px) {
   #app .atlasMap:is(.flightMap,.linear) .mapDock { max-height:33vh; }
 }
+
+/* Node reading details use the same readable text and touch targets as the sheet. */
+#app .nodeDetailSheet .nodeRecent { border-top:1px solid #e4e5e8; }
+#app .nodeDetailSheet .nodeRecent > summary,
+#app .nodeDetailSheet .nodeReadingRound summary {
+  min-height:44px; padding:10px 4px; font-size:1rem; cursor:pointer;
+}
+#app .nodeDetailSheet .nodeRecentBody,
+#app .nodeDetailSheet .nodeReadings { overflow-wrap:anywhere; min-width:0; }
+#app .nodeDetailSheet .nodeReadingRound {
+  padding:8px 4px; border-top:1px solid #e4e5e8; font-size:1rem;
+}
+#app .nodeDetailSheet .nodeReadingRound p { margin:4px 0; line-height:1.5; }
+#app .growthNodePair .mapEntry { margin:2px 0 8px; min-height:44px; }

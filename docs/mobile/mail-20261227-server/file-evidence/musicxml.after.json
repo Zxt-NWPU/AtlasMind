@@ -1,0 +1,33 @@
+{
+  "checked": 0,
+  "skipped": 4,
+  "differences": 0,
+  "examples": [],
+  "examples_total": 0,
+  "examples_truncated": 0,
+  "skipped_examples": [
+    {
+      "part": 1,
+      "bar_index": 1,
+      "reason": "没有可核对的时值"
+    },
+    {
+      "part": 1,
+      "bar_index": 2,
+      "reason": "弱起小节，按不完整小节跳过"
+    },
+    {
+      "part": 1,
+      "bar_index": 3,
+      "reason": "拍号格式无法判定"
+    },
+    {
+      "part": 1,
+      "bar_index": 4,
+      "reason": "缺少拍号时值，无法判定"
+    }
+  ],
+  "skipped_examples_total": 4,
+  "skipped_examples_truncated": 0,
+  "note": "单位为四分音符。序号从一开始。只看各声部组小节最大时间位置，无法验证每个声部、音高和演奏。弱起或不完整小节可有意缩短。"
+}

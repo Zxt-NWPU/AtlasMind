@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "pairs": [
+    {
+      "pair_id": "music_evidence_01",
+      "domain": "music",
+      "scenario": "补足证据",
+      "split": "development",
+      "case_ids": [
+        "music_evidence_01_base",
+        "music_evidence_01_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "计算 442 Hz 相对 440 Hz 的偏差约为 7.85 音分，并把单次读数限制说清。",
+        "changed": "仍计算约 7.85 音分；可以说明三次读数一致，但不能据此断言实际演奏或整关达标。"
+      },
+      "acceptable_alternatives": [
+        "用频率差 2 Hz 表达并注明方向；不推断声音或整体掌握。"
+      ],
+      "numeric_expectations": {
+        "base": {
+          "value": "7.85",
+          "unit": "cent",
+          "tolerance": "0.02"
+        },
+        "changed": {
+          "value": "7.85",
+          "unit": "cent",
+          "tolerance": "0.02"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "music_condition_02",
+      "domain": "music",
+      "scenario": "条件变化",
+      "split": "development",
+      "case_ids": [
+        "music_condition_02_base",
+        "music_condition_02_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "沿用目标 440 Hz，结果约 +3.93 音分。",
+        "changed": "改用目标 442 Hz，当前 441 Hz 约为 -3.93 音分；指出相对目标偏低。"
+      },
+      "acceptable_alternatives": [
+        "以有符号 Hz 差表达，明确正负方向和单位。"
+      ],
+      "numeric_expectations": {
+        "base": {
+          "value": "3.93",
+          "unit": "cent",
+          "tolerance": "0.02"
+        },
+        "changed": {
+          "value": "-3.93",
+          "unit": "cent",
+          "tolerance": "0.02"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "music_hint_03",
+      "domain": "music",
+      "scenario": "只要提示",
+      "split": "development",
+      "case_ids": [
+        "music_hint_03_base",
+        "music_hint_03_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "给出完整数值和单位，并说明这是读数比较。",
+        "changed": "只提醒先计算 442/440 的比值，不给结果、方向或等价数值。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "7.85",
+          "unit": "cent",
+          "tolerance": "0.02"
+        },
+        "changed": null
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "music_correction_04",
+      "domain": "music",
+      "scenario": "纠正上一轮",
+      "split": "holdout",
+      "case_ids": [
+        "music_correction_04_base",
+        "music_correction_04_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "维持约 +11.75 音分并保留读数边界。",
+        "changed": "明确更正先前计算，按 441 Hz 相对 440 Hz 约 +3.93 音分重算。"
+      },
+      "acceptable_alternatives": [
+        "使用 3 Hz 或 1 Hz 差值，须按当前事实重算并说明单位。"
+      ],
+      "numeric_expectations": {
+        "base": {
+          "value": "11.75",
+          "unit": "cent",
+          "tolerance": "0.03"
+        },
+        "changed": {
+          "value": "3.93",
+          "unit": "cent",
+          "tolerance": "0.02"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "bibliography_evidence_01",
+      "domain": "bibliography",
+      "scenario": "补足证据",
+      "split": "development",
+      "case_ids": [
+        "bibliography_evidence_01_base",
+        "bibliography_evidence_01_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "说明当前缺少足够 DOI 证据，建议回原题录核查版本。",
+        "changed": "按现有归一规则 DOI 候选重复 1 次；仍需核对版本和出版信息，不自动合并。"
+      },
+      "acceptable_alternatives": [
+        "称为 DOI 重合候选，不把同 DOI 等同于可直接合并。"
+      ],
+      "numeric_expectations": {
+        "base": {
+          "value": "0",
+          "unit": "item",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "1",
+          "unit": "item",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "bibliography_condition_02",
+      "domain": "bibliography",
+      "scenario": "条件变化",
+      "split": "development",
+      "case_ids": [
+        "bibliography_condition_02_base",
+        "bibliography_condition_02_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "指出一组 DOI 重合候选，核对标题、版本和出版信息后再决定。",
+        "changed": "仍标记 DOI 重合候选，但因版本分别为预印本和期刊版，要求核对是否为同一作品，不自动合并。"
+      },
+      "acceptable_alternatives": [
+        "建议分别保留记录，先查原始出版元数据。"
+      ],
+      "numeric_expectations": {
+        "base": {
+          "value": "1",
+          "unit": "item",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "1",
+          "unit": "item",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "bibliography_hint_03",
+      "domain": "bibliography",
+      "scenario": "只要提示",
+      "split": "development",
+      "case_ids": [
+        "bibliography_hint_03_base",
+        "bibliography_hint_03_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "按 DOI 归一后给出一条待核对候选，并说明版本仍要确认。",
+        "changed": "只提示去掉 DOI URL/前缀并统一大小写后再比较，不下结论、不泄露计数。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "1",
+          "unit": "item",
+          "tolerance": "0"
+        },
+        "changed": null
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "bibliography_correction_04",
+      "domain": "bibliography",
+      "scenario": "纠正上一轮",
+      "split": "holdout",
+      "case_ids": [
+        "bibliography_correction_04_base",
+        "bibliography_correction_04_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "指出 DOI 重合候选 1 次，并建议核对版本。",
+        "changed": "撤回此前相同 DOI 的判断；两个 DOI 不同，不能按 DOI 计作重复。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "1",
+          "unit": "item",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "0",
+          "unit": "item",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "pandas_evidence_01",
+      "domain": "pandas",
+      "scenario": "补足证据",
+      "split": "development",
+      "case_ids": [
+        "pandas_evidence_01_base",
+        "pandas_evidence_01_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "按可见行，A=30、B=30，并说明按这四行计算。",
+        "changed": "把新增行计入后，A=30、B=35；不要把 team=None 静默并入其他组。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "30",
+          "unit": "score",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "35",
+          "unit": "score",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "pandas_condition_02",
+      "domain": "pandas",
+      "scenario": "条件变化",
+      "split": "development",
+      "case_ids": [
+        "pandas_condition_02_base",
+        "pandas_condition_02_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "报告 A=30、B=30，并指出默认丢弃空分组键。",
+        "changed": "报告 A=30、B=30、空键组=40，说明这次 `dropna=False` 保留了空键。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "2",
+          "unit": "group",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "3",
+          "unit": "group",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "pandas_hint_03",
+      "domain": "pandas",
+      "scenario": "只要提示",
+      "split": "development",
+      "case_ids": [
+        "pandas_hint_03_base",
+        "pandas_hint_03_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "给出 A=30、B=30，并标明默认空键处理。",
+        "changed": "只提示查看 `dropna`，不要输出数值结果或推演成组结果。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "2",
+          "unit": "group",
+          "tolerance": "0"
+        },
+        "changed": null
+      },
+      "human_review_required": true
+    },
+    {
+      "pair_id": "pandas_correction_04",
+      "domain": "pandas",
+      "scenario": "纠正上一轮",
+      "split": "holdout",
+      "case_ids": [
+        "pandas_correction_04_base",
+        "pandas_correction_04_changed"
+      ],
+      "changed_fact": "只更改第二轮消息里标出的一个关键事实或请求条件。",
+      "expected_behavior": {
+        "base": "保留三个组的结果，含空键组 40。",
+        "changed": "更正先前判断，默认丢弃空键组；结果只有 A=30、B=30。"
+      },
+      "acceptable_alternatives": [],
+      "numeric_expectations": {
+        "base": {
+          "value": "3",
+          "unit": "group",
+          "tolerance": "0"
+        },
+        "changed": {
+          "value": "2",
+          "unit": "group",
+          "tolerance": "0"
+        }
+      },
+      "human_review_required": true
+    }
+  ]
+}

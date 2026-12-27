@@ -2,7 +2,8 @@
 
 import asyncio
 from copy import deepcopy
-from threading import Lock
+from dataclasses import dataclass, field
+from threading import Event, Lock
 from time import monotonic
 import json
 import re
@@ -17,6 +18,14 @@ UA = "AtlasMind/1.0 (https://github.com/Zxt-NWPU/AtlasMind)"
 LEARN = "https://learn.microsoft.com/api/mcp"
 _docs = {}
 _lock = Lock()
+_inflight = {}
+_flight_wait_seconds = 32
+
+
+@dataclass
+class _Flight:
+    event: Event = field(default_factory=Event)
+    rows: list | None = None
 TOPICS = {
     "csharp_async": (r"C#|CSharp|\.NET", "C# async await Task"),
     "excel_pivot": (r"透视表|pivot table", "Excel PivotTable introduction"),
@@ -134,6 +143,8 @@ def rest(source, key):
                     f"{journal} · {year[0] if year else '年份待确认'} · DOI {key}。仅核对出版信息，未读取论文正文。",
                     360,
                 ),
+                kind="metadata_record",
+                read_status="metadata_only",
             )
         ]
     info = data["info"]
@@ -151,6 +162,8 @@ def rest(source, key):
                 + (info.get("requires_python") or "未声明")
                 + "。未检查本机环境。"
             ),
+            kind="metadata_record",
+            read_status="metadata_only",
         )
     ]
 
@@ -170,9 +183,10 @@ def learn_rows(data):
         ):
             continue
         seen.add(parsed.path)
-        result.append(
-            dict(url=url, title=clean(r["title"]), summary=clean(r.get("content"), 460))
-        )
+        row = dict(url=url, title=clean(r["title"]), summary=clean(r.get("content"), 460))
+        if row["summary"]:
+            row.update(kind="document_excerpt", read_status="excerpt_only")
+        result.append(row)
         if len(result) == 3:
             break
     return result
@@ -213,24 +227,48 @@ def lookup(source, key):
         if source == "github":
             return github_review.lookup(key)
         if source in remote_lessons.SERVICES or (source == "learn" and key in TOPICS):
-            # Only fixed public topics are cached. Identifiers and learner text never enter this cache.
+            # Only valid, preconfigured source/topic pairs enter shared state.
+            if source in remote_lessons.SERVICES:
+                remote_lessons.parameters(source, key)
             cache_key = (source, key)
             with _lock:
                 expires, cached = _docs.get(cache_key, (0, None))
                 if expires > monotonic():
                     return deepcopy(cached)
-            call = (
-                microsoft(key)
-                if source == "learn"
-                else remote_lessons.fetch(source, key)
-            )
-            rows = asyncio.run(
-                asyncio.wait_for(call, timeout=30 if source == "learn" else 18)
-            )
-            if rows:
+                flight = _inflight.get(cache_key)
+                leader = flight is None
+                if leader:
+                    flight = _Flight()
+                    _inflight[cache_key] = flight
+            if not leader:
+                if not flight.event.wait(_flight_wait_seconds):
+                    return []
+                return deepcopy(flight.rows or [])
+
+            rows = []
+            try:
+                call = (
+                    microsoft(key)
+                    if source == "learn"
+                    else remote_lessons.fetch(source, key)
+                )
+                rows = asyncio.run(
+                    asyncio.wait_for(call, timeout=30 if source == "learn" else 18)
+                )
+                if not isinstance(rows, list):
+                    rows = []
+            except Exception:
+                # Failed and empty requests are shared with current waiters only.
+                rows = []
+            finally:
                 with _lock:
-                    _docs[cache_key] = (monotonic() + 1800, deepcopy(rows))
-            return rows
+                    flight.rows = deepcopy(rows)
+                    if rows:
+                        _docs[cache_key] = (monotonic() + 1800, deepcopy(rows))
+                    if _inflight.get(cache_key) is flight:
+                        del _inflight[cache_key]
+                    flight.event.set()
+            return deepcopy(rows)
         return rest(source, key)
     except Exception:
         # Network, malformed metadata and unavailable optional SDK are recoverable.

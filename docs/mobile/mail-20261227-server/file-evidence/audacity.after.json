@@ -1,0 +1,27 @@
+{
+  "points": 4,
+  "shortest_ms": "500.00",
+  "longest_ms": "500.00",
+  "longest_after": [
+    1,
+    2,
+    3
+  ],
+  "longest_pairs": [
+    {
+      "from_point": 1,
+      "to_point": 2
+    },
+    {
+      "from_point": 2,
+      "to_point": 3
+    },
+    {
+      "from_point": 3,
+      "to_point": 4
+    }
+  ],
+  "longest_count": 3,
+  "longest_truncated": 0,
+  "note": "点标签按文件顺序从一编号。最长间隔示例为点号区间。仅统计时间戳，不推断声音或演奏表现。"
+}
