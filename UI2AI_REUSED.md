@@ -31,8 +31,25 @@
 | ui-0183 | 弧形焦点画廊 | 登录肖像和教练广场滑动选人 | motion.js · gallery / discover.js | 仅参考 | MIT，允许商用，保留版权与许可 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0183/preview/manual.html) | ui-0184 环形滑廊显示更多、ui-0186 堆叠换卡集中看一张 |
 | ui-0197 | Sonner 堆叠弹窗 + Vaul 景深抽屉 | 附件和工具下拉关闭与背景景深 | motion.js · drawer / ui.js | 仅参考 | MIT，允许商用，保留版权与许可 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0197/preview/manual.html) | ui-0190 Motion 弹簧微交互与共享展开强调入口关联、ui-0191 Lenis 惯性阻尼平滑滚动画廊侧重长内容 |
 
+## 移动端 30 · 按钮交互
+
+以下位置相对于 `apps/reference/`。主操作、播放、选择区与普通行使用不同反馈。保留原本的双岛、地图手势和已有专用动画。附件保留真实选择器，录音波纹不表示音量，筛选保持单选且可再次点击取消。
+
+| 编号 | 组件 | 用途 | 项目位置 | 复用方式 | 许可与商用 | 预览 | 两个候选与差别 |
+|---|---|---|---|---|---|---|---|
+| ui-0377 | 挤压播放 | 专注计时、节拍器启停 | practice.js · actions.js release | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0377/preview/index.html) | ui-0389 果冻按钮回弹更强、ui-0385 波形拖动适合音频定位 |
+| ui-0378 | 涟漪面板 | 普通按钮、图标、列表和弹层的触点反馈 | actions.js ink · actions.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0378/preview/index.html) | ui-0375 磁力点阵强调距离、ui-0389 果冻按钮强调位移 |
+| ui-0389 | 果冻按钮 | 主操作轻微挤压回弹 | actions.js release | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0389/preview/index.html) | ui-0377 挤压播放强调纵向回弹、ui-0378 涟漪面板保留原轮廓 |
+| ui-0391 | 菜单变形 | 更多工具加号、面板关闭图标 | actions.css menuCross · .chatComposer | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0391/preview/index.html) | ui-0383 径向菜单展开选项、ui-0395 墨水开关强调状态 |
+| ui-0422 | 云端上传 | 附件入口分批上浮 | actions.css uploadLift · app.js chatAttachmentMenu | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0422/preview/index.html) | ui-0376 下载进度环显示比例、ui-0516 描边加载适合未知时长 |
+| ui-0423 | 拖入删除 | 删除私教的桶盖反馈，保留独立确认 | ui.js · actions.js release | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0423/preview/index.html) | ui-0378 涟漪面板弱化危险图形、ui-0389 果冻按钮强调回弹 |
+| ui-0430 | 语音脉冲 | 开始采集后的录音波纹 | media.js recordVoice · actions.css voicePulse | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0430/preview/index.html) | ui-0385 波形拖动适合回听、ui-0393 铃铛通知适合短提示 |
+| ui-0432 | 标签多选 | 能力筛选勾选与反选、时长切换 | discover.js chooseGuideTask · actions.css chipCheck | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0432/preview/index.html) | ui-0387 粘滞标签栏强调单选位移、ui-0380 拉伸开关适合独立选项 |
+| ui-0516 | 描边加载 | 登录、收藏和喜欢请求的等待反馈 | actions.js busy · actions.css actionChase | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0516/preview/index.html) | ui-0425 双弧旋转节省空间、ui-0535 线性加载突出进度 |
+| ui-0536 | 置顶 | 私教置顶与取消后的列表让位 | library.js manageCoach · actions.js reorder | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0536/preview/index.html) | ui-0540 拖动排序适合手动管理、ui-0538 侧栏收起强调侧向让位 |
+
 ## 许可及替换
 
 - [MIT 原文](apps/reference/island-MIT.txt) · Copyright (c) 2026 夏夏的AI灵感。源自 xiaxia-motion/xiaxia-motion-library 的 a590b58。双岛开合和开关对应 37-nav-split、26-switch-apple。原示例 0183、0197 所带 Outfit 字体未复制，后续如使用需保留 SIL OFL 1.1，禁止单独出售字体。
-- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0534 的 18 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
+- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0536 的 28 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
 - 打开 Gallery 按编号、名称、描述或标签检索，按类型筛选或勾选「只看可手动」。卡片打开后按左右方向键切换。点「＋ 添加」标记后从首页复制编号，或直接说“把 ui-0322 换成 ui-0317”。替换时重核许可并更新本表。

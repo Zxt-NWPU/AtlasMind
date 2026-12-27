@@ -19,6 +19,7 @@ async function speak(i, b) {
   stopAudio();
   if (stop) return;
   b.disabled = true;
+  b.setAttribute("aria-busy","true");
   const compact = b.closest(".replyActions");
   if (compact) {
     b.setAttribute("aria-label", "正在准备朗读");
@@ -49,6 +50,7 @@ async function speak(i, b) {
     toast(e.message);
   } finally {
     b.disabled = false;
+    b.removeAttribute("aria-busy");
   }
 }
 function download(blob, name) {
@@ -459,24 +461,42 @@ function uploadTools(includeRecording = true) {
       "",
     )}${includeRecording ? `<button onclick="recordVoice()">${icon("mic")}录音</button>` : ""}</div>`;
 }
+let voiceRequest = 0;
 async function recordVoice() {
+  const request = ++voiceRequest;
   const target = basket();
   closeSheet();
   if (!navigator.mediaDevices?.getUserMedia)
     return toast("当前环境无法录音，可上传 WAV");
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  if (target !== basket() || !$("#attached") || busy) {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    if (request === voiceRequest && target === basket()) toast("无法使用麦克风，请检查权限或上传录音");
+    return;
+  }
+  if (request !== voiceRequest || target !== basket() || !$("#attached") || busy || $(".sheet")) {
     stream.getTracks().forEach((t) => t.stop());
     return;
   }
-  const rec = new MediaRecorder(stream),
-    parts = [];
+  let rec;
+  try {
+    rec = new MediaRecorder(stream);
+    rec.start();
+  } catch {
+    stream.getTracks().forEach(t => t.stop());
+    toast("录音启动失败，请上传录音");
+    return;
+  }
+  const parts = [];
   let keep = false;
   sheet(
     "正在录音",
-    '<p id="duration">0:00</p><button class="primary" id="recordDone">完成录音</button>',
+    `<div class="recordLive"><i>${icon("mic",28)}</i><span id="duration">0:00</span></div>
+    <button class="primary" id="recordDone">${icon("ok",20)}完成录音</button>`,
   );
   const panel = $(".sheet");
+  const duration = panel.querySelector("#duration");
   const observer = new MutationObserver(() => {
     if (!panel.isConnected && rec.state !== "inactive") rec.stop();
   });
@@ -485,17 +505,24 @@ async function recordVoice() {
   const clock = setInterval(() => {
     seconds++;
     if (panel.isConnected)
-      $("#duration").textContent =
+      duration.textContent =
         Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   }, 1000);
-  const timer = setTimeout(() => $("#recordDone")?.click(), 119000);
+  const done = panel.querySelector("#recordDone");
+  const timer = setTimeout(() => { if (done.isConnected) done.click(); }, 119000);
   rec.ondataavailable = (e) => parts.push(e.data);
   rec.onstop = async () => {
     clearInterval(clock);
     clearTimeout(timer);
     observer.disconnect();
     stream.getTracks().forEach((t) => t.stop());
-    if (!keep) return;
+    if (!keep) {
+      if (panel.isConnected) {
+        closeSheet();
+        toast("录音已中断，请重新录制");
+      }
+      return;
+    }
     const ctx = new AudioContext({ sampleRate: 16000 });
     try {
       const decoded = await ctx.decodeAudioData(
@@ -534,9 +561,8 @@ async function recordVoice() {
       await ctx.close();
     }
   };
-  $("#recordDone").onclick = () => {
+  done.onclick = () => {
     keep = true;
     closeSheet();
   };
-  rec.start();
 }

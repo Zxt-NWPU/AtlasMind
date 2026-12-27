@@ -520,7 +520,7 @@ function focusClock() {
     "专注计时",
     `<div class="clockLab">${sticker(0, 75)}<strong id="elapsed" role="timer">05:00</strong>
  <div class="durationList">${[1, 5, 10, 25].map((x) => `<button data-mins="${x}">${x} 分钟</button>`).join("")}</div>
- <div class="nodeActions"><button class="lite" id="resetClock">重置</button><button class="primary" id="startClock">开始计时</button></div></div>`,
+ <div class="nodeActions"><button class="lite" id="resetClock">${icon("refresh",20)}重置</button><button class="primary" id="startClock">开始计时</button></div></div>`,
   );
   let mins = 5,
     remaining = 300000,
@@ -538,7 +538,7 @@ function focusClock() {
     if (seconds === 0) {
       clearInterval(interval);
       until = 0;
-      btn.textContent = "再练一次";
+      btn.innerHTML = icon("refresh",20) + "再练一次";
       toast("本轮计时结束");
     }
   }
@@ -546,7 +546,7 @@ function focusClock() {
     clearInterval(interval);
     until = 0;
     remaining = mins * 60000;
-    btn.textContent = "开始计时";
+    btn.innerHTML = icon("play",20) + "开始计时";
     draw();
     panel
       .querySelectorAll("[data-mins]")
@@ -567,13 +567,13 @@ function focusClock() {
       remaining = until - Date.now();
       until = 0;
       clearInterval(interval);
-      btn.textContent = "继续";
+      btn.innerHTML = icon("play",20) + "继续";
       draw();
       return;
     }
     if (remaining <= 0) reset();
     until = Date.now() + remaining;
-    btn.textContent = "暂停";
+    btn.innerHTML = icon("pause",20) + "暂停";
     interval = setInterval(() => {
       remaining = until - Date.now();
       draw();
@@ -595,10 +595,10 @@ function beatLab(chords = false) {
     `<div class="clockLab beatLab">${chords ? `<div class="chordCards">${chordChart("C", [0, 0, 0, 3], "A 弦 3 品")}${chordChart("Am", [2, 0, 0, 0], "G 弦 2 品")}</div><h3 id="measure">预备四拍，交替八小节</h3>` : sticker(1, 77)}
  <strong><span id="speed">60</span> <small>BPM</small></strong>
  <div class="beatDots"></div>
- <div class="bpmRow"><button aria-label="减速">−</button><input aria-label="节拍速度" type="range" min="35" max="200" value="60"><button aria-label="加速">＋</button></div>
+ <div class="bpmRow"><button aria-label="减速">${icon("minus",20)}</button><input aria-label="节拍速度" type="range" min="35" max="200" value="60"><button aria-label="加速">${icon("add",20)}</button></div>
  <div class="durationList">${chords ? [45, 60, 75].map((v) => `<button data-bpm="${v}">${v} BPM</button>`).join("") : [2, 3, 4, 6].map((n) => `<button data-beats="${n}">${n} 拍</button>`).join("")}</div>
  ${typeof navigator.vibrate === "function" ? '<button type="button" id="beatHaptic" aria-pressed="false">开启触觉节拍</button>' : ""}
- <button id="playBeat" class="primary">开始跟拍</button></div>`,
+ <button id="playBeat" class="primary">${icon("play",20)}开始跟拍</button></div>`,
   );
   let context,
     sequence = 0,
@@ -673,7 +673,7 @@ function beatLab(chords = false) {
             stop();
             panel.querySelector("#measure").textContent =
               "八小节结束，换弦时有没有停拍？";
-            play.textContent = "再练一次";
+            play.innerHTML = icon("refresh",20) + "再练一次";
           },
           Math.max(0, (next - context.currentTime) * 1000),
         );
@@ -728,7 +728,7 @@ function beatLab(chords = false) {
       measure(-1);
       panel.querySelector("#measure").textContent = "预备四拍，交替八小节";
     }
-    play.textContent = "开始跟拍";
+    play.innerHTML = icon("play",20) + "开始跟拍";
     beats();
   }
   play.onclick = async () => {
@@ -742,7 +742,7 @@ function beatLab(chords = false) {
       next = context.currentTime + 0.025;
       schedule();
       job = setInterval(schedule, 25);
-      play.textContent = "停止跟拍";
+      play.innerHTML = icon("stop",20) + "停止跟拍";
     } catch {
       stop();
       toast("无法播放节拍");

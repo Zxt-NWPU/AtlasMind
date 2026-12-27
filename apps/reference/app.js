@@ -174,13 +174,27 @@ function login(register = false) {
 }
 async function authenticate(e, reg) {
   e.preventDefault();
-  const r = await api(
-    "auth/" + (reg ? "register" : "login"),
-    Object.fromEntries(new FormData(e.target)),
-  );
-  token = localStorage.atlasToken = r.token;
-  await home();
-  await mapOpenLocation();
+  const form = e.target;
+  const button = form.querySelector(".primary");
+  if (button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    const r = await api(
+      "auth/" + (reg ? "register" : "login"),
+      Object.fromEntries(new FormData(form)),
+    );
+    if (!form.isConnected) return;
+    token = localStorage.atlasToken = r.token;
+    await home();
+    await mapOpenLocation();
+  } catch (error) {
+    if (form.isConnected || localStorage.atlasToken === token)
+      toast(error.message || "登录失败，请重试");
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
 }
 async function refresh() {
   const who = token;
@@ -713,7 +727,7 @@ function chatAttachmentMenu() {
   ];
   return `<div class="uploadTools">${items.filter(([, , kind]) => accepts(kind)).map(([symbol, label, kind]) =>
     `<button type="button" onclick="choose('${kind}')">${icon(symbol, 22)}${label}</button>`
-  ).join("")}${accepts("photo") ? `<button type="button" onclick="chatPhotoCapture()">${icon("photo", 22)}拍摄</button>` : ""}
+  ).join("")}${accepts("photo") ? `<button type="button" onclick="chatPhotoCapture()">${icon("camera", 22)}拍摄</button>` : ""}
     <button type="button" onclick="recordVoice()">${icon("mic", 22)}录音</button>
     ${typeof choosePracticeRecord === "function" ? `<button type="button" onclick="choosePracticeRecord()">${icon("quote",22)}引用练习记录</button>` : ""}</div>`;
 }

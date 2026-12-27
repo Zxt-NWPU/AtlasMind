@@ -105,6 +105,7 @@ async function toggleSave(i, button) {
     flag = !saved(s.history[i]),
     owner = account.name;
   button.disabled = true;
+  button.setAttribute("aria-busy","true");
   try {
     await api("coaches/" + id + "/bookmark", { turn, saved: flag });
     if (account?.name !== owner) return;
@@ -118,6 +119,7 @@ async function toggleSave(i, button) {
     if (label) label.textContent = flag ? "取消收藏" : "收藏";
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 }
 function dayKey(date) {

@@ -1,0 +1,135 @@
+/* DawnUI ui-0378/0391/0422/0423/0430/0432/0516
+   Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)
+   PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt */
+.actionInk {
+  position:fixed; overflow:hidden; pointer-events:none; contain:strict;
+  z-index:2147483600; color:rgb(62 92 202 / .115);
+}
+.actionInk i {position:absolute; border-radius:50%; background:currentColor}
+.actionInk[data-feedback=primary],.actionInk[data-feedback=play] {color:rgb(218 227 255 / .28)}
+.actionInk[data-feedback=danger] {color:rgb(223 52 66 / .16)}
+#app button .binLid {transform-origin:4px 6px}
+#app :is(button,summary) > svg[data-glyph] {transform-origin:center; flex-shrink:0}
+#app button:disabled {cursor:default}
+#app button:is([aria-busy=true],:has(> .actionWait)) {position:relative}
+#app button > svg.actionWait {
+  position:absolute; inset:0; width:100%; height:100%; padding:0;
+  border-radius:inherit; pointer-events:none; background:transparent; color:inherit;
+}
+.actionWait rect {width:calc(100% - 2px); height:calc(100% - 2px); rx:21px;
+  fill:none; stroke:currentColor; stroke-width:2px; stroke-linecap:round; stroke-dasharray:2 98}
+#app .atlasSheet .choice.danger,#app .removeRow button.danger {color:#b6293d;background:#fff1f2}
+#app .atlasSheet .choice[data-coach] {display:flex;align-items:center;gap:14px;padding:10px 14px;
+  border-radius:19px;margin-block:6px;min-height:60px;font-size:1.05rem;border:0}
+#app .choice[data-coach]:not(.danger) {color:var(--ink);background:var(--mist)}
+#app .choice[data-coach] svg {box-sizing:border-box;width:36px;height:36px;padding:7px;background:white;border-radius:13px}
+#app .choice[data-coach]:not(.danger) svg {color:var(--iris);rotate:22deg}
+#app .fixedThread .line svg {color:var(--iris);rotate:22deg}
+#app .removeRow button {min-height:50px;border-radius:26px;font-size:1rem}
+#app button[data-pback] {display:inline-flex;gap:5px;align-items:center;min-height:44px;border-radius:24px}
+#app .clockLab :is(#playBeat,#resetClock,#startClock),#app #recordDone {
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;
+  font-size:1rem;border-radius:28px
+}
+#app .clockLab .nodeActions {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px}
+#app .clockLab .nodeActions button {width:auto;padding:6px;min-width:0}
+#app .clockLab .durationList {display:flex;padding:4px;border-radius:26px;gap:2px;background:var(--mist)}
+#app .clockLab .durationList button {
+  flex:1 1 0;min-width:0;padding:5px 0;border-radius:24px;min-height:44px;
+  color:var(--dim);background:none;font-size:1rem;border:none
+}
+#app .clockLab .durationList button[aria-pressed=true] {
+  color:#32499c;background:white;box-shadow:0 2px 7px #223b7c20;font-weight:600
+}
+#app .recordLive {display:flex;align-items:center;justify-content:center;gap:24px;margin:36px 0 42px}
+#app .recordLive i {display:grid;place-items:center;position:relative;width:56px;height:56px;
+  border-radius:50%;background:#ffebef;color:#c63746}
+#app .recordLive #duration {font-size:2.1rem;font-weight:550;font-variant-numeric:tabular-nums}
+#app .atlasSheet .chatMenu .uploadTools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+#app .atlasSheet .chatMenu .uploadTools button {
+  --tone:#445ad0;--wash:#edf0ff;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:6px;background:transparent;border-radius:18px;
+  font-size:1rem;line-height:1.35;min-height:86px;min-width:0;padding:4px 0
+}
+#app .chatMenu .uploadTools button:has([data-glyph=folder]) {--tone:#a66209;--wash:#fff2d9}
+#app .chatMenu .uploadTools button:has([data-glyph=mic]) {--tone:#bc4055;--wash:#ffedf0}
+#app .chatMenu .uploadTools button:has([data-glyph=wave]) {--tone:#7042bd;--wash:#f2ecff}
+#app .chatMenu .uploadTools button:has([data-glyph=camera]) {--tone:#364257;--wash:#edf1f6}
+#app .chatMenu .uploadTools button:has([data-glyph=quote]) {--tone:#236797;--wash:#e7f4ff}
+#app .atlasSheet .chatMenu .uploadTools button svg {
+  box-sizing:border-box;border-radius:18px;color:var(--tone);background:var(--wash);width:54px;height:54px;padding:13px
+}
+#app .atlasSheet .chatMenu .uploadTools button:nth-child(7):last-child {
+  grid-column:1/-1;flex-direction:row;min-height:46px;background:var(--mist);border-radius:24px
+}
+#app .atlasSheet .chatMenu .uploadTools button:nth-child(7):last-child svg {width:34px;height:34px;padding:6px}
+#app .atlasSheet .chatMenuGrid {gap:9px}
+#app .atlasSheet .chatMenuGrid .chatMenuRow {min-height:48px;gap:9px;font-size:1rem}
+#app .chatComposer button:has([data-glyph=plusCircle]) {color:var(--ink);border-radius:50%}
+#app:has(.sheet .chatMenu) .chatComposer [data-glyph=plusCircle] {rotate:45deg}
+#app .guideTasks > div {display:flex;flex-wrap:wrap;gap:9px;margin-block:8px}
+#app .guideTasks button {
+  display:inline-flex;align-items:center;padding:10px 15px;min-height:44px;
+  border-radius:24px;background:var(--mist);font-size:1rem;color:var(--ink)
+}
+#app .guideTasks button[aria-pressed=true] {background:var(--ink);color:white}
+#app .guideTasks [aria-pressed=true]::before {
+  content:"";display:inline-block;width:10px;height:6px;border:solid currentColor;
+  border-width:0 0 2px 2px;rotate:-45deg;vertical-align:4px;margin-right:7px
+}
+#app .atlasSheet .tryQuiz .choice {padding:12px 16px;min-height:54px;border-radius:18px}
+#app .tryQuiz .choice.correct::before {content:"✓";margin-right:8px;font-weight:700}
+#app .tryQuiz .choice.miss::before {content:"×";margin-right:8px;font-weight:700}
+@media (prefers-reduced-motion:no-preference) {
+  #app :is(.durationList,.guideTasks,.filters,.chatMenuGrid,.tryQuiz) button {
+    transition:background-color .27s,color .27s,box-shadow .3s
+  }
+  #app .chatComposer [data-glyph=plusCircle] {transition:rotate .44s var(--spring)}
+  #app .atlasSheet .panel>.ic:first-of-type svg {animation:menuCross .5s var(--spring)}
+  #app .uploadTools button svg,#app .uploadTools button .attachGlyph {
+    animation:uploadLift .55s var(--spring) backwards;animation-delay:.08s
+  }
+  #app .uploadTools button:nth-child(3n+2) svg {animation-delay:.135s}
+  #app .uploadTools button:nth-child(3n) svg {animation-delay:.19s}
+  #app .recordLive i::before,#app .recordLive i::after {
+    content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid #ed8592;
+    animation:voicePulse 1.9s ease-out infinite;pointer-events:none
+  }
+  #app .recordLive i::after {animation-delay:-.95s}
+  #app :is(.dashboard,.clockLab) .durationList button[aria-pressed=true] {
+    position:relative;isolation:isolate;background:transparent;box-shadow:none
+  }
+  #app :is(.dashboard,.clockLab) .durationList button[aria-pressed=true]::before {
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+    background:white;box-shadow:0 2px 7px #223b7c20;pointer-events:none;
+    animation:durationSlide .43s var(--spring)
+  }
+  #app .guideTasks [aria-pressed=true]::before {animation:chipCheck .42s var(--spring)}
+  #app .tryQuiz .choice.correct,#app :is(#playBeat,#startClock) svg {animation:actionPop .46s var(--spring)}
+  #app .tryQuiz .choice.miss {animation:actionRetry .38s ease-out}
+  #app .actionWait rect {animation:actionChase 1.8s cubic-bezier(.45,.1,.55,.9) .2s infinite backwards}
+}
+@keyframes durationSlide {from {translate:var(--from-x,0px)} to {translate:0}}
+@keyframes menuCross {from {rotate:-45deg;scale:.76} 75% {rotate:6deg} to {rotate:0deg;scale:1}}
+@keyframes uploadLift {
+  0% {translate:0 10px;opacity:0;scale:.78}
+  55% {translate:0 -3px;opacity:1;scale:1.06}
+  100% {translate:0;scale:1}
+}
+@keyframes voicePulse {from {scale:1;opacity:.9} to {scale:1.75;opacity:0}}
+@keyframes actionPop {from {scale:.88} 58% {scale:1.04} to {scale:1}}
+@keyframes actionRetry {25% {translate:4px} 55% {translate:-3px} 80% {translate:1px}}
+@keyframes chipCheck {from {scale:.3;translate:-4px;opacity:0} to {scale:1;translate:0;opacity:1}}
+@keyframes actionChase {
+  0% {stroke-dasharray:2 98;stroke-dashoffset:0}
+  50% {stroke-dasharray:42 58;stroke-dashoffset:-18}
+  100% {stroke-dasharray:2 98;stroke-dashoffset:-100}
+}
+@media (prefers-reduced-motion:reduce) {
+  #app :is(button,summary,[role=button]):active {filter:brightness(.92)}
+  #app .actionWait rect {stroke-dasharray:20 5}
+}
+@media (max-width:355px) {
+  #app .atlasSheet .chatMenu .uploadTools button {font-size:1rem;overflow-wrap:anywhere}
+  #app .clockLab .durationList {display:grid;grid-template-columns:1fr 1fr;border-radius:20px}
+}
