@@ -194,3 +194,6 @@ Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动�
 实际打开[豆包 chooseMessageFile 官方文档](https://open.doubao.com/apps-plugin/docs/js-api/media/chooseMessageFile)，查看支持平台、会话文件选择、宿主确认与取消状态；再看[鸿蒙版豆包消息操作说明](https://tech.ifeng.com/c/8makV7YPiBo)，核对历史消息长按后朗读/复制以及消息页右上朗读入口。后者是凤凰网平台用户发布的文章，不代表当前所有豆包版本。取舍是引用和消息操作留在对应消息菜单，附件交付必须由用户在选择面板确认，取消不得清空对话草稿；历史分页继续按稳定消息 ID 定位，不将空状态或工具状态作为回答引用。没有把外部图片或素材复制进应用。
 
 390px 合成对话前后截图、测试步骤和性能样本见[对话与恢复报告](mail-20261227-conversation.md)。
+# 2026-12-27 23:20 后续地图批次
+
+动手前核对 [Google Maps Go 官方操作](https://support.google.com/maps/answer/7566112?hl=en) 的点选地图→底部详情、拖动/缩放/定位，以及 [NotebookLM 导图互动说明](https://support.google.com/gemininotebook/answer/16212283?hl=en) 的缩放/滚动、节点提问与总览。保留现有收展面板、节点切换和远山背景，仅调整复杂依赖的连线通道与层间避让；不修改公共组件样式。计划与验收见 [本轮报告](mail-20261227-next.md)。

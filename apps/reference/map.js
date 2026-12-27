@@ -730,6 +730,9 @@ function layout(focus, all) {
     if (nodes.has(id) && visible.has(id)) (groups[depth(id)] ??= []).push(id);
   }
   const rows = groups.filter(Boolean);
+  const ranks = new Map(rows.flatMap((row, i) => row.map(id => [id, i])));
+  const crossLayer = [...visible].some(id => parents(id).some(parent =>
+    ranks.has(parent) && ranks.get(id) - ranks.get(parent) > 1));
   // Stable barycentre ordering keeps siblings close without changing the route.
   function order(layers, adjacent) {
     const ranks = new Map();
@@ -750,10 +753,13 @@ function layout(focus, all) {
   order(rows, parents);
   const unit = Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1);
   const short = matchMedia("(max-height: 740px)").matches;
-  const gap = 16 * unit, rowGap = (short ? 22 : 32) * unit;
+  // Cross-layer links turn in the gaps and travel outside every node's label.
+  // Keep the familiar compact layout when there are no such dependencies.
+  const gap = 16 * unit, rowGap = (crossLayer ? 48 : short ? 22 : 32) * unit;
   const size = row => row.length === 1 ? 216 * unit : !all ?
     Math.min(168 * unit, Math.max(100 * unit, (Math.min(480, innerWidth) - 48 * unit - gap) / 2)) : 156 * unit;
-  const width = Math.max(...rows.map(row => (size(row) + gap) * row.length - gap + 48 * unit));
+  const gutter = (crossLayer ? 48 : 24) * unit;
+  const width = Math.max(...rows.map(row => (size(row) + gap) * row.length - gap + gutter * 2));
   const inset = 12 * unit;
   const canvas = document.createElement("canvas").getContext("2d");
   canvas.font = `600 ${16 * unit}px sans-serif`;
@@ -777,7 +783,7 @@ function layout(focus, all) {
     });
     top += height + rowGap;
   });
-  return { width, height: Math.max(1, top - rowGap + inset), points };
+  return { width, height: Math.max(1, top - rowGap + inset), points, unit };
 }
 
 const animatedMapCompletions = new Map();
@@ -789,7 +795,7 @@ function weakMapNode() {
   return ids.length ? ids[(ids.indexOf(mapFocus) + 1) % ids.length] : null;
 }
 function graphView(focus, all) {
-  const { width, height, points } = layout(focus, all);
+  const { width, height, points, unit } = layout(focus, all);
   const latest = s.history.at(-1);
   const trace = mapMode === "trace";
   let trails = "";
@@ -804,9 +810,10 @@ function graphView(focus, all) {
       if (!a) continue;
       const from = a.y + a.height, to = p.y - 6, mid = (from + to) / 2;
       const left = a.x < width / 2, lane = lanes[left ? 0 : 1]++ % 4;
-      const side = left ? 6 + lane * 6 : width - 6 - lane * 6;
+      const channel = (12 + lane * 6) * unit;
+      const side = left ? channel : width - channel;
       const path = p.row - a.row > 1
-        ? `M${a.x} ${from} C${a.x} ${from + 20} ${side} ${from + 10} ${side} ${from + 30} L${side} ${to - 24} C${side} ${to - 8} ${p.x} ${to - 18} ${p.x} ${to}`
+        ? `M${a.x} ${from} C${a.x} ${from + 20*unit} ${side} ${from + 10*unit} ${side} ${from + 30*unit} L${side} ${to - 24*unit} C${side} ${to - 8*unit} ${p.x} ${to - 18*unit} ${p.x} ${to}`
         : `M${a.x} ${from} C${a.x} ${mid} ${p.x} ${mid} ${p.x} ${to}`;
       edges += `<path d="${path}" data-from="${esc(parent)}" data-to="${esc(id)}" class="${trace || id === focus || parent === focus ? "linked" : s.done.includes(parent) ? "crossed" : ""}" marker-end="url(#arrow)"/>`;
       if ((trace || parent === focus || id === focus) && p.row < 84) {

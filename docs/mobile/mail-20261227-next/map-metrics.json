@@ -1,0 +1,56 @@
+[
+  {
+    "phase": "before",
+    "width": 320,
+    "font": 16,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": [
+      {
+        "from": "n0",
+        "to": "n9",
+        "node": "n8"
+      }
+    ]
+  },
+  {
+    "phase": "before",
+    "width": 390,
+    "font": 16,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": []
+  },
+  {
+    "phase": "before",
+    "width": 432,
+    "font": 20,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": []
+  },
+  {
+    "phase": "after",
+    "width": 320,
+    "font": 16,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": []
+  },
+  {
+    "phase": "after",
+    "width": 390,
+    "font": 16,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": []
+  },
+  {
+    "phase": "after",
+    "width": 432,
+    "font": 20,
+    "nodes": 40,
+    "edges": 43,
+    "collisions": []
+  }
+]
