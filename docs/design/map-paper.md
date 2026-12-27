@@ -1,8 +1,8 @@
-# 暖白纸纹背景
+# 暖白纸纹背景（历史误选，已替换）
 
-用户选择四张背景方案中的第三张。[所选效果图](map-paper-reference.png)用于核对暖白纸感和轻微中央留白；产品中的图标、状态、连线、标题和按钮仍由真实数据与前端绘制。
+上一轮将用户所指方案误判为暖白纸纹。此文件保留当时制作过程，当前实现已按用户给出的准确参考改为[浅蓝远山](map-landscape.md)。[所选效果图](map-paper-reference.png)用于核对暖白纸感和轻微中央留白；产品中的图标、状态、连线、标题和按钮仍由真实数据与前端绘制。
 
-最终素材为 [`apps/reference/map-paper.webp`](../../apps/reference/map-paper.webp)，1254×1254，约 1.03 MiB。采用内置 imagegen 生成独立、无文字的纸纹材质，再无损转换为 WebP，没有裁剪界面图片或把示意节点烘焙进背景。素材存放于仓库，可以离线加载。CSS 位于 [`map-paper.css`](../../apps/reference/map-paper.css)，底色、纹理与尺寸集中定义；缺图时保留暖白底色。
+最终素材为 [旧提交中的纸纹素材](https://github.com/Zxt-NWPU/AtlasMind/blob/573646504de7eb6b40e160af2dac09c371ddc26a/apps/reference/map-paper.webp)，1254×1254，约 1.03 MiB。采用内置 imagegen 生成独立、无文字的纸纹材质，再无损转换为 WebP，没有裁剪界面图片或把示意节点烘焙进背景。旧版素材当时存放于仓库；当前生产目录已移除该纹理。CSS 位于 [旧提交中的样式](https://github.com/Zxt-NWPU/AtlasMind/blob/573646504de7eb6b40e160af2dac09c371ddc26a/apps/reference/map-paper.css)，底色、纹理与尺寸集中定义；缺图时保留暖白底色。
 
 ## 生成提示词
 

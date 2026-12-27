@@ -1,8 +1,8 @@
 {
   "meta": {
     "name": "AtlasMind · Light Skill Tree",
-    "description": "Adapt the supplied dark skill-tree reference into the application's white and warm-gray chat palette, with the subsequently approved third warm-white paper background on the graph only. Values are implementation tokens, not measured pixels from the screenshot.",
-    "source_references": ["User-supplied SKILL TREE phone screenshot in this conversation", "docs/design/map-paper-reference.png", "apps/reference/mobile-ui.css", "apps/reference/conversation.css", "GitHub Issue #17"],
+    "description": "Adapt the supplied dark skill-tree reference into the application's white and warm-gray chat palette, with the user-corrected pale-blue misty mountain background on the graph only. Values are implementation tokens, not measured pixels from the screenshot.",
+    "source_references": ["User-supplied SKILL TREE phone screenshot in this conversation", "docs/design/map-landscape-reference.png", "apps/reference/mobile-ui.css", "apps/reference/conversation.css", "GitHub Issue #17"],
     "created_at": "2026-12-26"
   },
   "design_system": {
@@ -13,10 +13,10 @@
       "accent": {"hex": "#557D87", "role": "Restrained emphasis on the current learning path; never a full-page theme"},
       "neutral": {
         "scale": ["#FFFFFF", "#F6F5F4", "#EEECE9", "#D8D6D2", "#8B8986", "#6C7277", "#28272A"],
-        "usage": "Warm-white paper canvas, white panels and warm-gray controls, dark readable text; neutral routes remain visible without glow"
+        "usage": "Pale-blue mountain canvas, white panels and warm-gray controls, dark readable text; neutral routes remain visible without glow"
       },
       "semantic": {"success": "#557D87", "warning": "#8A6633", "error": "#A54747", "info": "#536B83"},
-      "surface": {"background": "#F6F3ED", "card": "#FFFFFF", "elevated": "#FFFFFF"},
+      "surface": {"background": "#F8FBFD", "card": "#FFFFFF", "elevated": "#FFFFFF"},
       "contrast_strategy": "Dark-on-light labels; readable solid route strokes beneath any glow; status also expressed by outline, badge and text"
     },
     "typography": {
@@ -54,7 +54,7 @@
     "elevation": {
       "shadow_style": "soft diffused, limited to selected/current nodes and the detail sheet",
       "levels": {"low": "0 2px 6px rgba(40,39,42,0.05)", "medium": "0 5px 16px rgba(40,39,42,0.08)", "high": "0 -6px 24px rgba(40,39,42,0.10)"},
-      "depth_cues": "A crisp foreground circle plus a subtle outer halo; flat, low-contrast warm paper remains behind the graph"
+      "depth_cues": "A crisp foreground circle plus a subtle outer halo; pale peripheral mountain layers remain behind the graph with white central reading space"
     },
     "iconography": {
       "style": "Ten universal monoline abstract symbols representing knowledge or capability units; node titles carry content semantics; each node keeps a stable symbol independently of title and learning status",
@@ -67,7 +67,7 @@
       "duration_scale": {"view": "234ms", "summary": "210ms", "locate": "294ms", "detail": "288ms", "zoom_button": "245ms"},
       "entrance_pattern": "Selection summary and view changes have dedicated short transitions; discrete locating animates from the current viewport",
       "exit_pattern": "Preserve the selected node and viewport when closing the detail sheet",
-      "philosophy": "Explicit motions use 1.2 times the previous durations. Drag, pinch and press respond immediately. New gestures interrupt locating; system reduced motion and manual still mode show the result immediately. The static paper texture never animates."
+      "philosophy": "Explicit motions use 1.2 times the previous durations. Drag, pinch and press respond immediately. New gestures interrupt locating; system reduced motion and manual still mode show the result immediately. The static mountain illustration never animates."
     },
     "components": {
       "button_style": "44px minimum touch targets, charcoal main action, warm-gray secondary controls, accessible icon names",
@@ -95,7 +95,7 @@
       "visual_weight_distribution": "Current node and its direct learning dependencies take priority",
       "focal_strategy": "Current node by halo and status badge; inspected node by crisp selection outline",
       "contrast_level": "Strong text contrast, restrained graphic contrast, controls stay clearly identifiable",
-      "texture_usage": "Approved third-option warm-white fine paper, local static tile; no dark grunge, animated noise or text baked into the material"
+      "texture_usage": "User-corrected pale-blue watercolor mountains entering from the sides, white center, local static asset; no warm paper or text baked into the material"
     },
     "composition": {
       "hierarchy_method": "Spatial separation, outline treatment, meaningful symbols and short labels",
@@ -108,7 +108,7 @@
       "photo_treatment": "No per-node photos; the screenshot appears to use line illustrations, with source authorship unknown",
       "illustration_style": "A family of ten original single-color geometric line symbols, shared optical size and stroke across every course and node",
       "graphic_elements": "Circular rims, content symbols, curved connections, separate corner status badges",
-      "pattern_usage": "Local map-paper.webp at a fixed 480px repeat size behind the real DOM/SVG graph, with a subtle white center wash",
+      "pattern_usage": "Local map-landscape.webp scaled to the graph bounds without repetition; real DOM/SVG graph remains in the foreground",
       "image_shape": "Centered 24–32px symbol within a circular node"
     },
     "interaction_feel": {
@@ -128,7 +128,7 @@
   },
   "visual_effects": {
     "overview": {"effect_intensity": "subtle-accent", "performance_tier": "lightweight", "fallback_strategy": "Static outlined nodes and solid edges; retain all labels and controls", "primary_technology": "SVG paths, CSS shadows and small vanilla-JS transitions"},
-    "background_effects": {"enabled": true, "type": "static warm-white paper", "description": "Approved third background option; local fine-paper texture only on the graph, white controls and panels; solid warm-white fallback when the image is unavailable", "technology": "CSS background with local WebP tile", "params": {"color_palette": ["#F6F3ED", "#FFFFFF"], "speed": 0, "density": 0, "opacity": 1, "blend_mode": "normal"}},
+    "background_effects": {"enabled": true, "type": "static pale-blue mountain illustration", "description": "User-provided pale-blue mountain reference; local background only on the graph, white controls and panels; pale cool-white fallback when the image is unavailable", "technology": "CSS background with local WebP illustration", "params": {"color_palette": ["#F8FBFD", "#FFFFFF"], "speed": 0, "density": 0, "opacity": 1, "blend_mode": "normal"}},
     "particle_systems": {"enabled": false, "type": "none", "description": "No ambient particles", "technology": "none", "params": {"count": 0, "shape": "none", "size_range": [0, 0], "movement_pattern": "none", "color_behavior": "none", "interaction": "none", "spawn_area": "none"}},
     "3d_elements": {"enabled": false, "type": "none", "description": "No 3D runtime is required", "technology": "none", "params": {"renderer": "none", "lighting": "none", "camera": "none", "materials": "none", "geometry": "none", "post_processing": ["none"], "interaction_model": "none"}},
     "shader_effects": {"enabled": false, "type": "none", "description": "No custom shaders", "technology": "none", "params": {"uniforms": {"enabled": false}, "vertex_manipulation": "none", "fragment_output": "none", "noise_type": "none", "distortion": "none"}},
@@ -143,6 +143,6 @@
     "glassmorphism_neumorphism": {"enabled": false, "style": "none", "params": {"blur_radius": "0px", "transparency": 1, "border_treatment": "solid light outline", "shadow_type": "subtle conventional shadow", "light_source_angle": "not applicable"}},
     "canvas_drawings": {"enabled": false, "type": "none", "description": "Use existing DOM and SVG graph, not a new canvas renderer", "technology": "none", "params": {"draw_method": "none", "animation_loop": "none", "color_scheme": "light", "responsiveness": "Existing graph viewport sizing", "interaction": "Existing graph gestures"}},
     "svg_animations": {"enabled": true, "type": "restrained route and node emphasis", "description": "Keep a crisp edge underneath a limited halo; optional one-shot route reveal or current-node pulse. These are proposed behaviors, not proven by the static source.", "params": {"animation_method": "CSS opacity and short transitions", "path_morphing": false, "stroke_animation": "Optional one-shot highlight after an explicit progress change; no continuous animation on all edges", "filter_effects": "Small optional glow on the current route only; static outline fallback"}},
-    "composite_notes": "Observed screenshot: dark textured canvas, small circular line-art medallions, fine cyan connections and localized glow. Final adaptation: approved warm-white paper canvas, white app controls, dark symbols, warm-gray inactive routes and restrained cool active route. The generated texture is a blank material, not a screenshot background. Screenshot colors/sizes are visual estimates and animation cannot be inferred as fact. Disable optional animation under prefers-reduced-motion or the existing manual still mode; limit effects to visible current context. Keep each content symbol stable when status changes; never use color or a fabricated progress ring as the only status signal."
+    "composite_notes": "Observed screenshot: dark textured canvas, small circular line-art medallions, fine cyan connections and localized glow. Final adaptation: approved pale-blue mountain canvas, white app controls, dark symbols, warm-gray inactive routes and restrained cool active route. The generated background is an independent blank landscape, not a screenshot background. Screenshot colors/sizes are visual estimates and animation cannot be inferred as fact. Disable optional animation under prefers-reduced-motion or the existing manual still mode; limit effects to visible current context. Keep each content symbol stable when status changes; never use color or a fabricated progress ring as the only status signal."
   }
 }
