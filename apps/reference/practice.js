@@ -226,6 +226,7 @@ function nodeLesson(id) {
     ${s.exercise && s.exercise.node !== id ? '<p class="ndMuted">手上的原题尚未结束</p>' : ""}
     ${nodeDetailButton(action, label, key, true)}
     ${nodeReadings(id)}
+    ${ctx.scope ? `<details class="nodeRecent"><summary>最近复测</summary><div class="nodeRecentBody"></div></details>` : ""}
     <div class="ndSections">
       ${l && (l.steps?.length || l.criteria?.length || l.example || l.pitfall) ? `<details><summary>步骤与达标条件</summary>${lessonSteps(l, true)}</details>` : ""}
       ${prereqs || gaps ? `<details><summary>先修与待巩固</summary>${prereqs}${gaps}</details>` : ""}
@@ -248,6 +249,10 @@ function nodeLesson(id) {
   const overlay = $(".sheet"), panel = overlay.querySelector(".panel");
   overlay.classList.add("nodeDetailSheet");
   ctx.overlay = overlay;
+  const recent = panel.querySelector(".nodeRecent");
+  if (recent) recent.ontoggle = () => {
+    if (recent.open) void loadNodeRecent(ctx, recent);
+  };
   overlay.nodeDetailOpener = opener;
   panel.setAttribute("aria-modal", "true");
   overlay.addEventListener("click", e => {
@@ -592,6 +597,7 @@ function beatLab(chords = false) {
  <div class="beatDots"></div>
  <div class="bpmRow"><button aria-label="减速">−</button><input aria-label="节拍速度" type="range" min="35" max="200" value="60"><button aria-label="加速">＋</button></div>
  <div class="durationList">${chords ? [45, 60, 75].map((v) => `<button data-bpm="${v}">${v} BPM</button>`).join("") : [2, 3, 4, 6].map((n) => `<button data-beats="${n}">${n} 拍</button>`).join("")}</div>
+ ${typeof navigator.vibrate === "function" ? '<button type="button" id="beatHaptic" aria-pressed="false">开启触觉节拍</button>' : ""}
  <button id="playBeat" class="primary">开始跟拍</button></div>`,
   );
   let context,
@@ -604,7 +610,14 @@ function beatLab(chords = false) {
   const dots = $(".beatDots"),
     speed = $(".bpmRow input"),
     panel = $(".beatLab"),
-    play = $("#playBeat");
+    play = $("#playBeat"),
+    haptic = $("#beatHaptic");
+  let hapticEnabled = false;
+  if (haptic) haptic.onclick = () => {
+    hapticEnabled = !hapticEnabled;
+    haptic.setAttribute("aria-pressed", String(hapticEnabled));
+    haptic.textContent = hapticEnabled ? "关闭触觉节拍" : "开启触觉节拍";
+  };
   const flashes = new Set();
   function beats() {
     tick = 0;
@@ -683,9 +696,17 @@ function beatLab(chords = false) {
         () => {
           flashes.delete(pulse);
           if (chords && position === 0) measure(bar);
-          [...dots.children].forEach((d, i) =>
-            d.classList.toggle("pulse", i === position),
-          );
+          const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+          const lowResource = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) ||
+            (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2);
+          [...dots.children].forEach((d, i) => {
+            const active = i === position;
+            d.classList.toggle("pulse", active);
+            if (reduced || lowResource) d.style.transform = "none";
+            else d.style.removeProperty("transform");
+          });
+          if (hapticEnabled && typeof navigator.vibrate === "function")
+            navigator.vibrate(position === 0 ? 28 : 14);
         },
         Math.max(0, (next - context.currentTime) * 1000),
       );
@@ -699,6 +720,7 @@ function beatLab(chords = false) {
     clearInterval(job);
     flashes.forEach(clearTimeout);
     flashes.clear();
+    if (hapticEnabled && typeof navigator.vibrate === "function") navigator.vibrate(0);
     context?.close();
     context = null;
     sequence = 0;
@@ -801,12 +823,89 @@ function growthLab() {
   const n = passedChallenges().length;
   return `<button class="growthHighlight" onclick="${n ? "achievements('growth')" : "lab()"}">${sticker(n ? 4 : 8, 38)}<span><b>${n ? "通过 " + n + " 次挑战" : "去训练室热身"}</b></span>${icon("next", 17)}</button>`;
 }
+// The endpoint filters by node and current scope. Never infer a pairing from
+// titles, timestamps or numerical differences in the browser.
+async function loadNodeRecent(ctx, details) {
+  const body = details.querySelector(".nodeRecentBody");
+  if (!body || body.dataset.loading || body.dataset.loaded) return;
+  const here = () => details.isConnected && nodeDetailValid(ctx) &&
+    ctx.overlay?.contains(details);
+  const render = items => {
+    const rows = items.filter(x => x && typeof x.turn_id === "string" && Array.isArray(x.readings));
+    body.innerHTML = rows.map(item => `<article class="nodeReadingRound">
+      ${item.readings.map(r => `<div><strong>${esc(r.title || "读数")}</strong>
+        <p>本次 ${esc(r.value ?? "")}</p>
+        ${r.pair && r.pair.previous != null && r.pair.current != null && r.pair.unit
+          ? `<p>上次 ${esc(r.pair.previous)} ${esc(r.pair.unit)} · 本次 ${esc(r.pair.current)} ${esc(r.pair.unit)}</p>` : ""}
+        ${r.method || r.boundary || r.record || r.pair?.previous_record || r.pair?.caution
+          ? `<details><summary>读数依据</summary>
+              ${r.record ? `<p>本次原始输入 · ${esc(r.record)}</p>` : ""}
+              ${r.pair?.previous_record ? `<p>上次原始输入 · ${esc(r.pair.previous_record)}</p>` : ""}
+              ${[r.method, r.boundary, r.pair?.caution].filter(Boolean).map(x => `<p>${esc(x)}</p>`).join("")}
+            </details>` : ""}
+      </div>`).join("")}
+      <button type="button" class="ndRow" data-reading-turn="${esc(item.turn_id)}">查看原消息 ${icon("next",17)}</button>
+    </article>`).join("") || "<p>暂无当前节点的复测读数</p>";
+    body.querySelectorAll("[data-reading-turn]").forEach(b => b.onclick = () => {
+      if (!here()) return;
+      const i = s.history.findIndex(r => r.id === b.dataset.readingTurn && r.focus === ctx.id && r.scope === ctx.scope);
+      if (i >= 0) visitTurn(i, b.dataset.readingTurn);
+      else toast("原消息尚未载入，请返回对话查找");
+    });
+    body.dataset.loaded = "1";
+  };
+  body.dataset.loading = "1";
+  body.textContent = "正在读取复测…";
+  try {
+    const data = await api("coaches/" + encodeURIComponent(ctx.coach) +
+      "/nodes/" + encodeURIComponent(ctx.id) + "/readings?limit=3");
+    if (!here()) return;
+    if (data.node !== ctx.id || data.revision !== ctx.revision || !Array.isArray(data.items)) {
+      body.textContent = "节点版本已变化，请重新查看节点。";
+      const retry = document.createElement("button");
+      retry.className = "ndRow"; retry.textContent = "重新查看节点";
+      retry.onclick = () => refreshNodeDetail(ctx, retry);
+      body.append(retry);
+      return;
+    }
+    render(data.items);
+  } catch (err) {
+    if (!here()) return;
+    if (err.status === 404) {
+      // Older servers may lack the route. Use only public, already loaded
+      // records with the exact node and scope. Never synthesize a pair.
+      const cached = (s.history || []).filter(r => r.focus === ctx.id && r.scope === ctx.scope &&
+        (!r.reference || r.reference.status === "active") && Array.isArray(r.readings) && r.readings.length)
+        .slice(-3).reverse().map(r => ({turn_id:r.id, readings:r.readings}));
+      if (cached.length) { render(cached); return; }
+    }
+    body.textContent = err.status === 404 ? "此版本暂无可读取的复测" : "无法读取复测，请检查网络。";
+    const retry = document.createElement("button");
+    retry.className = "ndRow"; retry.textContent = "重试读取";
+    retry.onclick = () => void loadNodeRecent(ctx, details);
+    body.append(retry);
+  } finally { delete body.dataset.loading; }
+}
+function nodeResourceUrl(r) {
+  if (!r || typeof r.title !== "string" || typeof r.url !== "string" ||
+      /[\s\\\u0000-\u001f\u007f]/.test(r.url)) return null;
+  try {
+    const url = new URL(r.url);
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(url.hostname) ||
+        /\.(local|internal|localhost)$/i.test(url.hostname) ||
+        (r.host && r.host.toLowerCase() !== url.hostname.toLowerCase())) return null;
+    return url.href;
+  } catch { return null; }
+}
 function nodeReadings(id) {
-  const rows = s.node_resources?.[id];
-  if (!Array.isArray(rows) || !rows.length) return "";
+  const rows = (Array.isArray(s.node_resources?.[id]) ? s.node_resources[id] : [])
+    .filter(r => nodeResourceUrl(r));
+  if (!rows.length) return !s.pending ? `<section class="nodeReadings" aria-label="节点资料">
+    <button type="button" class="ndRow" onclick="findMaterials('${id}')">${icon("globe",18)}找学习资料</button></section>` : "";
   const link = (r) => {
     const label = esc(r.title) + " · " + esc(r.host);
-    return `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}（在新窗口打开）"><span><b>${esc(r.title)}</b><span>${esc(r.host)}</span></span>${icon("external", 19)}</a>`;
+    return `<a href="${esc(nodeResourceUrl(r))}" target="_blank" rel="noopener noreferrer" aria-label="${label}（在新窗口打开）"><span><b>${esc(r.title)}</b><span>${esc(r.host || new URL(r.url).hostname)}</span></span>${icon("external", 19)}</a>`;
   };
   const hasTask = rows.some((r) => r.focus);
   const practice = !s.pending && !s.exercise;
@@ -814,9 +913,10 @@ function nodeReadings(id) {
   return `<section class="nodeReadings" aria-label="节点资料">
     ${link(rows[0])}
     <div class="readActions">
-      ${hasTask || rows.length > 1 ? `<details><summary>${title}</summary>
+      ${hasTask || rows.length > 1 || practice ? `<details><summary>${title}</summary>
         ${rows[0].focus ? `<p>${esc(rows[0].focus)}</p>` : ""}
         ${rows.slice(1).map((r,i) => link(r) + (r.focus && r.focus !== rows[i].focus ? `<p>${esc(r.focus)}</p>` : "")).join("")}
+        ${practice ? `<button type="button" onclick="findMaterials('${id}')">${icon("globe", 18)}查找更多资料</button>` : ""}
       </details>` : ""}
       ${practice ? `<button onclick="askNode('${id}',true)">${icon("play", 18)}跟着练</button>` : ""}
     </div></section>`;
@@ -837,17 +937,11 @@ function nodeMaterials(id, history) {
  ${refs.size ? `<details class="nodePast"><summary>学习资料 · ${refs.size}</summary>${[...refs.values()].map((x) => `<button onclick="closeSheet();sources(${x.i},${x.k})">${esc(x.title)}</button>`).join("")}</details>` : ""}
  <div class="studyTools">
  ${!note ? `<button onclick="editNote('${id}')">${icon("pen", 16)}写笔记</button>` : ""}
- ${!s.pending && online ? `<button onclick="findMaterials('${id}')">${icon("globe", 16)}找学习资料</button>` : ""}</div></div>`;
+ </div></div>`;
 }
 function findMaterials(id) {
-  closeSheet();
-  chat();
-  act(
-    "talk",
-    "请为「" + node(id).title + "」联网找两份可靠的学习资料，并给出具体练法。",
-    null,
-    id,
-  );
+  if (!online) return toast("请先打开联网，当前草稿仍保留");
+  return askNode(id, "materials");
 }
 function editNote(id) {
   const previous = s.notes?.[s.scopes?.[id]]?.text || "";

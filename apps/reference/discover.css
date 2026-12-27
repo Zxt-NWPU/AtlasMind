@@ -697,6 +697,11 @@ nav button.on svg {
 .beatDots i:first-child.pulse {
   background: #ff9149;
 }
+@media (prefers-reduced-motion: reduce) {
+  .beatDots i.pulse {
+    transform: none;
+  }
+}
 .panel .flashFace {
   display: block;
   text-align: center;

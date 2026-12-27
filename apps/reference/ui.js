@@ -93,6 +93,9 @@ const esc = (s) =>
 function page(body, nav = "") {
   // A full page replacement (e.g. visiting a previous answer from the map)
   // leaves the map. Only mapBack should restore a detached source page.
+  if (typeof conversationFlush === "function") conversationFlush();
+  if (typeof rememberInboxPosition === "function") rememberInboxPosition();
+  if (typeof releaseConversationOperation === "function") releaseConversationOperation();
   if (app.querySelector(".mapScreen")) mapCommit();
   app.innerHTML = body + nav;
 }
@@ -111,6 +114,7 @@ const nav = (i) =>
     .join("") +
   "</nav>";
 function sheet(title, html) {
+  const opener = document.activeElement;
   app.insertAdjacentHTML(
     "beforeend",
     '<div class="sheet" onclick="if(event.target===this)closeSheet()"><section class="panel" role="dialog" aria-label="' +
@@ -123,9 +127,13 @@ function sheet(title, html) {
       html +
       "</section></div>",
   );
+  const panel = $(".sheet:last-child");
+  if (panel) panel.returnFocus = opener;
 }
 function closeSheet() {
-  $(".sheet")?.remove();
+  const panel = $(".sheet"), opener = panel?.returnFocus;
+  panel?.remove();
+  if (opener?.isConnected && typeof opener.focus === "function") opener.focus({ preventScroll: true });
 }
 
 function sky() {

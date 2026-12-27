@@ -134,3 +134,27 @@
 实际查看用户本轮两张截图：一张是浏览器左靠的手机模拟页面，另一张是用户指定的浅蓝远山地图。采用后者的白色中部留白、四周淡蓝灰山岚、白色控件和深灰节点。使用内置 imagegen 生成独立空白山景素材，保留真实图层与十种本地图标，节点不烘焙进图片。CSS 与本地素材为 `map-landscape.css` 和 `map-landscape.webp`。
 
 桌面预览关闭 Chrome MCP 的窄设备视口模拟，使用应用已有的居中布局；手机仍使用实际 320–432px 视口验证。应用与节点详情面板均随页面居中，不增加偏移或改写触控坐标。记录和证据见[浅蓝远山适配](design/map-landscape.md)。
+
+### 邮件统一收尾 · 有界附件事实与逐项错误
+
+重新实际打开并查看 [Audacity 标签轨道](https://manual.audacityteam.org/man/label_tracks.html)的点/区域标签说明及逐标签定位步骤、[Google Drive 预览帮助](https://support.google.com/drive/answer/2423485?hl=en)的文件预览和关闭回原列表操作。复用附件原件按钮下的默认折叠核对结果：展开才显示服务器给出的点号、小节号或题录序号；弱起与无法判定显示跳过。使用明确来源范围区分目录、局部摘录和出版元数据；不从网址猜测已读全文。整批拒绝时在原托盘对应文件上显示具体错误，用户草稿和有效附件继续保留。实际协议与合成截图见 [本轮材料联调](mail-20261227-materials-final.md)。
+
+## 2026-12-27 附件、资料阅读与复习导出
+
+实际打开 [Audacity 标签轨道帮助](https://manual.audacityteam.org/man/label_tracks.html)，核对点标签与顺序导航；[W3C 图片教程](https://www.w3.org/WAI/tutorials/images/)说明功能图需要可辨名称；[Anki 学习手册](https://docs.ankiweb.net/studying.html)核对题面与答案分开显示；[Google Calendar 保存活动帮助](https://support.google.com/calendar/answer/72143?hl=en)核对保存是明确用户动作；[Google Drive 预览帮助](https://support.google.com/drive/answer/2423485?hl=en)核对预览能力按格式区分。外站只用于查看交互步骤，未复制图片或素材。项目保留本地附件顺序、分组序号、明确的导出动作和折叠题背。
+
+文件与阅读交互、范围差距和合成测试见[附件与复习报告](mail-20261227-map-learning.md)；跨会话与输入恢复由[对话与恢复报告](mail-20261227-conversation.md)记录。桌面 Chrome 视口、脚本接口替身和模拟文件选择器都不能代替 OPPO 真机系统桥接。
+
+## 2026-12-27 地图资料与学习回跳
+
+核对 [Google Maps 位置面板](https://support.google.com/maps/answer/7047426?hl=en)和 [Google Docs 链接详情](https://support.google.com/docs/answer/45893?hl=en)。地图保留选中位置，资料显示标题和域名，其他资料和读数按需展开。操作与测试见[地图与学习报告](mail-20261227-map-learning.md)。
+
+## 2026-12-27 今日练习与复习
+
+实际打开 [Duolingo 回看以前课程](https://blog.duolingo.com/how-to-review-lessons-on-duolingo/)与 [Practice tab](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)官方帮助，核对回看入口和纠错练习；打开 [Anki Study Now](https://docs.ankiweb.net/manual/studying) 核对先题面、后答案、再反馈。取舍是保留当前 task 的续练、到期复习和独立作答状态，不引入连胜/积分。审计与复现见[附件、资料及学习流程报告](mail-20261227-map-learning.md)。Chrome 的 AudioContext/振动替身不代表真机硬件时序。
+
+## 2026-12-27 对话、草稿和线程列表
+
+实际打开[豆包 chooseMessageFile 官方文档](https://open.doubao.com/apps-plugin/docs/js-api/media/chooseMessageFile)，查看支持平台、会话文件选择、宿主确认与取消状态；再看[鸿蒙版豆包消息操作说明](https://tech.ifeng.com/c/8makV7YPiBo)，核对历史消息长按后朗读/复制以及消息页右上朗读入口。后者是凤凰网平台用户发布的文章，不代表当前所有豆包版本。取舍是引用和消息操作留在对应消息菜单，附件交付必须由用户在选择面板确认，取消不得清空对话草稿；历史分页继续按稳定消息 ID 定位，不将空状态或工具状态作为回答引用。没有把外部图片或素材复制进应用。
+
+390px 合成对话前后截图、测试步骤和性能样本见[对话与恢复报告](mail-20261227-conversation.md)。

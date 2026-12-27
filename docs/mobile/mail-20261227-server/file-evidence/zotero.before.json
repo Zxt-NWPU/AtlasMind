@@ -1,0 +1,20 @@
+{
+  "count": 3,
+  "unresolved": 1,
+  "duplicate_occurrences": 1,
+  "examples": [
+    {
+      "title": "合成 A",
+      "doi": "10.1234/abc"
+    },
+    {
+      "title": "合成 B",
+      "doi": "10.1234/abc"
+    },
+    {
+      "title": "缺 DOI",
+      "doi": ""
+    }
+  ],
+  "note": "仅核对导出题录，缺 DOI 不代表文献无效。示例最多十项，不含私人笔记、作者、附件或全文。"
+}

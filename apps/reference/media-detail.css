@@ -1,0 +1,63 @@
+#app #attached:not(:empty) {
+  display:block; max-height:28dvh; overflow:auto; overscroll-behavior:contain;
+  padding:8px 12px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule);
+}
+#app .uploadGroup {
+  display:flex; align-items:stretch; flex-wrap:wrap; gap:6px 8px;
+  padding:6px 0; border-bottom:1px solid var(--rule);
+}
+#app .uploadGroup:last-child { border-bottom:0; }
+#app .uploadGroup > b { flex:0 0 100%; font-size:1rem; font-weight:600; color:var(--char); }
+#app .uploadGroup .upload {
+  flex:0 1 auto; min-width:0; max-width:100%; overflow-wrap:anywhere;
+  background:#f2f3f5; border-radius:12px;
+}
+#app .uploadGroup .upload > button:first-child {
+  max-width:min(250px, calc(100vw - 112px)); min-height:44px; gap:7px;
+  overflow-wrap:anywhere; white-space:normal;
+}
+#app .uploadGroup .upload span { white-space:normal; overflow-wrap:anywhere; }
+#app .uploadOrder {
+  flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center;
+  background:#e1e4e8; color:#32363b; font-size:1rem;
+}
+#app .uploadGroup .upload > .ic { min-width:44px; min-height:44px; }
+#app .uploadReview { display:grid; gap:10px; overflow-wrap:anywhere; font-size:1rem; }
+#app .uploadReview p { margin:4px 0; }
+#app .uploadReview label { display:flex; gap:10px; align-items:center; min-height:44px; }
+#app .uploadReview input { width:20px; height:20px; flex:none; }
+#app .uploadReview button { min-height:48px; padding:10px 18px; border-radius:24px; }
+#app .imagePreview { display:grid; gap:10px; min-width:0; }
+#app .imageViewport { max-height:48dvh; overflow:auto; overscroll-behavior:contain; text-align:center; }
+#app .imageViewport img { display:block; width:100%; max-width:none; height:auto; margin:auto; object-fit:contain; }
+#app .imageZoom { display:flex; align-items:center; justify-content:center; gap:18px; }
+#app .imageZoom button, #app .fileReadingPages button { min-width:48px; min-height:48px; border-radius:24px; background:#f0f1f3; }
+#app .fileReading { display:grid; grid-template-rows:minmax(140px, 48dvh) auto; gap:8px; min-width:0; }
+#app .fileReadingScroll { min-width:0; overflow:auto; overscroll-behavior:contain; padding:12px; border-radius:12px; background:#f4f5f6; }
+#app .fileReadingScroll p { margin:0 0 1em; line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap; font-size:1rem; }
+#app .fileReadingPages { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#app .fileReadingPages output { font-size:1rem; }
+#app .fileReadingPages button { min-width:90px; }
+#app .fileReadingPages button:disabled, #app .imageZoom button:disabled { opacity:.5; }
+#app .practiceRecordList { display:grid; gap:6px; }
+#app .practiceRecordList .practiceRecordRow { min-height:54px; }
+#app .reviewShuffle { min-height:44px; padding:8px 12px; border-radius:22px; background:#f0f1f3; }
+#app .readingExcerpt { border-top:1px solid var(--rule); }
+#app .readingExcerpt > summary { min-height:44px; display:flex; align-items:center; font-size:1rem; }
+#app .materialFacts { margin:4px 0 10px; color:var(--char); overflow-wrap:anywhere; }
+#app .materialFacts > summary { min-height:44px; display:flex; align-items:center; font-size:1rem; cursor:pointer; }
+#app .materialFacts p, #app .materialFacts li, #app .refList .sourceBoundary { font-size:1rem; line-height:1.6; }
+#app .materialFacts p { margin:6px 0; }
+#app .materialFacts ul { padding-left:22px; }
+#app .uploadGroup .uploadInvalid {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; flex-basis:100%;
+  outline:1px solid #985a40;
+}
+#app .uploadGroup .uploadInvalid > button:first-child { max-width:none; }
+#app .uploadError {
+  grid-column:1/-1; margin:0; padding:6px 10px 10px; min-width:0; max-width:100%;
+  font-size:1rem; line-height:1.5; color:#7a3d27;
+}
+@media (prefers-reduced-motion:reduce) {
+  #app .fileReading *, #app .imagePreview * { scroll-behavior:auto; transition:none; animation:none; }
+}

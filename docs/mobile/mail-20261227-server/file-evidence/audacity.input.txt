@@ -1,0 +1,4 @@
+0	0	private-tag
+0.50	0.50	private-tag
+1.00	1.00	private-tag
+1.50	1.50	private-tag

@@ -1,0 +1,42 @@
+{
+  "count": 3,
+  "unresolved": 1,
+  "duplicate_occurrences": 1,
+  "examples": [
+    {
+      "title": "合成 A",
+      "doi": "10.1234/abc"
+    },
+    {
+      "title": "合成 B",
+      "doi": "10.1234/abc"
+    },
+    {
+      "title": "缺 DOI",
+      "doi": ""
+    }
+  ],
+  "examples_total": 3,
+  "examples_truncated": 0,
+  "missing_doi": 1,
+  "invalid_doi": 0,
+  "duplicate_examples": [
+    {
+      "first_index": 1,
+      "duplicate_index": 2
+    }
+  ],
+  "duplicate_examples_total": 1,
+  "duplicate_examples_truncated": 0,
+  "missing_examples": [
+    {
+      "index": 3
+    }
+  ],
+  "missing_examples_total": 1,
+  "missing_examples_truncated": 0,
+  "invalid_examples": [],
+  "invalid_examples_total": 0,
+  "invalid_examples_truncated": 0,
+  "note": "仅核对导出题录。位置从一开始。示例每类最多八项。缺 DOI 不代表文献无效，不包含作者、附件、私人笔记或全文。"
+}

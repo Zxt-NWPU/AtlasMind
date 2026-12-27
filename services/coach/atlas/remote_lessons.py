@@ -195,6 +195,8 @@ def extract(service, key, raw):
                 title=topic.repo + " · 项目目录",
                 url="https://deepwiki.com/" + topic.repo,
                 summary="仅目录，未读源码。" + " / ".join(headings[:10])[:400],
+                kind="directory_entry",
+                read_status="listing_only",
             )
         ]
     rows = []
@@ -233,7 +235,8 @@ def extract(service, key, raw):
             continue
         title, excerpt = clean(header, 140), clean(summary, 420)
         if title and excerpt:
-            rows.append(dict(title=title, summary=excerpt, url=url))
+            rows.append(dict(title=title, summary=excerpt, url=url,
+                             kind="document_excerpt", read_status="excerpt_only"))
             seen.add(urlsplit(url).path)
         if len(rows) >= 3:
             break
