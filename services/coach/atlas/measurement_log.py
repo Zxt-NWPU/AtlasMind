@@ -3,7 +3,7 @@
 import re
 from unicodedata import normalize
 
-from . import instruments
+from . import instruments, dialogue
 from .domain import check
 
 
@@ -55,8 +55,10 @@ def compare(current, older):
 
 
 def prior(state, history, current, text, *, target=None, follow=False):
+    if dialogue.no_comparison(text):
+        return None
     if not follow and not re.search(
-        "上次|前一次|之前|复测|重测|再测|前后对照|上回", text
+        "上次|前一次|之前|复测|重测|再测|前后对照|上回|可比|两次能比", text
     ):
         return None
     node = target or state.get("current")

@@ -57,7 +57,7 @@ def from_file(key, report):
             return (
                 "contrast",
                 f"有 {report['duplicate_occurrences']} 次 DOI 重复出现。",
-                "在原题录里核对一组标题、版本和 DOI，先不删除，说明应否合并。",
+                "核对同号条目的版本和发布日期，遇到预印本、终稿或勘误先分别保留，不直接删除或合并。",
             )
         if report["unresolved"]:
             return (
@@ -78,6 +78,17 @@ def from_reading(key, entry):
     amount = Decimal(value["value"])
     pair = retest.comparison(entry)
     if key == "tuning":
+        if (
+            pair
+            and abs(amount) < abs(Decimal(pair["previous"]))
+            and abs(amount) <= 1
+            and amount
+        ):
+            return (
+                "isolate_variable",
+                "本次偏差缩小，已接近基准，但一次读数不能证明稳定。",
+                "停手不调弦，保持基准和拨弦位置再测一次，核对读数是否保持。",
+            )
         if pair and amount * Decimal(pair["previous"]) < 0:
             return (
                 "contrast",
@@ -88,7 +99,7 @@ def from_reading(key, entry):
             return (
                 "teach_back",
                 "当前显示精度内与目标一致。",
-                "保持同一目标再读一次，解释一次对准为什么不能证明稳定。",
+                "保持目标、拨弦位置和力度不变，停手后复拨一次，以第二个读数核对稳定性。",
             )
         return (
             "isolate_variable",

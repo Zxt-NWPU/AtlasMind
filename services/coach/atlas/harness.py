@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from .domain import Record, check
-from . import probes, fieldwork
+from . import probes, fieldwork, dialogue, skill_flow
 from .retrieval import rank_documents, terms
 from .skill_flow import Compose
 
@@ -148,6 +148,8 @@ LABS = {
 
 
 class Route(Record):
+    self_contained: bool = False
+    change: dialogue.Change | None = None
     intent: Literal["explore", "explain", "practice", "probe", "revise", "answer"]
     read_ref: int | None = Field(default=None, ge=1, strict=True)
     lab: Literal["paper", "pitch", "uke", "general"] | None = None
@@ -204,7 +206,7 @@ def plan(c, model, agent, data, activity):
             (
                 n["title"]
                 for n in (agent.state.get("plan") or {}).get("nodes", [])
-                if n["id"] == agent.state.get("current")
+                if n["id"] == agent.target
             ),
             None,
         ),
@@ -230,6 +232,12 @@ def plan(c, model, agent, data, activity):
     )
     activity("正在选择练法" if agent.workspace else "正在梳理目标")
     routing = ROUTER
+    if flow and data.get("responding"):
+        routing += dialogue.ROUTING
+        if agent.focused:
+            routing += "\n若仅凭最近一轮和本次原话或复算就能解答，输出 self_contained=true。需要查询资料、以前记录、讲授新课或调用其他功能时省略。直接核对作答时不要以反问代替答案。"
+    if data.get("checked_example"):
+        brief["checked_example"] = data["checked_example"]
     requested = [
         data.get("requested_source", {}),
         *data.get("requested_sources", {}).values(),
@@ -310,8 +318,37 @@ def plan(c, model, agent, data, activity):
     except (ValueError, TypeError, IndexError, KeyError):
         return dict(status="重新依据原话决定，调度建议无效")
     result = dict(intent=route.intent)
+    if agent.focused and route.self_contained:
+        result["self_contained"] = True
+    if flow and data.get("responding") and not agent.short_check:
+        change = dialogue.change(route.change, agent.message, flow)
+        if change:
+            result["change"] = change
+            agent.change = change
+            if change in ("correction", "condition", "hint"):
+                route.lab = None
+            if change == "hint":
+                flow["hint_only"] = True
+                route.instrument = route.probe = route.retest = None
+                route.also_measure = []
+                agent.instruments.clear()
+            if not (route.retest or route.probe or route.lab or agent.review_tools):
+                route.compose = skill_flow.adapt(flow, change, route.compose)
+    if (
+        agent.focused
+        and not flow.get("hint_only")
+        and not agent.short_check
+        and not route.instrument
+        and len(agent.instruments) == 1
+        and not agent.inline
+        and not agent.explicit_search
+        and route.intent in ("answer", "practice", "explain", "probe")
+    ):
+        # Keep the calculation available even when routing only chose a teaching method.
+        route.instrument = next(iter(agent.instruments))
     if (
         not route.retest
+        and not flow.get("hint_only")
         and len(agent.files) == 1
         and agent.target
         and route.intent in ("practice", "explain", "answer")

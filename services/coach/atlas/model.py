@@ -10,6 +10,7 @@ from pydantic import Field, ValidationError
 
 from . import (
     omni,
+    dialogue,
     coaching,
     adaptive,
     projects,
@@ -292,6 +293,8 @@ class Agent:
         self.review_tools = {}
         self.drafts = {}
         self.checked_reply = None
+        self.change = None
+        self.focused = False
         self.reads = 0
         self.writable = (
             t.command == "talk"
@@ -505,18 +508,28 @@ class Agent:
             check(key in self.instruments, "此项没有完整数据")
             entry = self.inline.get(key) or measurement_log.inspect(key, self.message)
             result = dict(entry["result"])
-            previous = entry.get("comparison") or measurement_log.prior(
-                self.state,
-                self.history,
-                entry,
-                self.message,
-                target=self.target,
-                follow=self.follow == key,
-            )
+            previous = entry.get("comparison")
+            if not previous and self.change not in ("correction", "condition"):
+                previous = measurement_log.prior(
+                    self.state,
+                    self.history,
+                    entry,
+                    self.message,
+                    target=self.target,
+                    follow=self.follow == key,
+                )
             if previous:
                 entry["comparison"] = previous
                 result["pair"] = retest.comparison(entry)
-            elif self.follow == key:
+            elif self.change == "correction" or dialogue.correction(self.message):
+                result["check_conditions"] = (
+                    "更正原记录或用户不希望比较，只用本次读数。"
+                )
+            elif (
+                self.follow == key
+                or self.change == "condition"
+                or re.search("可比|能比", self.message)
+            ):
                 result["check_conditions"] = (
                     "基准不同或无法对照，仅报告本次读数，不判断变化。"
                 )
@@ -847,6 +860,8 @@ class Agent:
             if self.retest_key in instruments.REGISTRY:
                 decision._readings["retest"] = self.retest_key
         decision._lesson_path = self.lesson_path
+        if decision._lesson_path and self.change:
+            decision._lesson_path["change"] = self.change
         if self.drafts:
             node = state["current"]
             decision._kit = dict(
@@ -1036,6 +1051,16 @@ def decide(s, t, profile, attachment=None):
     system += teaching.build(s, t, focus, data)
     if agent.matching:
         system += node_library.GUIDE
+    if (
+        agent.probing
+        and s.get("plan")
+        and not (t.quote_id or t.uploads or attachment or t.search or t.extend_route)
+        and dialogue.previous(s, agent.history, agent.target)
+        and dialogue.focused(t.text)
+        and not probes.pending(s, agent.history, agent.target)
+    ):
+        agent.probing = False
+        agent.focused = True
     if agent.probing:
         system += probes.GUIDE
         if question := probes.pending(s, agent.history, agent.target):
@@ -1206,6 +1231,16 @@ def decide(s, t, profile, attachment=None):
                 system += "\n" + instruments.PROMPT
                 system += " 多项指标可分别调用，先按本轮原始记录核对，再把结果用于练习或卡片。不要混用不同任务的分母。每个键只能调用一次。"
         if agent.flow:
+            prior = dialogue.previous(s, agent.history, agent.target)
+            if prior:
+                data["responding"] = True
+            system += "\n" + dialogue.instructions(prior, t.text) + dialogue.GUIDE
+            if not agent.flow.get("hint_only") and not (attachment or t.uploads):
+                if checked := dialogue.inspect(t.text):
+                    data["checked_example"] = checked
+                    agent.steps.append(
+                        "已核对标识符" if checked["kind"] == "doi" else "已复核分组键"
+                    )
             system += skill_flow.CONTINUATION
             if agent.flow.get("combine_requested"):
                 system += "\n学员明确指定了先后教法。本次给出教学指导前须先调用 compose_skills，steps 按用户要求排列，再只落实第一步。"
@@ -1309,6 +1344,7 @@ def decide(s, t, profile, attachment=None):
         ]
     messages = [dict(role="system", content=system), user]
     with client() as c:
+        feedback_only = False
         if guided:
             data["coaching_pass"] = harness.plan(
                 c, cfg["model"], agent, data, activity.get()
@@ -1326,6 +1362,45 @@ def decide(s, t, profile, attachment=None):
             else:
                 user["content"] = dump(data)
             activity.get()("正在核对练习要求")
+            plan = data["coaching_pass"]
+            if (
+                agent.focused
+                and agent.teaching_flow
+                and context
+                and context[-1].get("user") == agent.history[-1].get("user")
+                and context[-1].get("reply") == agent.history[-1].get("reply")
+                and not (
+                    agent.lab
+                    or agent.review_tools
+                    or agent.sources
+                    or agent.full_measurement
+                    or agent.instruments
+                    or agent.teaching_flow.get("combine_requested")
+                    or agent.teaching_flow.get("sample_limits")
+                    or agent.inline
+                    or data.get("requested_source")
+                    or data.get("requested_sources")
+                    or plan.get("retry")
+                    or plan.get("original")
+                    or plan.get("attempts")
+                    or plan.get("materials")
+                    or plan.get("public_records")
+                )
+                and plan.get("intent") in ("answer", "explain", "practice", "probe")
+                and (
+                    plan.get("self_contained")
+                    or agent.readings
+                    or data.get("checked_example")
+                    or agent.teaching_flow.get("hint_only")
+                )
+            ):
+                brief, payload = dialogue.feedback(context[-1], t.text, data, plan)
+                messages = [
+                    dict(role="system", content=brief),
+                    dict(role="user", content=dump(payload)),
+                ]
+                feedback_only = True
+                agent.writable = False
         repaired = False
         repaired_staged = False
         finalize_only = False
@@ -1346,7 +1421,9 @@ def decide(s, t, profile, attachment=None):
             )
             names = (
                 agent.available()
-                if not finalize_only and step < 5 and agent.count < 10
+                if not (finalize_only or feedback_only)
+                and step < 5
+                and agent.count < 10
                 else []
             )
             if t.search and not agent.searches and names:
@@ -1366,7 +1443,16 @@ def decide(s, t, profile, attachment=None):
             calls = message.get("tool_calls")
             if not calls:
                 try:
-                    return agent.finish(json.loads(message["content"] or "{}"), s, t)
+                    obj = json.loads(message["content"] or "{}")
+                    if feedback_only:
+                        check(
+                            isinstance(obj, dict)
+                            and isinstance(obj.get("reply"), str)
+                            and obj["reply"].strip(),
+                            "请给出本次反馈",
+                        )
+                        obj = dict(action="teach", reply=obj["reply"])
+                    return agent.finish(obj, s, t)
                 except ValueError as error:
                     if step >= 5 or agent.failed:
                         raise

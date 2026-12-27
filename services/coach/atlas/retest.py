@@ -5,7 +5,7 @@ from decimal import Decimal
 import re
 from unicodedata import normalize
 
-from . import instruments, measurement_log
+from . import instruments, measurement_log, dialogue
 from .domain import check
 
 
@@ -45,6 +45,7 @@ def paired(text):
         return None
     if (
         tuple(m[1] for m in marks) not in _ORDERS
+        or dialogue.no_comparison(body)
         or _UNCERTAIN.search(body)
         or re.search(r"\d|#[a-fA-F0-9]", body[: marks[0].start()])
     ):
@@ -74,6 +75,7 @@ def follow_method(state, history, node, text):
         not history
         or history[-1] is not state["history"][-1]
         or _UNCERTAIN.search(text)
+        or dialogue.no_comparison(text)
     ):
         return None
     log = history[-1].get("_readings") or {}

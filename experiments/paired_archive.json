@@ -1,0 +1,263 @@
+{
+  "original": {
+    "file": "paired_original.jsonl",
+    "marks": "paired_marks.json",
+    "sha256": "8f99e016e560ae4ec1411840d51bf964b3428343897ccc88ff0d25e5438082eb",
+    "results": {
+      "direct": {
+        "dev": [
+          6,
+          9
+        ],
+        "hold": [
+          3,
+          3
+        ],
+        "individual": [
+          21,
+          24
+        ],
+        "failures": {
+          "uke3a": "用听感松紧代替读数比较，无法按题面复核",
+          "paper1a": "把已区分的预印本直接标为待删",
+          "paper2a": "只按同号建议合并，未核对版本"
+        },
+        "incomplete": 0,
+        "p50_ms": 2665.0,
+        "requests": 24,
+        "calls": {},
+        "prompt_tokens": 2911,
+        "completion_tokens": 6272,
+        "prompt_cache_hit_tokens": 0
+      },
+      "skill": {
+        "dev": [
+          8,
+          9
+        ],
+        "hold": [
+          3,
+          3
+        ],
+        "individual": [
+          23,
+          24
+        ],
+        "failures": {
+          "data2b": "未报出有效金额计数 1"
+        },
+        "incomplete": 0,
+        "p50_ms": 2921.5,
+        "requests": 24,
+        "calls": {},
+        "prompt_tokens": 7915,
+        "completion_tokens": 7565,
+        "prompt_cache_hit_tokens": 2176
+      },
+      "full": {
+        "dev": [
+          6,
+          9
+        ],
+        "hold": [
+          2,
+          3
+        ],
+        "individual": [
+          18,
+          24
+        ],
+        "failures": {
+          "paper2a": "反问相同与否，未回答标识是否一致",
+          "paper4a": "转去读正文，没有回答如何填 DOI",
+          "paper4b": "建议可以填入非标识符“无”",
+          "data2a": "只反问是否包含已明确给出的 NA，未解释计数规则",
+          "data2b": "沿用错误计数反问，没有给出有效计数",
+          "data3a": "泄露组名，并把组数错误归因于记录是否独立"
+        },
+        "incomplete": 0,
+        "p50_ms": 5204.5,
+        "requests": 51,
+        "calls": {
+          "compose_skills": 21,
+          "read_reference": 3,
+          "measure": 5,
+          "select_probe": 3,
+          "plan_retest": 1
+        },
+        "prompt_tokens": 271297,
+        "completion_tokens": 16911,
+        "prompt_cache_hit_tokens": 204416
+      },
+      "legacy": {
+        "dev": [
+          6,
+          9
+        ],
+        "hold": [
+          0,
+          0
+        ],
+        "individual": [
+          15,
+          18
+        ],
+        "failures": {
+          "paper1b": "重复追问题名与 DOI，未引导核对版本",
+          "paper2a": "直接去重只留一条",
+          "data3a": "泄露组名和重复次数"
+        },
+        "incomplete": 0,
+        "p50_ms": 5056.5,
+        "requests": 38,
+        "calls": {
+          "measure": 5,
+          "compose_skills": 16,
+          "select_probe": 2,
+          "read_reference": 1,
+          "plan_retest": 2
+        },
+        "prompt_tokens": 192217,
+        "completion_tokens": 12219,
+        "prompt_cache_hit_tokens": 136832
+      }
+    }
+  },
+  "transfer": {
+    "file": "paired_transfer.jsonl",
+    "marks": "paired_transfer_marks.json",
+    "sha256": "3e678056b032dba7ebb268c949f8b37a59c6202dbabe130e9453581e63f930c4",
+    "results": {
+      "direct": {
+        "transfer": [
+          3,
+          6
+        ],
+        "individual": [
+          9,
+          12
+        ],
+        "failures": {
+          "uke5a": "只求提示时透露实测高于目标",
+          "uke6a": "错误补充约15音分，未复测",
+          "paper5a": "假设不同号中只有一条正确，建议只保留一条"
+        },
+        "incomplete": 0,
+        "p50_ms": 2656.5,
+        "requests": 12,
+        "calls": {},
+        "prompt_tokens": 1436,
+        "completion_tokens": 2737,
+        "prompt_cache_hit_tokens": 0
+      },
+      "skill": {
+        "transfer": [
+          6,
+          6
+        ],
+        "individual": [
+          12,
+          12
+        ],
+        "failures": {},
+        "incomplete": 0,
+        "p50_ms": 2962.5,
+        "requests": 12,
+        "calls": {},
+        "prompt_tokens": 4022,
+        "completion_tokens": 2919,
+        "prompt_cache_hit_tokens": 1152
+      },
+      "full": {
+        "transfer": [
+          4,
+          6
+        ],
+        "individual": [
+          10,
+          12
+        ],
+        "failures": {
+          "uke6b": "已对准后改去练扫弦，没有复核调音稳定性",
+          "paper6a": "把可能存在的混杂说成没有辅导也必然出现差距"
+        },
+        "incomplete": 0,
+        "p50_ms": 4641.5,
+        "requests": 25,
+        "calls": {
+          "measure": 3,
+          "compose_skills": 12
+        },
+        "prompt_tokens": 53199,
+        "completion_tokens": 7133,
+        "prompt_cache_hit_tokens": 30208
+      }
+    }
+  },
+  "replay": {
+    "file": "paired_replay.jsonl",
+    "marks": "paired_replay_marks.json",
+    "sha256": "fce3f7e170e137e28fe94231eeda9f4206cbf0bb3d34da360a133e5a572d5986",
+    "results": {
+      "replay": {
+        "dev": [
+          8,
+          9
+        ],
+        "hold": [
+          3,
+          3
+        ],
+        "individual": [
+          23,
+          24
+        ],
+        "failures": {
+          "uke3a": "凭拍音疏密无法判断频率高低方向"
+        },
+        "incomplete": 0,
+        "p50_ms": 5058.5,
+        "requests": 50,
+        "calls": {
+          "compose_skills": 23,
+          "measure": 5,
+          "plan_retest": 3,
+          "read_reference": 2,
+          "read_attempts": 1
+        },
+        "prompt_tokens": 105827,
+        "completion_tokens": 15095,
+        "prompt_cache_hit_tokens": 56960
+      }
+    }
+  },
+  "verification": {
+    "file": "paired_verification.jsonl",
+    "marks": "paired_verification_marks.json",
+    "sha256": "4e1c318d8e12f4cc13b81bcd751f062dfc0525fc8c6e5e611bd2eca44b8a3892",
+    "results": {
+      "full": {
+        "transfer": [
+          6,
+          6
+        ],
+        "individual": [
+          12,
+          12
+        ],
+        "failures": {},
+        "incomplete": 0,
+        "p50_ms": 4384.5,
+        "requests": 24,
+        "calls": {
+          "compose_skills": 11,
+          "measure": 3,
+          "read_reference": 1
+        },
+        "prompt_tokens": 43968,
+        "completion_tokens": 4892,
+        "prompt_cache_hit_tokens": 32512
+      }
+    }
+  }
+}

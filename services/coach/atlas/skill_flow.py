@@ -271,6 +271,36 @@ def recent_pattern(state, target):
     return rows
 
 
+def adapt(flow, change, proposed=None):
+    """Keep explicit teaching orders. A new condition invalidates a queued continuation."""
+    if not change or flow.get("required") or flow.get("combine_requested"):
+        return proposed
+    if proposed and change == "addition":
+        return proposed
+    choices = {
+        "correction": ["observe", "teach_back"],
+        "condition": ["isolate_variable", "contrast"],
+        "blocked": ["scaffold", "contrast", "observe"],
+        "hint": ["observe", "scaffold"],
+        "addition": ["teach_back"],
+    }[change]
+    previous = flow.get("previous") or {}
+    usable = [
+        s
+        for s in choices
+        if s in flow["allowed"]
+        and not (change == "blocked" and previous.get("attempted") == s)
+    ]
+    if (
+        proposed
+        and proposed.signal == "new"
+        and proposed.steps[0] in usable
+        and not ("transfer" in proposed.steps and change in ("blocked", "hint"))
+    ):
+        return proposed
+    return Compose(steps=usable[:2]) if usable else None
+
+
 def compile_steps(flow, selection, message=""):
     steps = selection.steps
     check(len(set(steps)) == len(steps), "同一教法本轮只选一次")
