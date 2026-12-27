@@ -81,6 +81,9 @@ def check(page, base):
         facts.wait_for()
         assert not facts.get_attribute("open")
         facts.locator("summary").click()
+        # The opened content can enter the viewport on the following layout
+        # frame. Verify the actual last result row before reading innerText.
+        facts.locator("li").last.wait_for(state="visible")
         public = request.get(path, headers=headers).json()
         row = public["history"][-1]
         assert public["revision"] == n

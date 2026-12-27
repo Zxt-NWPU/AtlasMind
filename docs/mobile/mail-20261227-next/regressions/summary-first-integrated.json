@@ -1,0 +1,57 @@
+[
+  {
+    "script": "browser_button_motion.py",
+    "exit": 0,
+    "tail": "Passed button interactions 320\nPassed button interactions 390\nPassed button interactions 430\n"
+  },
+  {
+    "script": "browser_atlas_motion.py",
+    "exit": 0,
+    "tail": "Passed 320\nPassed 390\nPassed 430\n"
+  },
+  {
+    "script": "browser_mail_next_map.py",
+    "exit": 0,
+    "tail": "[{\"phase\": \"before\", \"width\": 320, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": [{\"from\": \"n0\", \"to\": \"n9\", \"node\": \"n8\"}]}, {\"phase\": \"before\", \"width\": 390, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"before\", \"width\": 432, \"font\": 20, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 320, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 390, \"font\": 16, \"nodes\": 40, \"edges\": 43, \"collisions\": []}, {\"phase\": \"after\", \"width\": 432, \"font\": 20, \"nodes\": 40, \"edges\": 43, \"collisions\": []}]\nMail next map passed\n"
+  },
+  {
+    "script": "browser_mail_next_files.py",
+    "exit": 0,
+    "tail": "{\"asr_attempts\": 2, \"turn_posts\": 2, \"same_request\": true, \"teaching_calls\": 1, \"history_turns\": 1, \"automatic_resend\": false}\nMail next files passed\n"
+  },
+  {
+    "script": "browser_map.py",
+    "exit": 0,
+    "tail": "Browser map passed\n"
+  },
+  {
+    "script": "browser_issue17_details.py",
+    "exit": 0,
+    "tail": "PASS: live panel 288ms, observed 240ms after inspection; section 24 sampled sizes; system/manual still and interruption\nPASS: five states, prerequisites, history/back, draft and attachment, stale/removed/offline, 320/360/390/432 at 125%, read-only preview and scripted review\n"
+  },
+  {
+    "script": "browser_issue17_navigation.py",
+    "exit": 0,
+    "tail": "Issue 17 navigation checks passed\n"
+  },
+  {
+    "script": "browser_study.py",
+    "exit": 0,
+    "tail": "Study browser checks passed\n"
+  },
+  {
+    "script": "browser_mail_conversation.py",
+    "exit": 0,
+    "tail": "#19 synthetic API, pagination, source focus, drafts and widths passed; model calls 61\n"
+  },
+  {
+    "script": "browser_public_materials.py",
+    "exit": 1,
+    "tail": "Traceback (most recent call last):\n  File \"<string>\", line 19, in <module>\n  File \"D:\\Python310\\lib\\runpy.py\", line 289, in run_path\n    return _run_module_code(code, init_globals, run_name,\n  File \"D:\\Python310\\lib\\runpy.py\", line 96, in _run_module_code\n    _run_code(code, mod_globals, init_globals,\n  File \"D:\\Python310\\lib\\runpy.py\", line 86, in _run_code\n    exec(code, run_globals)\n  File \"D:\\Code\\软创\\AtlasMind\\tests\\browser_public_materials.py\", line 169, in <module>\n    check(browser.new_page(viewport={\"width\": 390, \"height\": 820}, reduced_motion=\"reduce\"),\n  File \"D:\\Code\\软创\\AtlasMind\\tests\\browser_public_materials.py\", line 99, in check\n    assert \"第 2 条与第 1 条 DOI 相同\" in rendered and \"第 3 条缺少 DOI\" in rendered\nAssertionError\n"
+  },
+  {
+    "script": "browser_flow.py",
+    "exit": 0,
+    "tail": "Browser flow passed\n"
+  }
+]

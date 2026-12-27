@@ -482,7 +482,10 @@ def plan(c, model, agent, data, activity):
                 dict(name="compose_skills", arguments=route.compose.model_dump_json()),
             )
         except ValueError:
-            local = skill_flow.fallback(agent.flow, agent.change) if agent.flow else None
+            local = (
+                skill_flow.fallback(agent.flow, agent.change)
+                if agent.flow and agent.count < 10 else None
+            )
             if local:
                 result["plan"] = agent.run(c, dict(
                     name="compose_skills", arguments=local.model_dump_json()

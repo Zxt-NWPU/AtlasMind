@@ -1,6 +1,5 @@
 """Synthetic Chrome checks for cross-layer edge clearance and preserved panels."""
 
-import argparse
 import json
 import os
 from pathlib import Path

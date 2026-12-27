@@ -79,6 +79,23 @@ def test_invalid_dispatch_composition_uses_validated_local_plan(monkeypatch):
     assert not state["done"] and not state["exercise"] and not decision.personal
 
 
+def test_dispatch_fallback_respects_exhausted_tool_budget(monkeypatch):
+    run = model.Agent.run
+
+    def last_call(self, client, call):
+        if call["name"] == "compose_skills":
+            self.count = 9
+        return run(self, client, call)
+
+    monkeypatch.setattr(model.Agent, "run", last_call)
+    state = exchange()
+    decision, calls = scripted_feedback(monkeypatch, state, "我算出了差异，请核对。",
+        compose=dict(steps=["observe", "observe"]))
+    context = json.loads(calls[-1]["messages"][-1]["content"])["coaching_pass"]
+    assert "retry" in context and "fallback" not in context
+    assert not decision._lesson_path and not state["done"]
+
+
 def test_fallback_never_fabricates_explicit_combination_or_task_access():
     flow = dict(allowed=["observe"], required=None, focus="指出证据", criteria=[],
                 hint_only=True, steps=[dict(action="observe")], combine_requested=True)
