@@ -1,0 +1,12 @@
+/* The user's pale-blue mountain reference, behind the real interactive graph. */
+#app .atlasMap.flightMap {
+  --map-canvas-color: #f8fbfd;
+  --map-canvas-image: url("map-landscape.webp");
+}
+#app .atlasMap.flightMap .graph {
+  background-color: var(--map-canvas-color);
+  background-image: var(--map-canvas-image);
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}

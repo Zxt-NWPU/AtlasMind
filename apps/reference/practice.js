@@ -137,103 +137,344 @@ function repeatPractice(i) {
   }
   act("rehearse", "", null, null, false, { rehearsal: { attempt_id: r.id } });
 }
-function lessonSteps(l) {
-  return `<div class="lessonSteps"><p>${esc(l.objective)}</p>
- <h3>这样练</h3><ol>${l.steps.map((line) => `<li>${esc(line)}</li>`).join("")}</ol>
+function lessonSteps(l, nodeDetail = false) {
+  const steps = Array.isArray(l?.steps) ? l.steps : [];
+  const criteria = Array.isArray(l?.criteria) ? l.criteria : [];
+  return `<div class="lessonSteps">
+ ${steps.length ? `<h3>练习步骤</h3><ol>${steps.map((line) => `<li>${esc(line)}</li>`).join("")}</ol>` : ""}
  ${l.example ? `<blockquote><b>示范</b>${esc(l.example)}</blockquote>` : ""}
- <h3>达标标准</h3>${l.criteria.map((line) => `<div class="criterion">${icon("ok", 17)}${esc(line)}</div>`).join("")}
- ${l.pitfall ? `<div class="pitfall">${icon("lamp", 19)}<span>${esc(l.pitfall)}</span></div>` : ""}</div>`;
+ ${criteria.length ? `<h3>达标标准</h3>${nodeDetail
+    ? `<ul class="ndCriteria">${criteria.map(line => `<li>${esc(line)}</li>`).join("")}</ul>`
+    : criteria.map((line) => `<div class="criterion">${icon("ok", 17)}${esc(line)}</div>`).join("")}` : ""}
+ ${l.pitfall ? `<div class="pitfall">${icon("lamp", 19)}<span>${nodeDetail ? "容易出错 · " : ""}${esc(l.pitfall)}</span></div>` : ""}</div>`;
+}
+// A detail sheet is a read-only snapshot. Actions resolve against the same
+// account, coach, revision and node scope before doing anything.
+function nodeDetailState(id) {
+  const n = s?.plan?.nodes?.find(item => item.id === id);
+  if (!n || !s.route?.includes(id) || !cid || !token) return null;
+  const done = Array.isArray(s.done) ? s.done : [];
+  const requires = Array.isArray(n.requires) ? n.requires : null;
+  const missing = requires?.filter(key => !done.includes(key)) || [];
+  const status = s.current === id ? "正在练" : done.includes(id) ? "已通过" :
+    s.skipped?.includes(id) ? "暂跳" : !requires ? "先修待确认" : !missing.length ? "可开始" : "待解锁";
+  return { n, id, status, requires, missing, scope: s.scopes?.[id], coach: cid,
+    owner: token, revision: s.revision, view };
+}
+function nodeDetailValid(ctx) {
+  const now = nodeDetailState(ctx.id);
+  // Returning from a conversation can restore the same sheet DOM with a new view.
+  return !!now && ctx.owner === token && ctx.coach === cid &&
+    (ctx.view === view || ctx.overlay?.isConnected) &&
+    ctx.revision === s.revision && ctx.scope === now.scope;
+}
+function nodeDetailButton(action, label, key = "", primary = false) {
+  return `<button type="button" class="${primary ? "primary" : "ndRow"}" data-nd="${action}" data-key="${esc(key)}">${esc(label)}</button>`;
+}
+function nodeDetailPendingKey(ctx) {
+  return "nodeLessonPending:" + ctx.coach + ":" + ctx.id;
+}
+function nodeDetailMain(ctx) {
+  if (!Number.isInteger(ctx.revision)) return ["refresh", "重新读取节点", ""];
+  if (s.pending) return ["pending", "查看待确认路线", ""];
+  if (s.exercise?.node === ctx.id) return ["work", "继续原练习", ""];
+  if (ctx.missing.length && !["已通过", "正在练"].includes(ctx.status)) {
+    const first = ctx.missing.find(k => nodeDetailState(k));
+    return first ? ["node", "查看前置任务", first] : ["refresh", "重新读取节点", ""];
+  }
+  if (s.exercise) return ["resume", "继续手上的练习", ""];
+  // Older plans may not expose a scope. Keep the editable question and read
+  // paths available without starting a scoped write against an unknown version.
+  if (!ctx.scope) return ["ask", "就此节点问私教", ""];
+  if (ctx.status === "已通过") return ["work", "换题复习", ""];
+  if (ctx.status === "正在练") return ["work", "开始练习", ""];
+  return ["ask", "就此节点问私教", ""];
 }
 function nodeLesson(id) {
-  const n = node(id),
-    l = n.lesson;
-  const focus = s.current === id,
-    done = s.done.includes(id);
-  const missing = n.requires.filter((k) => !s.done.includes(k));
-  const before = missing.length ? missing : n.requires;
-  const history = s.history
-    .map((r, i) => ({ ...r, i }))
-    .filter((r) => !r.exercise?.rehearsal && (r.node === id || r.focus === id))
-    .reverse();
-  const main = focus
-    ? "开始练习"
-    : done
-      ? "换题复习"
-      : missing.length
-        ? "先练前置任务"
-        : "问私教";
+  const ctx = nodeDetailState(id);
+  if (!ctx) return toast("节点已不可用，请返回当前路线");
+  const { n, status, requires, missing } = ctx, l = n.lesson;
+  const history = (s.history || []).map((r, i) => ({ ...r, i }))
+    .filter(r => r.node === id || (!r.node && r.focus === id)).reverse();
+  const [action, label, key] = nodeDetailMain(ctx);
+  const oldSheet = $(".nodeDetailSheet");
+  const opener = oldSheet?.nodeDetailOpener || document.activeElement;
   closeSheet();
-  sheet(
-    esc(n.title),
-    `<div class="lessonPane"><div class="lessonMeta">${icon("map", 16)} 第 ${s.route.indexOf(id) + 1} 步 · ${statusOf(id)} ${l ? "· " + l.minutes + " 分钟" : ""}</div>
- ${before.length ? `<div class="reqLine">先修 ${before.map((k) => `<button onclick="nodeLesson('${k}')">${esc(node(k).title)}</button>`).join("")}</div>` : ""}
- ${!$(".atlasMap") ? practiceMapLink(id) : ""}
- ${nodeReadings(id)}
- ${(s.learning?.[id]?.gaps || []).map((gap, i) =>
-   gap.source ? `<button class="mapGap" onclick="nodeGapEvidence('${id}',${i})">${icon("book", 16)}待巩固 · ${esc(gap.title)}${icon("next", 15)}</button>` :
-     `<p class="mapGap">待巩固 · ${esc(gap.title)}</p>`
- ).join("")}
- ${s.guide === "uke" && id === "uke_2" && /\bC\b/.test(n.title) && /\bAm\b/.test(n.title) ? `<button class="chordLink" onclick="closeSheet();beatLab(true)">${sticker(1, 43)}C 和 Am 换弦跟练 ${icon("next", 16)}</button>` : ""}
- ${s.guide && s.guide !== "uke" ? workshopLink(s.guide) : ""}
- ${l ? lessonSteps(l) : `<p>${esc(s.plan.goal)}</p><button class="choice" onclick="enrichNode('${id}',this)">${icon("spark", 20)}请私教补全练法</button>`}
- ${nodeMaterials(id, history)}
- ${history.length ? `<details class="nodePast"><summary>练习与对话 · ${history.length}</summary>${history.map((r) => `<button onclick="visitTurn(${r.i})"><b>${esc(r.exercise?.title || r.user.slice(0, 50) || "学习记录")}${(r.node || r.focus) && r.scope !== s.scopes?.[id] ? " · 旧版" : ""}</b><span>${esc(r.reply.slice(0, 100))}</span></button>`).join("")}</details>` : ""}
- ${$(".atlasMap") ? `<div class="nodeActions"><button class="lite" onclick="askNode('${id}')">问私教</button>${focus && !s.pending && !s.exercise ? `<button class="lite" onclick="confirmMapSkip('${id}')">暂跳</button>` : ""}</div>` : ""}
- ${s.pending ? "" : `<div class="nodeActions"><button class="lite" onclick="lab()">训练室</button><button class="primary" onclick="workNode('${id}')">${main}</button></div>`}</div>`,
-  );
+  const prereqs = (requires || []).map(k => {
+    const related = nodeDetailState(k);
+    return related ? nodeDetailButton("node", related.n.title + " · " + related.status, k) :
+      '<p class="ndMuted">前置节点已不可用</p>';
+  }).join("");
+  const gaps = (s.learning?.[id]?.gaps || []).map((gap, i) => gap.source && ctx.scope
+    ? nodeDetailButton("gap", "待巩固 · " + gap.title, String(i))
+    : `<p class="ndMuted">待巩固 · ${esc(gap.title)}</p>`).join("");
+  const rows = history.map(r => {
+    const old = !ctx.scope || r.scope !== ctx.scope;
+    const visibility = ({withdrawn:"已撤回", limited:"部分依据已更正", stale:"依据已过期"})[r.reference?.status];
+    return `<button type="button" class="ndRow" data-nd="visit" data-key="${esc(r.id || "")}" ${r.id ? "" : "disabled"}>
+      <span>${esc(r.exercise?.title || r.user?.slice(0, 50) || "学习记录")}${r.exercise?.rehearsal ? " · 固定练习" : ""}${old ? (r.scope ? " · 旧版" : " · 范围未确认") : ""}${visibility ? " · " + visibility : ""}</span>
+      ${r.id ? icon("next", 17) : ""}</button>`;
+  }).join("");
+  const hasNotes = !!s.notes?.[ctx.scope];
+  const materialHistory = history.filter(r => !r.exercise?.rehearsal &&
+    (!r.reference || r.reference.status === "active"));
+  const hasSources = !!ctx.scope && materialHistory.some(r => r.scope === ctx.scope && r.sources?.length);
+  sheet(esc(n.title), `<div class="nodeDetailBody">
+    <p class="ndStatus">${esc(status)}${Number.isFinite(l?.minutes) ? " · " + l.minutes + " 分钟" : ""}${!l ? " · 暂无练法" : ""}${status === "待解锁" && missing.length ? " · 缺 " + missing.length + " 项先修" : ""}</p>
+    ${l?.objective ? `<p class="ndGoal">${esc(l.objective)}</p>` : ""}
+    ${!ctx.scope ? '<p class="ndMuted">版本范围未确认</p>' : ""}
+    ${s.exercise && s.exercise.node !== id ? '<p class="ndMuted">手上的原题尚未结束</p>' : ""}
+    ${nodeDetailButton(action, label, key, true)}
+    ${nodeReadings(id)}
+    <div class="ndSections">
+      ${l && (l.steps?.length || l.criteria?.length || l.example || l.pitfall) ? `<details><summary>步骤与达标条件</summary>${lessonSteps(l, true)}</details>` : ""}
+      ${prereqs || gaps ? `<details><summary>先修与待巩固</summary>${prereqs}${gaps}</details>` : ""}
+      ${ctx.scope && (hasNotes || hasSources || !s.pending) ? `<details><summary>资料与笔记</summary>${nodeMaterials(id, materialHistory)}</details>` : ""}
+      ${rows ? `<details><summary>练习与对话 · ${history.length}</summary>${rows}</details>` : ""}
+      <details><summary>其他操作</summary>
+        ${action !== "ask" && !s.pending ? nodeDetailButton("ask", "就此节点问私教") : ""}
+        ${nodeDetailButton("refresh", "重新读取节点")}
+        ${ctx.scope && !l && !s.pending ? (sessionStorage.getItem(nodeDetailPendingKey(ctx))
+          ? nodeDetailButton("refresh", "检查上次准备结果")
+          : nodeDetailButton("enrich", "请私教补全练法")) : ""}
+        ${ctx.scope && status === "正在练" && !s.pending && !s.exercise ? nodeDetailButton("skip", "暂跳此节点") : ""}
+        ${!$(".atlasMap") ? practiceMapLink(id) : ""}
+        ${nodeDetailButton("lab", "训练室")}
+        ${s.guide === "uke" && id === "uke_2" && /\bC\b/.test(n.title) && /\bAm\b/.test(n.title) ? `<button class="chordLink" onclick="closeSheet();beatLab(true)">${sticker(1, 43)}C 和 Am 换弦跟练</button>` : ""}
+        ${s.guide && s.guide !== "uke" ? workshopLink(s.guide) : ""}
+      </details>
+    </div>
+  </div>`);
+  const overlay = $(".sheet"), panel = overlay.querySelector(".panel");
+  overlay.classList.add("nodeDetailSheet");
+  ctx.overlay = overlay;
+  overlay.nodeDetailOpener = opener;
+  panel.setAttribute("aria-modal", "true");
+  overlay.addEventListener("click", e => {
+    if (e.target !== overlay) return;
+    e.stopPropagation();
+    panel.querySelector(":scope > .ic")?.click();
+  }, true);
+  panel.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); panel.querySelector(":scope > .ic")?.click(); return; }
+    if (e.key !== "Tab") return;
+    const controls = [...panel.querySelectorAll("button:not([disabled]), a[href], summary")]
+      .filter(el => el.getClientRects().length && !el.closest("[hidden]") &&
+        (!el.closest("details:not([open])") || el.tagName === "SUMMARY"));
+    if (!controls.length) { e.preventDefault(); return; }
+    if (e.shiftKey && (document.activeElement === controls[0] || document.activeElement === panel)) {
+      e.preventDefault(); controls.at(-1).focus();
+    } else if (!e.shiftKey && document.activeElement === controls.at(-1)) {
+      e.preventDefault(); controls[0].focus();
+    }
+  });
+  panel.addEventListener("click", e => {
+    if (e.target.closest('[aria-label="关闭"], [data-nd-refresh]')) return;
+    if (!nodeDetailValid(ctx)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      nodeDetailChanged(panel, ctx);
+    }
+  }, true);
+  panel.querySelectorAll("[data-nd]").forEach(button => button.onclick = async () => {
+    if (!nodeDetailValid(ctx)) return nodeDetailChanged(panel, ctx);
+    if (["work", "resume", "ask", "skip", "gap", "visit", "pending"].includes(button.dataset.nd) &&
+        !(await nodeDetailReady(ctx, button))) return;
+    if (!nodeDetailValid(ctx)) return;
+    const k = button.dataset.key;
+    switch (button.dataset.nd) {
+      case "node": if (k) nodeLesson(k); else toast("前置节点已不可用"); break;
+      case "refresh": refreshNodeDetail(ctx, button); break;
+      case "work": workNode(id); break;
+      case "resume": mapCommit(); closeSheet(); chat(); exercise(); break;
+      case "ask": askNode(id); break;
+      case "pending": mapCommit(); closeSheet(); chat(); break;
+      case "gap": nodeGapEvidence(id, Number(k)); break;
+      case "visit": { const i = s.history.findIndex(r => r.id === k); if (i >= 0) visitTurn(i, k); else toast("原记录已不可用"); break; }
+      case "enrich": enrichNode(id, button); break;
+      case "skip": confirmMapSkip(id); break;
+      case "lab": lab(); break;
+    }
+  });
+  panel.tabIndex = -1;
+  panel.focus({ preventScroll: true });
+  whenClosed(overlay, () => { if (!$(".sheet") && opener?.isConnected) opener.focus({ preventScroll: true }); });
 }
-function nodeGapEvidence(id, index) {
-  const gap = s?.learning?.[id]?.gaps?.[index], coach = cid, scope = s?.scopes?.[id];
-  if (gap?.source && scope) openNodeEvidence(coach, gap.source, id, scope, s.revision, () => nodeLesson(id));
+// Before leaving the detail, verify the server still has the displayed node.
+// A changed route is shown for a new choice. The original action is never replayed.
+async function nodeDetailReady(ctx, button) {
+  const overlay = ctx.overlay, readingView = view;
+  if (busy || !overlay?.isConnected || overlay.dataset.checking) return false;
+  overlay.dataset.checking = "1";
+  button.disabled = true;
+  const here = () => overlay.isConnected && token === ctx.owner && cid === ctx.coach && view === readingView;
+  try {
+    const fresh = await api("coaches/" + encodeURIComponent(ctx.coach));
+    if (!here() || !nodeDetailValid(ctx)) return false;
+    const exists = fresh.plan?.nodes?.some(n => n.id === ctx.id) && fresh.route?.includes(ctx.id);
+    if (!exists || fresh.revision !== ctx.revision || fresh.scopes?.[ctx.id] !== ctx.scope ||
+        fresh.exercise?.id !== s.exercise?.id) {
+      const previous = s.revision;
+      s = { ...fresh, mail: s.mail, letter: s.letter };
+      if (typeof mapSyncState === "function") mapSyncState(previous);
+      if (nodeDetailSyncMap(ctx.id, previous === s.revision ? null : previous)) return false;
+      closeSheet();
+      if (exists && nodeDetailState(ctx.id)) nodeLesson(ctx.id);
+      toast("节点状态已变化，请核对后重新选择");
+      return false;
+    }
+    return true;
+  } catch (err) {
+    if (!err.status && here() && button.dataset.nd === "visit" && nodeDetailValid(ctx)) {
+      toast("离线查看已加载的历史记录");
+      return true;
+    }
+    const resume = button.dataset.nd === "resume" && s.exercise ||
+      button.dataset.nd === "work" && s.exercise?.node === ctx.id;
+    if (!err.status && here() && resume && nodeDetailValid(ctx)) {
+      toast("离线打开已加载的原题，联网后再提交");
+      return true;
+    }
+    if (here()) toast("无法核对节点，请检查网络后重试");
+    return false;
+  } finally {
+    delete overlay.dataset.checking;
+    button.disabled = false;
+  }
+}
+function nodeDetailChanged(panel, ctx) {
+  toast("节点状态已变化，请重新查看");
+  if (panel.querySelector("[data-nd-refresh]")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "ndRow"; b.dataset.ndRefresh = ""; b.textContent = "重新查看节点";
+  b.onclick = () => refreshNodeDetail(ctx, b);
+  panel.append(b);
+}
+function nodeDetailSyncMap(id, previous) {
+  if (previous === s.revision || !$(".atlasMap") || typeof mapView !== "function") return false;
+  closeSheet();
+  if (!s.plan || !s.route?.length) { mapBack(); return true; }
+  const focus = node(id) ? id : s.current || s.route.at(-1);
+  mapView(focus, typeof mapMode === "string" ? mapMode : "near");
+  return false;
+}
+async function refreshNodeDetail(ctx, button) {
+  if (busy || token !== ctx.owner || cid !== ctx.coach) return;
+  const readingView = view;
+  button.disabled = true;
+  try {
+    const fresh = await api("coaches/" + encodeURIComponent(ctx.coach));
+    if (!button.isConnected || token !== ctx.owner || cid !== ctx.coach || view !== readingView || fresh.revision < s.revision) return;
+    const previous = s.revision;
+    s = { ...fresh, mail: s.mail, letter: s.letter };
+    sessionStorage.removeItem(nodeDetailPendingKey(ctx));
+    if (typeof mapSyncState === "function") mapSyncState(previous);
+    if (nodeDetailSyncMap(ctx.id, previous)) return;
+    if (!nodeDetailState(ctx.id)) { closeSheet(); return toast("节点已移除，请返回当前路线"); }
+    nodeLesson(ctx.id);
+  } catch { if (button.isConnected) toast("无法刷新，请检查网络后重试"); }
+  finally { button.disabled = false; }
+}
+async function nodeGapEvidence(id, index) {
+  const ctx = nodeDetailState(id), gap = s?.learning?.[id]?.gaps?.[index];
+  if (!ctx?.scope || !Number.isInteger(ctx.revision) || !gap?.source) return;
+  const overlay = $(".nodeDetailSheet"), readingView = view;
+  const stillHere = () => overlay?.isConnected && token === ctx.owner && cid === ctx.coach &&
+    view === readingView && s.revision === ctx.revision && s.scopes?.[id] === ctx.scope;
+  try {
+    const row = await api(evidencePath(ctx.coach, gap.source));
+    if (!stillHere() || row.node !== id || row.scope !== ctx.scope) return;
+    const ref = await authorizedEvidence(ctx.coach, row, ctx.revision);
+    if (!stillHere()) return;
+    if (!ref || row.reference?.quotable !== true) return toast("此记录不能作为当前依据");
+    const i = (s.history || []).findIndex(r => r.id === gap.source && r.node === id && r.scope === ctx.scope);
+    if (i >= 0) visitTurn(i, gap.source);
+    else openEvidence(ctx.coach, gap.source, () => {
+      if (token === ctx.owner && cid === ctx.coach && nodeDetailState(id)) nodeLesson(id);
+    });
+  } catch { if (stillHere()) toast("依据已更新或无法读取，请重新查看节点"); }
 }
 async function enrichNode(id, b) {
-  if (busy) return;
-  const v = view,
-    old = cid;
+  const ctx = nodeDetailState(id);
+  if (busy || !ctx?.scope || !Number.isInteger(ctx.revision) || s.pending) return;
+  const pendingKey = nodeDetailPendingKey(ctx);
+  if (sessionStorage.getItem(pendingKey)) return refreshNodeDetail(ctx, b);
+  const current = () => token === ctx.owner && cid === ctx.coach && view === ctx.view;
+  sessionStorage.setItem(pendingKey, String(ctx.revision));
   busy = true;
   b.disabled = true;
   b.textContent = "正在准备练习…";
-  const previousRevision = s.revision;
+  let uncertain = false;
   try {
-    const data = await api("coaches/" + old + "/lesson", {
-      node: id,
-      revision: s.revision,
+    const data = await api("coaches/" + encodeURIComponent(ctx.coach) + "/lesson", {
+      node: id, revision: ctx.revision,
     });
-    if (v !== view || cid !== old) return;
+    if (token === ctx.owner && data?.plan) sessionStorage.removeItem(pendingKey);
+    if (!current() || s.revision !== ctx.revision) return;
+    if (!data?.plan) throw new Error("准备结果缺少路线");
     s = data;
-    mapSyncState(previousRevision);
+    if (typeof mapSyncState === "function") mapSyncState(ctx.revision);
     if (b.isConnected) {
-      if ($(".atlasMap")) mapView(id);
-      nodeLesson(id);
+      if (nodeDetailSyncMap(id, ctx.revision)) return;
+      if (nodeDetailState(id)) nodeLesson(id);
+    }
+  } catch (err) {
+    // The request may have reached the service. Read state once, never resend it.
+    if (!current()) return;
+    try {
+      const fresh = await api("coaches/" + encodeURIComponent(ctx.coach));
+      if (!current() || fresh.revision < s.revision) return;
+      const previous = s.revision;
+      s = { ...fresh, mail: s.mail, letter: s.letter };
+      sessionStorage.removeItem(pendingKey);
+      if (typeof mapSyncState === "function") mapSyncState(previous);
+      if (b.isConnected) {
+        if (nodeDetailSyncMap(id, previous)) return;
+        if (nodeDetailState(id)) nodeLesson(id);
+      }
+      toast(err.status === 409 ? "节点已更新，请核对后重试" : "已重新读取节点，请核对结果后再决定是否重试");
+    } catch {
+      uncertain = true;
+      if (current()) {
+        toast("无法确认准备结果，请联网后重新读取节点");
+        const panel = b.closest(".panel");
+        if (panel) nodeDetailChanged(panel, ctx);
+      }
     }
   } finally {
     busy = false;
-    b.disabled = false;
-    b.textContent = "请私教补全练法";
+    b.disabled = uncertain;
+    b.textContent = uncertain ? "准备结果待确认" : "请私教补全练法";
   }
 }
-function visitTurn(i) {
+function visitTurn(i, expectedId = null) {
+  if (expectedId) i = s?.history?.findIndex(r => r.id === expectedId) ?? -1;
   const id = s?.history?.[i]?.id;
   if (!id) return toast("原记录已不可用");
-  if (typeof historyReveal === "function") historyReveal(id);
+  if (typeof historyReveal === "function" && !historyReveal(id)) return toast("原记录已不可用");
+  mapCommit();
   closeSheet();
   chat();
-  const target = $("main").querySelector('[data-message-index="' + i + '"]');
+  const target = $(".conversation")?.querySelector('[data-message-index="' + i + '"]');
   if (target) {
     (target.closest(".chatMessage") || target).scrollIntoView({ block: "center" });
     target.classList.add("litReply");
   }
 }
 async function workNode(id) {
-  const n = node(id);
-  const missing = n.requires.find((k) => !s.done.includes(k));
-  if (missing) return nodeLesson(missing);
+  const ctx = nodeDetailState(id);
+  if (!ctx || busy || s.pending) return toast("请先确认当前路线");
+  const { n, missing, scope, revision } = ctx;
+  if ((!scope && s.exercise?.node !== id) || !Number.isInteger(revision)) return toast("请先重新读取节点");
+  if (s.exercise && s.exercise.node !== id) return toast("请先完成手上的练习");
+  const parent = missing.find(k => nodeDetailState(k));
+  if (!s.exercise && !s.done.includes(id) && missing.length)
+    return parent ? nodeLesson(parent) : toast("前置节点已不可用，请重新读取");
   mapCommit();
   closeSheet();
   chat();
   if (s.exercise) {
-    if (s.exercise.node === id) exercise();
-    else toast("请先完成手上的练习");
+    exercise();
   } else if (s.done.includes(id))
     await act("talk", "请用新的场景复习「" + n.title + "」。", id);
   else if (id === s.current)

@@ -112,12 +112,13 @@ async function api(path, data, blob = false) {
   }
 }
 function clearSession(preserveRequests = false) {
+  mapClearNavigation(true);
   window.lessonNotices?.clear();
   apiRequests.forEach(controller => controller.abort());
   apiRequests.clear();
   if (!preserveRequests && typeof historyClearRequests === "function") historyClearRequests();
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("lab:") ||
+    if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("mapTopic:") || key.startsWith("lab:") ||
       (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
@@ -167,6 +168,7 @@ async function authenticate(e, reg) {
   );
   token = localStorage.atlasToken = r.token;
   await home();
+  await mapOpenLocation();
 }
 async function refresh() {
   const who = token;
@@ -174,6 +176,7 @@ async function refresh() {
   if (who === token) account = data;
 }
 async function home() {
+  mapClearNavigation();
   const id = ++view;
   $("#notice").hidden = true;
   stopAudio();
@@ -233,6 +236,7 @@ async function openCoach(i) {
   await enter(account.coaches[i].id);
 }
 async function enter(id) {
+  mapClearNavigation();
   const v = ++view;
   const data = await api("coaches/" + id);
   if (v !== view) return;
@@ -500,6 +504,7 @@ function chat() {
   if ($("#text")) {
     $("#text").value = sessionStorage.getItem("draft:" + cid) || "";
     const field = $("#text");
+    mapDraftTopic(field);
     draftText(field);
     field.onkeydown = (e) => {
       if (
@@ -543,6 +548,10 @@ function draftText(el) {
     delete el.dataset.topic;
     delete el.dataset.question;
   }
+  if (el.dataset.topic && s?.scopes?.[el.dataset.topic]) {
+    sessionStorage.setItem("mapTopic:" + cid, JSON.stringify({ id: el.dataset.topic,
+      scope: s.scopes[el.dataset.topic], question: el.dataset.question }));
+  } else sessionStorage.removeItem("mapTopic:" + cid);
   sessionStorage.setItem("draft:" + cid, el.value);
   el.style.height = "auto";
   el.style.height = Math.min(120, el.scrollHeight) + "px";
@@ -774,6 +783,7 @@ async function act(
     if (command === "talk" && text === undefined) {
       quoteId = null;
       sessionStorage.removeItem("draft:" + cid);
+      sessionStorage.removeItem("mapTopic:" + cid);
       const previousBook = $(".notebook");
       if (previousBook) sessionStorage.removeItem(previousBook.dataset.entry);
     }
@@ -892,6 +902,7 @@ async function boot() {
   cfg = await api("config");
   if (token) {
     await home();
+    await mapOpenLocation();
     window.lessonNotices?.event("boot");
   } else {
     window.lessonNotices?.clear();

@@ -60,6 +60,7 @@ window.lessonNotices = (() => {
       active = { coach, activity, revision: live.revision };
       updateButton();
       if (!opening || busy || v !== view) return;
+      if (mapOrigin || mapReturns.length) return toast("请先返回地图来源，再打开续练通知");
       const [resume, fresh] = await Promise.all([api(path + "/resume"), api(path)]);
       if (!current() || busy || v !== view) return;
       if (!snapshot(live, start) || resume.revision !== live.revision || fresh.revision !== live.revision ||

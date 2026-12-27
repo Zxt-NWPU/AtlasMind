@@ -136,3 +136,29 @@
 
 ### 教学实测报告
 参考 [GOV.UK 表格](https://design-system.service.gov.uk/components/table/)、[USWDS 响应式表格](https://designsystem.digital.gov/components/table/)和[折叠区](https://designsystem.digital.gov/components/accordion/)中的行标题、数字右对齐与独立展开。对比页按场景筛选，同一题并列查看回答。手机端缩减到三列，把口径和样本限制放在可展开项。测试数据只在实验文件中展示。
+
+## Issue 17 · 地图画布与续学
+
+地图参考 [NotebookLM 思维导图](https://support.google.com/notebooklm/answer/16212283)、[Duolingo 练习路径](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)和 [Google Maps 手势帮助](https://support.google.com/maps/answer/7566112?hl=en)。结合用户提供的 SKILL TREE 截图，使用白灰画布、细线圆徽章、统一立方体和圆外标题。选中轮廓与正在练标记分别呈现。
+
+操作、方案、截图和测试见[地图画布](issue17-map.md)。节点详情见[节点详情](issue17-details.md)，跨页返回见[续学导航](issue17-navigation.md)，设计约束见[节点方案](issue17-node-visuals.md)。
+
+### 节点图形变化
+
+再次核对用户提供的 SKILL TREE 手机截图：圆心图形有变化，但线宽、尺寸、留白和外环一致。实际查看当前 Chrome 地图后，保留原有白灰配色、圆形徽章和独立状态角标，新增一组本地抽象线稿图形。节点身份决定固定图形，标题表达内容，不按图形虚构学习阶段。修改前截图见 [单一图标](mobile/issue17-icons/before.jpg)。所有图形自行绘制，不复制参考素材。
+
+## Issue 17 邮件补充 · 地图动效与文字
+
+参考 [Google Maps 手势帮助](https://support.google.com/maps/answer/7566112?hl=en)、[WAI-ARIA 展开模式](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)和 [Android 字体缩放说明](https://developer.android.com/develop/ui/compose/accessibility/scalable-content)。地图切换、选中摘要和离散定位采用原时长的 1.2 倍。拖动、双指和按压直接响应。长标题可在摘要内滚动，状态、目标和主操作保留，说明按需展开。
+
+证据与测试见[地图画布](issue17-mail-map.md)、[节点详情](issue17-mail-details.md)和[续学导航](issue17-mail-navigation.md)。桌面 Chrome 的触摸模拟与系统字体模拟不能替代 OPPO 真机验证。
+
+### 暖白纸纹背景
+
+上一轮将用户所指背景误判为“暖白纸纹”，此项记录仅保留为历史。用户随后给出的准确参考为[浅蓝远山界面](design/map-landscape-reference.png)，最终实现以该参考为准。
+
+### 背景更正与桌面预览
+
+实际查看用户本轮两张截图：一张是浏览器左靠的手机模拟页面，另一张是用户指定的浅蓝远山地图。采用后者的白色中部留白、四周淡蓝灰山岚、白色控件和深灰节点。使用内置 imagegen 生成独立空白山景素材，保留真实图层与十种本地图标，节点不烘焙进图片。CSS 与本地素材为 `map-landscape.css` 和 `map-landscape.webp`。
+
+桌面预览关闭 Chrome MCP 的窄设备视口模拟，使用应用已有的居中布局；手机仍使用实际 320–432px 视口验证。应用与节点详情面板均随页面居中，不增加偏移或改写触控坐标。记录和证据见[浅蓝远山适配](design/map-landscape.md)。

@@ -366,7 +366,8 @@ def run(page):
     assert page.locator(".dockTitle h3").inner_text() == "绘制图表"
     assert page.locator(".orbit.selected").get_attribute("aria-pressed") == "true"
     hit("查看详情")
-    hit("问私教")
+    hit("其他操作")
+    hit("就此节点问私教")
     assert field.input_value() == "帮我讲讲「绘制图表」"
     field.fill("")
     page.locator(".stage").click()
@@ -381,6 +382,7 @@ def run(page):
     frame.locator("summary").click()
     assert frame.locator("script").count() == 0
     label("返回")
+    page.locator(".conversation").wait_for()
     for order in [(0, 1), (1, 0)]:
         hit("进入挑战")
         assert "先打开" not in page.locator("body").inner_text()
@@ -402,11 +404,16 @@ def run(page):
     assert "绘制图表" in page.locator(".stage").get_attribute("aria-label")
     page.emulate_media(reduced_motion="no-preference")
     page.locator(".stage").click()
+    page.locator(".graph").wait_for()
+    page.locator(".unlockSpark animateMotion").wait_for(state="attached")
     assert page.locator(".unlockSpark animateMotion").count() == 1
     hit("看全图")
     assert page.locator(".unlockSpark").count() == 0
     page.emulate_media(reduced_motion="reduce")
     page.reload()
+    page.locator(".graph").wait_for()
+    assert page.locator(".unlockSpark").count() == 0
+    label("返回")
     page.locator(".row").first.click()
     latest_practice()
     hit("本关通过")
@@ -633,7 +640,8 @@ def run(page):
     field.blur()
     snap("welcome")
     hit("开始第一练")
-    hit("达标标准")
+    hit("步骤与达标条件")
+    page.get_by_text("达标标准", exact=True).wait_for()
     snap("lesson")
     label("关闭")
     hit("查看知识地图")
@@ -641,8 +649,10 @@ def run(page):
     snap("lessonmap")
     page.locator(".orbit.future").first.click()
     page.locator(".mapMore").click()
-    page.locator(".lessonPane").get_by_text("示范", exact=True).wait_for()
+    hit("步骤与达标条件")
+    page.locator(".nodeDetailBody").get_by_text("示范", exact=True).wait_for()
     snap("second")
+    hit("其他操作")
     page.locator(".chordLink").click()
     hit("45 BPM")
     hit("开始跟拍")
@@ -651,16 +661,20 @@ def run(page):
     hit("停止跟拍")
     label("关闭")
     page.locator(".mapMore").click()
+    hit("资料与笔记")
     hit("写笔记")
     note = "右手不停，先慢练 🎵 <b>第一拍</b>"
     page.locator("#noteField").fill(note)
     hit("保存笔记")
+    hit("资料与笔记")
     page.locator(".myNote").click()
     assert page.locator("#noteField").input_value() == note
     hit("取消")
+    hit("资料与笔记")
     page.locator("#notice").wait_for(state="hidden")
     page.locator(".myNote").evaluate("el=>el.scrollIntoView({block:'center'})")
     snap("notes")
+    hit("其他操作")
     hit("训练室")
     hit("节拍器")
     hit("3 拍")
@@ -672,6 +686,8 @@ def run(page):
     hit("停止跟拍")
     label("关闭")
     label("返回")
+    hit("查看最新私教")
+    page.locator(".mapSourceNotice").wait_for(state="detached")
     label("私教记忆")
     hit("更换头像")
     snap("portraits")
@@ -683,6 +699,7 @@ def run(page):
     page.locator(".row").filter(has_text="小禾").first.click()
     label("私教记忆")
     hit("更换头像")
+    portrait_release.set()
     page.locator("#savePicture").wait_for()
     snap("preview")
     hit("使用新头像")
@@ -722,11 +739,13 @@ def run(page):
     label("私教记忆")
     hit("我的笔记")
     page.locator(".bookList .myNote").click()
+    hit("资料与笔记")
     hit("找学习资料")
     page.locator(".response").first.wait_for()
     label("私教记忆")
     hit("我的笔记")
     page.locator(".bookList .myNote").click()
+    hit("资料与笔记")
     hit("学习资料 · 1")
     hit("慢速跟拍")
     page.locator(".refList a.highlight").wait_for()
@@ -780,7 +799,8 @@ def run(page):
     label("关闭")
     latest_practice()
     page.locator(".coachMove button").click()
-    hit("达标标准")
+    hit("步骤与达标条件")
+    page.get_by_text("达标标准", exact=True).wait_for()
     label("关闭")
     chat_tools("对话设置")
     hit("撤销路线调整")
@@ -1083,15 +1103,23 @@ if __name__ == "__main__":
 
     model.decide = decide
     portraits.credential = lambda: "stub"
-    portraits.draw = lambda *_: (
-        "data:image/webp;base64,"
-        + b64encode(
-            (
-                Path(__file__).parents[1] / "docs/mobile/portrait-sample.webp"
-            ).read_bytes()
-        ).decode(),
-        "摇响松果沙锤的游吟精灵，先带你听拍再慢速循环过难段。",
-    )
+    portrait_release = threading.Event()
+
+    def draw_portrait(*_):
+        # Hold the scripted result until the loading view and background resume
+        # have both been exercised, rather than racing an instant worker.
+        assert portrait_release.wait(timeout=20), "portrait resume was not reached"
+        return (
+            "data:image/webp;base64,"
+            + b64encode(
+                (
+                    Path(__file__).parents[1] / "docs/mobile/portrait-sample.webp"
+                ).read_bytes()
+            ).decode(),
+            "摇响松果沙锤的游吟精灵，先带你听拍再慢速循环过难段。",
+        )
+
+    portraits.draw = draw_portrait
     with tempfile.TemporaryDirectory() as work, socket.socket() as sock:
         os.environ["ATLAS_DB"] = work + "/test.db"
         sock.bind(("127.0.0.1", 0))
