@@ -18,6 +18,9 @@ from . import (
     skill_flow,
     node_library,
     probes,
+    retest,
+    fieldwork,
+    remote_lessons,
 )
 from .domain import Lesson, OPEN_PRACTICE_KINDS, validate_extension
 from .assessment import objective_outcome
@@ -204,6 +207,11 @@ def tool(name, description, schema):
 
 
 TOOLS = {
+    "plan_retest": tool(
+        "plan_retest",
+        "根据实测或文件检查选择一次具体练法。source 填已核对的指标键或 field_files 编号，不传数值。",
+        fieldwork.Request,
+    ),
     "match_resources": tool(
         "match_resources",
         "一次传入 1 至 8 个具体节点主题，匹配内置教学资料和本轮已有检索结果，不联网。",
@@ -324,17 +332,33 @@ class Agent:
         self.exclusive = False
         self.steps = []
         self.readings = []
+        self.inline = {}
+        self.files = {}
+        self.retest_key = None
+        self.follow = None
         self.flow = None
         self.lesson_path = None
+        self.composed = None
         self.teaching_flow = None
         self.requested_composition = False
         self.message = t.text
         self.online = t.search is not False and (
             t.command == "talk" or t.search is True
         )
+        if t.search is None and public_sources.offline(t.text):
+            self.online = False
         self.searches = 0
         self.count = 0
+        self.edited = False
+        self.explicit_search = t.search is True
         self.failed = False
+
+    def numbered(self, row):
+        for i, saved in enumerate(self.refs, 1):
+            if saved["url"] == row["url"]:
+                return dict(number=i, **saved)
+        self.refs.append(row)
+        return dict(number=len(self.refs), **row)
 
     def available(self):
         names = (
@@ -354,6 +378,23 @@ class Agent:
             names.append("select_probe")
         if self.instruments:
             names.append("measure")
+        if (
+            self.teaching_flow
+            and self.target
+            and not self.edited
+            and not self.failed
+            and (self.readings or self.files)
+            and not self.retest_key
+            and not self.exclusive
+            and not (
+                self.drafts
+                or self.lab
+                or self.selected_question
+                or self.teaching_flow.get("hint_only")
+            )
+            and not (self.full_measurement and self.instruments)
+        ):
+            names.append("plan_retest")
         if self.flow:
             names.append("compose_skills")
         if self.online and not self.exclusive and self.searches < 2:
@@ -446,43 +487,91 @@ class Agent:
                 label = "已查阅「" + card["title"] + "」"
             else:
                 activity.get()("正在核对 " + public_sources.NAMES[key])
-                rows = public_sources.lookup(key, self.sources.pop(key))
+                topic = self.sources.pop(key)
+                rows = public_sources.lookup(key, topic)
                 self.searches += 1
                 if not rows:
                     self.steps.append(public_sources.NAMES[key] + " 暂未查到")
                     return {"error": "暂时无法核实，不要编造出处。"}
                 label = "已读取 " + public_sources.NAMES[key]
+                if key in remote_lessons.SERVICES:
+                    result["exercise_option"] = remote_lessons.exercise(key, topic)
             self.steps.append(label)
-            result["sources"] = []
-            for row in rows:
-                if not any(item["url"] == row["url"] for item in self.refs):
-                    self.refs.append(row)
-                index = next(
-                    i
-                    for i, item in enumerate(self.refs, 1)
-                    if item["url"] == row["url"]
-                )
-                result["sources"].append(dict(number=index, **self.refs[index - 1]))
+            result["sources"] = [self.numbered(row) for row in rows]
             activity.get()(label, len(self.refs))
             return result
         if name == "measure":
             key = instruments.Use.model_validate(args).method
             check(key in self.instruments, "此项没有完整数据")
-            entry = measurement_log.inspect(key, self.message)
+            entry = self.inline.get(key) or measurement_log.inspect(key, self.message)
             result = dict(entry["result"])
-            previous = measurement_log.prior(
-                self.state, self.history, entry, self.message
+            previous = entry.get("comparison") or measurement_log.prior(
+                self.state,
+                self.history,
+                entry,
+                self.message,
+                target=self.target,
+                follow=self.follow == key,
             )
             if previous:
                 entry["comparison"] = previous
-                result["pair"] = previous["pair"]
+                result["pair"] = retest.comparison(entry)
+            elif self.follow == key:
+                result["check_conditions"] = (
+                    "基准不同或无法对照，仅报告本次读数，不判断变化。"
+                )
             self.readings.append(entry)
             self.steps.append(
                 self.instruments[key] + " · " + result["value"] + result["unit"]
             )
             self.instruments.pop(key)
+            if self.teaching_flow:
+                result["retest_source"] = key
             activity.get()(self.steps[-1])
             return result
+        if name == "plan_retest":
+            request = fieldwork.Request.model_validate(args)
+            ref = request.source
+            if ref in self.files:
+                key, source = self.files[ref]
+            else:
+                key = ref
+                source = next((r for r in self.readings if r["key"] == key), None)
+                check(source is not None, "请先复算该指标或选择已检查的附件编号")
+            task = fieldwork.prepare(key, source, request.approach)
+            actions = task.pop("steps")
+            if self.composed:
+                task["plan"] = self.composed
+            else:
+                check(
+                    not self.flow.get("combine_requested"),
+                    "学员指定了教法次序，请先用 compose_skills",
+                )
+                chosen = [k for k in actions if k in self.flow["allowed"]]
+                check(chosen, "当前需要先降低难度，请改用 compose_skills")
+                plan = skill_flow.compile_steps(
+                    self.flow, skill_flow.Compose(steps=chosen), self.message
+                )
+                task["plan"] = plan
+                self.lesson_path = skill_flow.remember(
+                    self.state, plan, self.flow, self.target
+                )
+            card_key = fieldwork.CARDS[key]
+            self.cards.pop(card_key, None)
+            task["source"] = self.numbered(
+                dict(
+                    title=task["title"],
+                    url=task.pop("url"),
+                    summary=handbook.CARDS[card_key].note,
+                )
+            )
+            self.retest_key = ref
+            self.flow = None
+            self.writable = False
+            self.probing = False
+            self.steps.append("已选练法 · " + task["title"])
+            activity.get()(self.steps[-1])
+            return task
         if name == "read_turn":
             result = harness.read(self.history, harness.ReadTurn.model_validate(args))
             self.reads += 1
@@ -492,7 +581,10 @@ class Agent:
         if name == "compose_skills":
             selection = skill_flow.Compose.model_validate(args)
             plan = skill_flow.compile_steps(self.flow, selection, self.message)
-            self.lesson_path = skill_flow.remember(self.state, plan, self.flow)
+            self.composed = plan
+            self.lesson_path = skill_flow.remember(
+                self.state, plan, self.flow, self.target
+            )
             self.flow = None
             self.steps.append("已根据作答调整练习")
             return plan
@@ -591,6 +683,7 @@ class Agent:
             "新增节点必须写 lesson，改名时请在 detail 为该 id 同步更新 lesson，包含目标、步骤和标准。",
         )
         result = self.workspace.edit(patch)
+        self.edited = True
         self.failed = False
         activity.get()(f"已检查 {len(result['changes'])} 处调整")
         result["next"] = (
@@ -615,7 +708,7 @@ class Agent:
                 + "，不要只描述结果。如果缺必要信息，请只问一个具体问题。",
             )
         check(not t.search or self.searches, "需要先检索")
-        if self.lab or t.topic_node or self.drafts:
+        if self.lab or t.topic_node or self.drafts or self.retest_key:
             check(
                 obj.get("action") == "teach"
                 and not any(
@@ -740,13 +833,19 @@ class Agent:
             decision.suggestions = []
             decision._probe = True
             self.lesson_path = None
+        # A normal explanation may cite results, but cannot pin or replace links.
+        # Ignore stray bindings without discarding a valid teaching response.
+        if decision.action == "teach" and not t.resource_node:
+            decision.node_sources = []
         decision._materials = node_library.resolve(decision, t, self.refs)
         decision._steps = self.steps
-        if self.readings and state.get("current") and decision.action == "teach":
-            node = state["current"]
+        if self.readings and self.target and decision.action == "teach":
+            node = self.target
             decision._readings = dict(
                 node=node, scope=state.get("scopes", {}).get(node), items=self.readings
             )
+            if self.retest_key in instruments.REGISTRY:
+                decision._readings["retest"] = self.retest_key
         decision._lesson_path = self.lesson_path
         if self.drafts:
             node = state["current"]
@@ -965,7 +1064,31 @@ def decide(s, t, profile, attachment=None):
             system += "\n" + handbook.GUIDE
             if agent.sources:
                 system += "需要核对已指明的官方记录时优先调用对应外部 read_reference，最多两次。"
-                if key := public_sources.requested(t.text, agent.sources):
+                if set(agent.sources) & remote_lessons.SERVICES.keys():
+                    system += remote_lessons.GUIDE
+                named = [
+                    k
+                    for k in agent.sources
+                    if k in remote_lessons.MENTIONS
+                    and re.search(remote_lessons.MENTIONS[k], t.text, re.I)
+                ]
+                if len(named) == 2 and re.search("查|检索|核对|核实|引用", t.text):
+                    agent.exclusive = bool(
+                        re.search("仅查|只查|只用|仅用|不搜其他", t.text)
+                    )
+                    if agent.exclusive:
+                        agent.cards.clear()
+                        agent.readable.clear()
+                        data.pop("references", None)
+                    data["requested_sources"] = {}
+                    for key in named:
+                        data.get("references", {}).pop(key, None)
+                        data["requested_sources"][key] = agent.run(
+                            None,
+                            dict(name="read_reference", arguments=dump(dict(key=key))),
+                        )
+                    system += " requested_sources 是用户点名的两项来源。分别标注有效编号。某项失败只说明该项未核实，保留另一项。"
+                elif key := public_sources.requested(t.text, agent.sources):
                     agent.exclusive = key == "github" or bool(
                         re.search(
                             r"(?:仅|只)(?:查|用|从|引用|检索|搜索)|不搜其他", t.text
@@ -992,8 +1115,7 @@ def decide(s, t, profile, attachment=None):
     if digest:
         system += "\n" + harness.MEMORY
     if t.command == "talk" and not (
-        t.topic_node
-        or t.resource_node
+        t.resource_node
         or t.review_node
         or t.reply_letter_id
         or t.extend_route
@@ -1028,7 +1150,26 @@ def decide(s, t, profile, attachment=None):
             and not agent.flow.get("hint_only")
             and not (t.uploads or attachment)
         ):
-            agent.instruments = instruments.candidates(t.text)
+            trial = retest.paired(t.text)
+            if trial is not None:
+                agent.inline = trial.entries
+                agent.instruments = {
+                    k: instruments.REGISTRY[k].title for k in agent.inline
+                }
+                if trial.issue:
+                    data["comparison_issue"] = trial.issue
+                    system += "\n两次记录无法直接复算。按 comparison_issue 澄清缺口，不推断差值或改善。"
+                else:
+                    data["inline_comparison"] = list(agent.inline)
+                    system += "\ninline_comparison 是本条原话内明确分开的两次记录。调用对应 measure 同时核对两次，按 pair 报告两次读数与变化。"
+            else:
+                agent.instruments = instruments.candidates(t.text)
+                agent.follow = retest.follow_method(
+                    s, agent.history, agent.target, t.text
+                )
+                if agent.follow in agent.instruments:
+                    data["returning_measurement"] = agent.follow
+                    system += "\n紧接上次练习收到了同类读数。用 measure 核对后再决定维持条件、换方法或转入解释。只在返回 pair 时并列读数。"
             if agent.instruments:
                 agent.full_measurement = bool(
                     1 < len(agent.instruments) <= 3
@@ -1040,22 +1181,26 @@ def decide(s, t, profile, attachment=None):
                 )
                 if agent.full_measurement:
                     system += "\n学员要求逐项复核。先完成 instruments 中各项 measure，再制作要求的复习附件。"
-                agent.short_check = len(agent.instruments) == 1 and bool(
-                    not re.search(
-                        "上次|前一次|之前|复测|重测|再测|前后对照|上回", t.text
+                agent.short_check = (
+                    not (agent.inline or agent.follow)
+                    and len(agent.instruments) == 1
+                    and bool(
+                        not re.search(
+                            "上次|前一次|之前|复测|重测|再测|前后对照|上回", t.text
+                        )
+                        and bool(s.get("plan"))
+                        and not (
+                            t.search
+                            or agent.sources
+                            or "requested_source" in data
+                            or agent.review_tools
+                            or t.quote_id
+                            or agent.flow.get("previous")
+                            or agent.flow.get("combine_requested")
+                            or agent.flow.get("sample_limits")
+                        )
+                        and instruments.concise_request(t.text)
                     )
-                    and bool(s.get("plan"))
-                    and not (
-                        t.search
-                        or agent.sources
-                        or "requested_source" in data
-                        or agent.review_tools
-                        or t.quote_id
-                        or agent.flow.get("previous")
-                        or agent.flow.get("combine_requested")
-                        or agent.flow.get("sample_limits")
-                    )
-                    and instruments.concise_request(t.text)
                 )
                 data["instruments"] = dict(agent.instruments)
                 system += "\n" + instruments.PROMPT
@@ -1097,8 +1242,22 @@ def decide(s, t, profile, attachment=None):
         system += "\n这是复习练习，只针对 exercise.node。不得推进或修改主线。"
     materials = attachment.get("attachments", [attachment]) if attachment else []
     if materials:
-        for item in materials:
+        for number, item in enumerate(materials, 1):
             key = item.get("practice_tool")
+            if (
+                key in fieldwork.FILES
+                and agent.flow
+                and not agent.flow.get("hint_only")
+                and not item.get("sampled")
+            ):
+                ref = f"file_{number}"
+                agent.files[ref] = (key, json.loads(item["excerpt"]))
+                data.setdefault("field_files", {})[ref] = dict(
+                    kind=key,
+                    observation=fieldwork.from_file(key, agent.files[ref][1])[1],
+                )
+                if key == "bibliography":
+                    system += "\n题录标记 DOI 重复只表示出现次数。先核对原条目的版本、元数据和附件，不要求删除或直接合并，不把缺 DOI 当作文献无效。"
             if key in handbook.CARDS:
                 card = handbook.CARDS[key]
                 agent.steps.append("已检查「" + card.title + "」")
@@ -1119,6 +1278,8 @@ def decide(s, t, profile, attachment=None):
             data["material"] = clean[0]
         else:
             data["materials"] = clean
+    if agent.flow and (agent.instruments or agent.files) and not agent.short_check:
+        system += fieldwork.GUIDE
     system += "用户在专用面板点选和重排，不要求发序号。排序、选择与找错题的题干、reply、建议消息和criteria均不得泄露正确答案。retry 后用户会在原面板重试，请给针对性指导。"
     if t.search and not agent.searches:
         system += "用户明确要求联网。先调用 web_search，查询只包含公开主题词。"

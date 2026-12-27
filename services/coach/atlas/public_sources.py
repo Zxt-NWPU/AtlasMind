@@ -11,7 +11,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from .domain import check
-from . import github_review
+from . import github_review, remote_lessons
 
 UA = "AtlasMind/1.0 (https://github.com/Zxt-NWPU/AtlasMind)"
 LEARN = "https://learn.microsoft.com/api/mcp"
@@ -27,12 +27,14 @@ TOPICS = {
     "vscode": (r"VS\s*Code|Visual Studio Code", "Visual Studio Code debugging"),
 }
 NAMES = {
+    **{k: v[2] for k, v in remote_lessons.SERVICES.items()},
     "github": "GitHub 改动与检查",
     "crossref": "Crossref 题录",
     "pypi": "PyPI 发行信息",
     "learn": "Microsoft Learn 文档",
 }
 MENTIONS = {
+    **remote_lessons.MENTIONS,
     "learn": r"Microsoft Learn|微软文档",
     "pypi": "PyPI",
     "crossref": "Crossref",
@@ -55,10 +57,18 @@ DOI = r"10\.\d{4,9}/[-a-z0-9._;()/+:]{1,150}"
 PROJECT = r"[a-zA-Z0-9](?:[a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9])?"
 
 
+def offline(message):
+    return bool(
+        message
+        and re.search(
+            r"不(?:要|用|能|想|必|许)?(?:联网|查|搜)(?!其他)|别查(?!其他)|仅本地|离线|禁止联网",
+            message,
+        )
+    )
+
+
 def offers(message):
-    if not message or re.search(
-        r"不(?:要|用|能|想|必|许)?(?:联网|查|搜)|别查|仅本地|离线|禁止联网", message
-    ):
+    if not message or offline(message):
         return {}
     chosen = {}
     if link := github_review.offered(message):
@@ -81,6 +91,13 @@ def offers(message):
             ):
                 chosen["learn"] = name
                 break
+    chosen.update(remote_lessons.offers(message))
+    if re.search(r"(?:仅|只)(?:查|用|从|引用|检索|搜索)|不搜其他", message):
+        named = {
+            k: v for k, v in chosen.items() if re.search(MENTIONS[k], message, re.I)
+        }
+        if named:
+            return named
     return chosen
 
 
@@ -195,16 +212,24 @@ def lookup(source, key):
     try:
         if source == "github":
             return github_review.lookup(key)
-        if source == "learn" and key in TOPICS:
+        if source in remote_lessons.SERVICES or (source == "learn" and key in TOPICS):
             # Only fixed public topics are cached. Identifiers and learner text never enter this cache.
+            cache_key = (source, key)
             with _lock:
-                expires, cached = _docs.get(key, (0, None))
+                expires, cached = _docs.get(cache_key, (0, None))
                 if expires > monotonic():
                     return deepcopy(cached)
-            rows = asyncio.run(asyncio.wait_for(microsoft(key), timeout=30))
+            call = (
+                microsoft(key)
+                if source == "learn"
+                else remote_lessons.fetch(source, key)
+            )
+            rows = asyncio.run(
+                asyncio.wait_for(call, timeout=30 if source == "learn" else 18)
+            )
             if rows:
                 with _lock:
-                    _docs[key] = (monotonic() + 1800, deepcopy(rows))
+                    _docs[cache_key] = (monotonic() + 1800, deepcopy(rows))
             return rows
         return rest(source, key)
     except Exception:

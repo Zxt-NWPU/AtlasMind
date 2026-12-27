@@ -1,8 +1,10 @@
 # 教学 Skill 与软件接入 · 第 22 轮
 
+第 26 轮增加 [远程文档与复测教学](remote-teaching.md)。目前提供 19 个工具、3 个资源和 3 个提示模板。
+
 第 23 轮已接入 [Anki、日历、GitHub 和对比度测量](practice-integrations.md)。本页保留第 22 轮的实验基线。
 
-第 25 轮增加 [节点资料与诊断追问](node-readings.md)。MCP 客户端可以用 match_resources 批量查主题，再用 select_probe 比较几个候选问题。当前有 17 个工具、2 个资源、3 个提示模板。
+第 25 轮增加 [节点资料与诊断追问](node-readings.md)。MCP 客户端可以用 match_resources 批量查主题，再用 select_probe 比较几个候选问题。当时有 17 个工具、2 个资源、3 个提示模板。
 
 第 24 轮增加语速、F1 和[多指标复测](evidence-24.md)。MCP 客户端可先调用 inspect_record 获取候选，再选择 speech_pace 或 classification 等指标。复测时 compare_readings 接收 method、previous 和 current，要求两条原始记录基准可比。follow_up 提示模板把复测接到换例练习和导出。
 

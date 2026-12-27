@@ -1,5 +1,21 @@
 # AtlasMind 开发清单
 
+## 第 26 轮
+
+- [x] 私教接入三项新远程 MCP，按同一节点的前后读数或文件检查结果调整练习。独立 Skill 和 [7 个公开服务、3 组实测及复验步骤](docs/remote-teaching.md)已交付。
+
+### 客户端分工
+
+先完成 [#18 地图、节点资料与复测](https://github.com/Zxt-NWPU/AtlasMind/issues/18) 的联调，再按优先级推进以下五组。每组 20 项，共 100 项。逐项验收记录放在对应 Issue。
+
+- [ ] P0 A [#19 对话、引用与长任务恢复](https://github.com/Zxt-NWPU/AtlasMind/issues/19)
+- [ ] P0 B [#20 私教创建、消息列表、教练广场与记忆](https://github.com/Zxt-NWPU/AtlasMind/issues/20)
+- [ ] P1 C [#21 学习资料、实战附件与导出](https://github.com/Zxt-NWPU/AtlasMind/issues/21)
+- [ ] P1 D [#22 专项训练、长期复习与成长证据](https://github.com/Zxt-NWPU/AtlasMind/issues/22)
+- [ ] P2 E [#23 OPPO 适配、跨设备体验和客户端质量门禁](https://github.com/Zxt-NWPU/AtlasMind/issues/23)
+
+## 历史进度
+
 第一轮以可实际运行的私教学习流程为验收目标。每项通过测试后更新本表。
 
 - [x] 00 核对原型、远端与开发环境，确定任务顺序

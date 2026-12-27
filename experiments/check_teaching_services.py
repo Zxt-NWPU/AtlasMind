@@ -46,6 +46,9 @@ async def check(online):
                 ("pypi", "httpx"),
                 ("learn", "csharp_async"),
                 ("github", "https://github.com/octocat/Hello-World/pull/12045"),
+                ("deepwiki", "pandas_group"),
+                ("context7", "pandas_group"),
+                ("cloudflare", "worker_fetch"),
             ]:
                 response = await client.call_tool(
                     "public_reference", dict(source=source, identifier=identifier)
@@ -56,7 +59,7 @@ async def check(online):
                 ok = bool(records) and not response.isError
                 print(source, len(records), records[0]["url"] if ok else "unavailable")
                 results.append(ok)
-        return len(tools) == 17 and len(data["cards"]) == 45 and all(results)
+        return len(tools) == 19 and len(data["cards"]) == 45 and all(results)
 
 
 if __name__ == "__main__":
@@ -64,6 +67,6 @@ if __name__ == "__main__":
     cli.add_argument(
         "--online",
         action="store_true",
-        help="Query three public records. Sends no files or student data.",
+        help="Query seven public sources. Sends no files or student data.",
     )
     sys.exit(0 if asyncio.run(check(cli.parse_args().online)) else 1)

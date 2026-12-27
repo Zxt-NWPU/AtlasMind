@@ -39,6 +39,10 @@ def compare(current, older):
         return None
     if key == "speech_pace" and int(a[0]) != int(b[0]):
         return None
+    if key == "beat_gap" and len(re.split("[,、]", a[1])) != len(
+        re.split("[,、]", b[1])
+    ):
+        return None
     if key == "paired_gain":
         return None
     return dict(
@@ -50,14 +54,16 @@ def compare(current, older):
     )
 
 
-def prior(state, history, current, text):
-    if not re.search("上次|前一次|之前|复测|重测|再测|前后对照|上回", text):
+def prior(state, history, current, text, *, target=None, follow=False):
+    if not follow and not re.search(
+        "上次|前一次|之前|复测|重测|再测|前后对照|上回", text
+    ):
         return None
-    node = state.get("current")
+    node = target or state.get("current")
     scope = state.get("scopes", {}).get(node)
     if not scope:
         return None
-    for row in reversed(history[-100:]):
+    for row in reversed(history[-1:] if follow else history[-100:]):
         log = row.get("_readings") or {}
         if log.get("scope") != scope or log.get("node") != node:
             continue

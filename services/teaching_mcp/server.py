@@ -2,7 +2,14 @@
 
 from mcp.server.fastmcp import FastMCP
 from atlas.instruments import REGISTRY, measure, candidates
-from atlas import measurement_log, node_library, probes
+from atlas import (
+    measurement_log,
+    node_library,
+    probes,
+    fieldwork,
+    retest,
+    remote_lessons,
+)
 from atlas import handbook, practice_files, public_sources, review_kit
 import time
 import base64
@@ -31,10 +38,37 @@ def inspect_record(record: str) -> dict:
     """返回本次记录可核对的指标和可选教法。只识别，不计算。只给提示时不开放测量。"""
     if not 0 < len(record) <= 8000:
         raise ValueError("请提供一条练习记录")
+    trial = retest.paired(record)
+    if trial is not None:
+        return dict(
+            instruments={k: REGISTRY[k].title for k in trial.entries},
+            methods={},
+            comparison_issue=trial.issue,
+            tool="compare_trials" if trial.entries else None,
+        )
     return dict(
         instruments=candidates(record),
         methods={k: handbook.CARDS[k].title for k in handbook.recommend("", record)},
     )
+
+
+@server.tool()
+def compare_trials(record: str) -> dict:
+    """比较一条消息内明确标为第一次、第二次的同口径练习。每条单独一行并带冒号。"""
+    return retest.trial_results(record)
+
+
+@server.tool()
+def plan_retest(record: str, source: str, approach: str = "auto") -> dict:
+    """根据原始练习记录选择下一步。source 填指标键，或 musicxml、audacity、zotero。文件只回传核对结果与练法。"""
+    request = fieldwork.Request(source=source, approach=approach)
+    if key := {
+        "musicxml": "meter",
+        "audacity": "recording",
+        "zotero": "bibliography",
+    }.get(source):
+        return fieldwork.prepare(key, practice_report(source, record), request.approach)
+    return fieldwork.for_client(record, request)
 
 
 @server.tool()
@@ -56,6 +90,7 @@ def follow_up() -> str:
     """组合多项测量、复测和复习。"""
     return (
         "先用 inspect_record 识别学员这一轮提供的记录。只用返回的指标名，按目标选一至三项测量。"
+        "标明第一次和第二次时用 compare_trials 核对，想继续练时用 plan_retest 选一个指标或一份文件，只推进返回的第一步。"
         "学员明确要求复测且给了两次同一任务的数据时，用 compare_readings。基准不一致就只问一个澄清问题。"
         "用 lesson_method 查找练法，只推进最影响目标的一步。若学员要带走练习，再用 anki_deck 或 calendar_events。"
     )
@@ -111,10 +146,28 @@ def practice_report(kind: str, content: str) -> dict:
 
 @server.tool()
 async def public_reference(source: str, identifier: str) -> list[dict]:
-    """crossref 查 DOI，pypi 查发行名，learn 查固定主题，github 仅读一条用户提供的公开 PR 或完整提交链接的变更统计和检查。"""
+    """crossref 查 DOI，pypi 查发行名，learn 查固定主题，github 查公开 PR 或提交概况。context7、deepwiki、cloudflare 仅接受 atlasmind://teaching/remote 的主题键。"""
     import asyncio
 
     return await asyncio.to_thread(public_sources.lookup, source, identifier)
+
+
+@server.resource("atlasmind://teaching/remote")
+def remote_topics() -> dict:
+    """可选公开文档服务、固定主题和每种资料能支持的练习。"""
+    result = {}
+    for service, (_, _, name) in remote_lessons.SERVICES.items():
+        topics = {}
+        for key in remote_lessons.TOPICS:
+            try:
+                params = remote_lessons.parameters(service, key)
+            except ValueError:
+                continue
+            topics[key] = dict(
+                request=params, exercise=remote_lessons.exercise(service, key)
+            )
+        result[service] = dict(label=name, topics=topics)
+    return result
 
 
 @server.tool()

@@ -124,6 +124,8 @@ def test_mcp_transport():
                 "compare_readings",
                 "match_resources",
                 "select_probe",
+                "compare_trials",
+                "plan_retest",
             }
             prompts = {p.name for p in (await session.list_prompts()).prompts}
             assert {"coach_review", "review_changes", "follow_up"} == prompts
@@ -142,6 +144,24 @@ def test_mcp_transport():
                 ),
             )
             assert not probe.isError and "单弦也会停吗" in str(probe.content)
+            frequencies = (
+                "第一次：目标440 Hz，实测442 Hz。第二次：目标440 Hz，实测439 Hz。"
+            )
+            compared = await session.call_tool(
+                "compare_trials", dict(record=frequencies)
+            )
+            assert not compared.isError and "-11.79" in str(compared.content)
+            found = await session.call_tool("inspect_record", dict(record=frequencies))
+            assert not found.isError and "compare_trials" in str(found.content)
+            plan = await session.call_tool(
+                "plan_retest", dict(record=frequencies, source="tuning")
+            )
+            assert not plan.isError and "方向相反" in str(plan.content)
+            labels = await session.call_tool(
+                "plan_retest",
+                dict(source="audacity", record="0\t0\n0.5\t0.5\n1.2\t1.2"),
+            )
+            assert not labels.isError and "第 2 个" in str(labels.content)
             record = "TP=37，FP=8，FN=11。讲了120个词，用时45秒"
             report = await session.call_tool("inspect_record", dict(record=record))
             assert (
@@ -185,6 +205,13 @@ def test_mcp_transport():
             assert not result.isError and "550" in str(result.content)
             assert (await session.list_prompts()).prompts
             assert (await session.list_resources()).resources
+            directory = await session.read_resource("atlasmind://teaching/remote")
+            topics = json.loads(directory.contents[0].text)
+            assert set(topics) == {"deepwiki", "context7", "cloudflare"}
+            assert (
+                topics["context7"]["topics"]["pandas_group"]["request"]["libraryId"]
+                == "/pandas-dev/pandas"
+            )
             for key, item in tools.REGISTRY.items():
                 result = await session.call_tool(key, {"record": item.example})
                 assert not result.isError

@@ -134,8 +134,8 @@ CONTINUATION = """
 学员尝试了上一动作时，请调用 compose_skills，quote 从本轮 message 逐字摘录能支持判断的短语。已给出所需观察用 signal=ready，第一步选上轮待办中的下一步。只补全一部分用 partial，保留已做对的，换一种教法追问一个缺口。明确遇阻用 stuck，先从 contrast、scaffold、observe 中换一种。只说“懂了”不算展示。换话题、纠正目标或没有上轮方案用 new，自由重组。按工具返回的 focus、do 和 until 决定本轮回应。没有可用原句先澄清，不替学员作答。"""
 
 
-def remember(state, plan, flow):
-    target = state.get("current")
+def remember(state, plan, flow, target=None):
+    target = target or state.get("current")
     scope = state.get("scopes", {}).get(target)
     if not target or not scope:
         return None

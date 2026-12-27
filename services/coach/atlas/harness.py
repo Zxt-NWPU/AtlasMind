@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from .domain import Record, check
-from . import probes
+from . import probes, fieldwork
 from .retrieval import rank_documents, terms
 from .skill_flow import Compose
 
@@ -158,6 +158,7 @@ class Route(Record):
     inspect_attempts: bool = False
     inspect_materials: bool = False
     probe: probes.Options | None = None
+    retest: fieldwork.Request | None = None
     public_catalogues: list[str] = Field(default_factory=list, max_length=2)
     quick_question: str | None = Field(default=None, max_length=100)
 
@@ -229,6 +230,22 @@ def plan(c, model, agent, data, activity):
     )
     activity("正在选择练法" if agent.workspace else "正在梳理目标")
     routing = ROUTER
+    requested = [
+        data.get("requested_source", {}),
+        *data.get("requested_sources", {}).values(),
+    ]
+    options = [
+        item["exercise_option"] for item in requested if item.get("exercise_option")
+    ]
+    if options:
+        brief["document_exercises"] = options
+        routing += "\n已有资料提供了练习选项。结合原话选择 document_exercises 中实际需要的验证任务，按 flow.allowed 编排 compose。"
+    if (agent.files or agent.instruments) and not agent.short_check and agent.target:
+        brief["field_files"] = data.get("field_files", {})
+        brief["paired"] = data.get("inline_comparison", [])
+        brief["returning"] = data.get("returning_measurement")
+        routing += """
+学员给了实测或文件且希望你据此安排下一步时，优先给 retest={"source":"一个指标键或文件编号","approach":"auto"}。由工具复算后决定教法，不同时给 lab、probe、compose。需要辨别差异可选 contrast，反复受阻选 scaffold，自述解释用 teach_back。只求数值、明确指定教法顺序或不需要复练时省略。"""
     if "select_probe" in agent.available() and not agent.short_check:
         routing += """
 若学员要求先区分几种卡住原因，选择 intent=probe，优先附 probe，不发记录单。probe 为 {"causes":["原因一","原因二"],"questions":[{"question":"包含操作条件的独立是非问句？","yes":[0.9,0.1],"seconds":15},{"question":"另一种短验证？","yes":[0.5,0.5],"seconds":20}]}。按实际情况估计每个原因下回答是的概率。仅在确实需要区分原因时给两种不同问法。"""
@@ -293,15 +310,56 @@ def plan(c, model, agent, data, activity):
     except (ValueError, TypeError, IndexError, KeyError):
         return dict(status="重新依据原话决定，调度建议无效")
     result = dict(intent=route.intent)
+    if (
+        not route.retest
+        and len(agent.files) == 1
+        and agent.target
+        and route.intent in ("practice", "explain", "answer")
+        and re.search(
+            "安排.{0,6}练习|带我练|怎么练|针对.{0,8}练|设计.{0,8}练", agent.message
+        )
+        and not re.search("不练|别练|不要|只讲|只解释|不想练", agent.message)
+    ):
+        route.retest = fieldwork.Request(source=next(iter(agent.files)))
+    if (
+        route.retest
+        and route.retest.source in agent.instruments
+        and not route.instrument
+    ):
+        route.instrument = route.retest.source
+    # Reserve space for required measurements, the intervention and requested
+    # drafts before spending the shared ten-call budget on optional context.
+    required = set(agent.instruments) if agent.full_measurement else set()
+    if route.retest and route.retest.source in agent.instruments:
+        required.add(route.retest.source)
+    required.update(
+        k for k in [route.instrument, *route.also_measure] if k in agent.instruments
+    )
+    reserve = (
+        len(required)
+        + len(agent.review_tools)
+        + int(bool(route.retest))
+        + int(bool(route.compose))
+        + int(agent.explicit_search and not agent.searches)
+    )
+
+    def room():
+        return agent.count + reserve < 10
+
     if not agent.short_check and not agent.exclusive:
         for name in route.public_catalogues:
-            if name in agent.sources and "read_reference" in agent.available():
+            if (
+                room()
+                and name in agent.sources
+                and "read_reference" in agent.available()
+            ):
                 result.setdefault("public_records", {})[name] = agent.run(
                     c, dict(name="read_reference", arguments=json.dumps(dict(key=name)))
                 )
                 data.get("references", {}).pop(name, None)
     if (
         route.inspect_materials
+        and room()
         and agent.target in agent.readable
         and not agent.short_check
     ):
@@ -310,6 +368,7 @@ def plan(c, model, agent, data, activity):
         )
     if (
         route.inspect_attempts
+        and room()
         and agent.workspace
         and agent.target
         and not agent.short_check
@@ -319,6 +378,7 @@ def plan(c, model, agent, data, activity):
         )
     if (
         route.reference in agent.cards
+        and room()
         and "read_reference" in agent.available()
         and not agent.short_check
     ):
@@ -344,18 +404,33 @@ def plan(c, model, agent, data, activity):
             agent.checked_reply = concise_reply(
                 route.instrument, result["measurement"], route.quick_question
             )
-    for extra in route.also_measure:
+    extra_methods = list(route.also_measure)
+    if route.retest and not agent.short_check:
+        if agent.full_measurement:
+            extra_methods.extend(agent.instruments)
+        elif route.retest.source in agent.instruments:
+            extra_methods.append(route.retest.source)
+    for extra in extra_methods:
         if extra in agent.instruments and not agent.short_check:
             result.setdefault("other_measurements", {})[extra] = agent.run(
                 c, dict(name="measure", arguments=json.dumps(dict(method=extra)))
             )
-    if route.read_ref in refs:
+    if (
+        route.read_ref in refs
+        and agent.count
+        + len(agent.review_tools)
+        + int(bool(route.retest))
+        + int(bool(route.compose))
+        + int(agent.explicit_search and not agent.searches)
+        < 10
+    ):
         result["original"] = agent.run(
             c, dict(name="read_turn", arguments=json.dumps(dict(ref=route.read_ref)))
         )
     if (
         route.intent == "probe"
         and route.probe
+        and not route.retest
         and "select_probe" in agent.available()
         and not agent.short_check
         and "measurement" not in result
@@ -363,7 +438,7 @@ def plan(c, model, agent, data, activity):
         result["probe"] = agent.run(
             c, dict(name="select_probe", arguments=route.probe.model_dump_json())
         )
-    if route.compose and flow and not agent.selected_question:
+    if route.compose and agent.flow and not agent.selected_question:
         try:
             result["plan"] = agent.run(
                 c,
@@ -371,8 +446,18 @@ def plan(c, model, agent, data, activity):
             )
         except ValueError:
             result["retry"] = "请按已有标准和可用教法重新调用 compose_skills"
+    if route.retest and "plan_retest" in agent.available() and not agent.short_check:
+        try:
+            result["fieldwork"] = agent.run(
+                c, dict(name="plan_retest", arguments=route.retest.model_dump_json())
+            )
+        except ValueError:
+            result["retry"] = (
+                "仅选已核对的指标或附件。若用户规定了教法，使用 compose_skills。"
+            )
     if (
         "measurement" not in result
+        and "fieldwork" not in result
         and "probe" not in result
         and route.lab in labs
         and route.intent in ("practice", "probe")

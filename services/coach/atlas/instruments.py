@@ -352,15 +352,19 @@ def resolve(item, text):
     return item.calculate(hits[0].groups())
 
 
-def candidates(text):
-    if (
+def suppressed(text):
+    return bool(
         not text
         or len(text) > 8000
         or re.search(
             r"(?:别|不要|不用|请勿|不许|不想|不必|不能|暂不).{0,8}(?:答案|结果|算|数值|结论)|只.{0,6}(?:提示|思路|方法)",
             text,
         )
-    ):
+    )
+
+
+def candidates(text):
+    if suppressed(text):
         return {}
     available = {}
     for key, item in REGISTRY.items():
