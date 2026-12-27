@@ -1,0 +1,54 @@
+/* Map entry and recovery only. Keep essential status and actions in view. */
+#app .mapRecovery {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 12px 0;
+  border-top: 1px solid #e1e2e5;
+  color: #27282c;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#app .mapRecovery p { margin: 0 0 10px; font-size: inherit; line-height: inherit; }
+#app .mapRecoveryActions { display: flex; flex-wrap: wrap; gap: 8px; }
+#app .mapRecovery button {
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app .mapRecoveryHelp { margin-top: 6px; }
+#app .mapRecoveryHelp summary {
+  display: list-item;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 4px;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+#app .mapRecoveryHelp p { margin: 4px 0; }
+#app .mapRecovery :is(button, summary):focus-visible {
+  outline: 2px solid #40434b;
+  outline-offset: 2px;
+}
+#app .mapRecoverySheet .mapRecovery { margin: 0; padding: 0; border: 0; }
+#app .nodeDetailSheet .panel > .mapRecovery { grid-column: 1 / -1; }
+#app .mapReadProgress {
+  display: inline-block;
+  margin: 4px 8px;
+  color: #46484e;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.stillMap) #app .mapRecoverySheet.sheet > .panel { animation-duration: 288ms; }
+}
+html.stillMap #app .mapRecoverySheet > .panel { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #app .mapRecoverySheet > .panel { animation: none; transition: none; }
+}

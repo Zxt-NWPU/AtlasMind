@@ -20,7 +20,7 @@ function studyContext() {
   const owner = token, name = account?.name, coach = cid, v = view;
   const owned = () => token === owner && account?.name === name;
   return { coach, key: studyKey(coach), path: "coaches/" + encodeURIComponent(coach),
-    owned, current: () => owned() && cid === coach && view === v };
+    owned, current: () => owned() && cid === coach && mapViewCurrent(v) };
 }
 function studyActivityOwner(item) {
   return item && token && account?.name === item.name && token === item.owner && cid === item.coach;
@@ -156,6 +156,8 @@ function studyDraw(ctx, state, message = "") {
   const status = { active: "进行中", paused: "已暂停", complete: "已完成", stopped: "已结束", stale: "已变化" };
   const panel = studyPanel(ctx, "小课续练", `
     ${message ? `<p role="status">${esc(message)}</p>` : ""}
+    ${x?.node ? mapLink(ctx.coach, x.node, state.revision, lesson?.scope ||
+      (s.exercise?.id === x.id ? s.scopes?.[x.node] : null)) : ""}
     ${lesson ? `<p>小课 · ${esc(status[lesson.status] || "状态待确认")}</p>` : ""}
     ${active ? `<p><b>本次标准</b> ${esc(lesson.standard || "")}</p>
       <p>${esc(lesson.prompt || x?.prompt || "")}</p>
@@ -219,7 +221,8 @@ async function studyOriginal(ctx, state, live = null, panel = $(".sheet .studyPa
       await openStudySession();
       return;
     }
-    ++view;
+    const previousView = view++;
+    mapResumeBranch(previousView);
     s = fresh;
     closeSheet();
     exercise();

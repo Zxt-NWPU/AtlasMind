@@ -108,3 +108,23 @@
 
 ### 教学实测报告
 参考 [GOV.UK 表格](https://design-system.service.gov.uk/components/table/)、[USWDS 响应式表格](https://designsystem.digital.gov/components/table/)和[折叠区](https://designsystem.digital.gov/components/accordion/)中的行标题、数字右对齐与独立展开。对比页按场景筛选，同一题并列查看回答。手机端缩减到三列，把口径和样本限制放在可展开项。测试数据只在实验文件中展示。
+
+## Issue 17 · 地图画布与续学
+
+地图参考 [NotebookLM 思维导图](https://support.google.com/notebooklm/answer/16212283)、[Duolingo 练习路径](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)和 [Google Maps 手势帮助](https://support.google.com/maps/answer/7566112?hl=en)。结合用户提供的 SKILL TREE 截图，使用白灰画布、细线圆徽章、统一立方体和圆外标题。选中轮廓与正在练标记分别呈现。
+
+操作、方案、截图和测试见[地图画布](issue17-map.md)。节点详情见[节点详情](issue17-details.md)，跨页返回见[续学导航](issue17-navigation.md)，设计约束见[节点方案](issue17-node-visuals.md)。
+
+### 节点图形变化
+
+再次核对用户提供的 SKILL TREE 手机截图：圆心图形有变化，但线宽、尺寸、留白和外环一致。实际查看当前 Chrome 地图后，保留原有白灰配色、圆形徽章和独立状态角标，新增一组本地抽象线稿图形。节点身份决定固定图形，标题表达内容，不按图形虚构学习阶段。修改前截图见 [单一图标](mobile/issue17-icons/before.jpg)。所有图形自行绘制，不复制参考素材。
+
+## Issue 17 邮件补充 · 地图动效与文字
+
+参考 [Google Maps 手势帮助](https://support.google.com/maps/answer/7566112?hl=en)、[WAI-ARIA 展开模式](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)和 [Android 字体缩放说明](https://developer.android.com/develop/ui/compose/accessibility/scalable-content)。地图切换、选中摘要和离散定位采用原时长的 1.2 倍。拖动、双指和按压直接响应。长标题可在摘要内滚动，状态、目标和主操作保留，说明按需展开。
+
+证据与测试见[地图画布](issue17-mail-map.md)、[节点详情](issue17-mail-details.md)和[续学导航](issue17-mail-navigation.md)。桌面 Chrome 的触摸模拟与系统字体模拟不能替代 OPPO 真机验证。
+
+### 暖白纸纹背景
+
+用户明确选择已生成的第三版“暖白纸纹”。实际核对该图后，仅在可拖拽地图画布使用低对比暖白纸纹和柔和中央留白；节点、连线、文字与按钮仍由真实前端绘制。顶部、操作栏、详情面板继续白底。原始纹理用内置 imagegen 按所选效果图生成，无文字或界面元素；本地 WebP 无损转码后离线加载，缺图时回退到暖白底色。布局、拖拽、缩放与低动效不依赖背景图。

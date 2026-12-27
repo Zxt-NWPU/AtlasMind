@@ -1,0 +1,167 @@
+/* The node detail sheet only. The graph and other sheets keep their own styles. */
+#app .nodeDetailSheet {
+  background: rgb(26 28 33 / 28%);
+  justify-content: center;
+}
+#app .nodeDetailSheet .panel {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  align-content: start;
+  gap: 0 8px;
+  width: min(100%, 40rem);
+  max-height: 88%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  color: var(--char, #232229);
+  overflow-wrap: anywhere;
+  box-shadow: 0 -1px 0 #e3e4e7;
+  animation: none;
+}
+#app .nodeDetailSheet .panel > .ic {
+  grid-column: 2;
+  grid-row: 1;
+  float: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+#app .nodeDetailSheet .panel > h2 {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  margin: 0;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1.4;
+}
+#app .nodeDetailSheet .nodeDetailBody,
+#app .nodeDetailSheet [data-nd-refresh] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+#app .nodeDetailSheet .ndStatus,
+#app .nodeDetailSheet .ndMuted {
+  color: var(--muted, #615e67);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+#app .nodeDetailSheet .ndStatus { margin: 4px 0 10px; }
+#app .nodeDetailSheet .ndGoal {
+  margin: 0 0 12px;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+#app .nodeDetailSheet .ndMuted { margin: 8px 0; }
+#app .nodeDetailSheet .primary {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 14px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #28292d;
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: normal;
+}
+#app .nodeDetailSheet .ndSections details {
+  border-top: 1px solid #e4e5e8;
+  padding: 0;
+}
+#app .nodeDetailSheet .panel button { min-height: 44px; }
+#app .nodeDetailSheet summary {
+  display: list-item;
+  min-height: 48px;
+  padding: 12px 4px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.5;
+}
+#app .nodeDetailSheet .ndRow,
+#app .nodeDetailSheet .studyKit button,
+#app .nodeDetailSheet .mapEntry,
+#app .nodeDetailSheet .chordLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  white-space: normal;
+  box-shadow: none;
+}
+#app .nodeDetailSheet .ndRow {
+  justify-content: space-between;
+  border-bottom: 1px solid #eeeef0;
+}
+#app .nodeDetailSheet .ndRow > span { min-width: 0; }
+#app .nodeDetailSheet .ndRow > svg {
+  flex: none;
+  color: var(--muted, #615e67);
+}
+#app .nodeDetailSheet .lessonSteps,
+#app .nodeDetailSheet .studyKit {
+  padding: 0 4px 12px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#app .nodeDetailSheet .lessonSteps h3 { margin: 8px 0; }
+#app .nodeDetailSheet .lessonSteps :is(ol, .ndCriteria) { padding-inline-start: 1.5em; }
+#app .nodeDetailSheet .lessonSteps li { margin-block: 6px; }
+#app .nodeDetailSheet :is(button, summary):focus-visible,
+#app .nodeDetailSheet .panel:focus-visible {
+  outline: 2px solid #555a65;
+  outline-offset: -2px;
+}
+@media (max-width: 355px) {
+  #app .nodeDetailSheet .panel { padding-inline: 14px; }
+}
+
+/* 240ms is the shared sheet baseline. Only this panel and its sections use 288ms. */
+@keyframes nodeDetailOpen {
+  from { transform: translateY(16px); }
+  to { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.stillMap) #app .nodeDetailSheet.sheet > .panel {
+    animation: nodeDetailOpen 288ms cubic-bezier(.22,.8,.25,1);
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    html:not(.stillMap) #app .nodeDetailSheet .ndSections > details {
+      interpolate-size: allow-keywords;
+    }
+    html:not(.stillMap) #app .nodeDetailSheet .ndSections > details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 288ms cubic-bezier(.22,.8,.25,1),
+        content-visibility 288ms allow-discrete;
+    }
+    html:not(.stillMap) #app .nodeDetailSheet .ndSections > details[open]::details-content {
+      block-size: auto;
+    }
+  }
+}

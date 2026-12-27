@@ -225,18 +225,18 @@ function threadBody() {
   return body + mail.map(mailbox).join("") + '<span hidden data-thread-end></span>';
 }
 function letterPosition(fallback = s) {
-  const top = $(".chat")?.scrollTop || 0, coach = cid, state = s;
+  const top = $(".chat")?.scrollTop || 0, coach = cid, state = s, owner = token;
   const files = attachment, draft = attempt, quote = quoteId;
   let returned = false;
   return async () => {
-    if (returned) return;
+    if (returned || owner !== token) return;
     returned = true;
     const v = view;
     const fresh = await api("coaches/" + coach).catch(() => {
       toast("状态读取失败，请刷新私教");
       return fallback;
     });
-    if (view !== v) return;
+    if (view !== v || owner !== token) return;
     cid = coach; s = fresh; attachment = files; quoteId = quote;
     attempt = fresh.exercise?.id === state.exercise?.id ? draft : {};
     view++;
@@ -292,30 +292,7 @@ async function beginLetter(id) {
   if (row?.replyable === true) return replyLetter(id);
 }
 async function openLetterMap(button) {
-  if (busy) return;
-  const coach = cid, key = button.dataset.node, v = view;
-  button.disabled = true;
-  try {
-    const fresh = await api("coaches/" + coach);
-    if (!button.isConnected || cid !== coach || view !== v) return;
-    if (!fresh.scopes?.[key] || !fresh.plan?.nodes.some(n => n.id === key)) {
-      button.nextElementSibling?.classList.contains("mapRecovery") && button.nextElementSibling.remove();
-      const recovery = document.createElement("div");
-      recovery.className = "mapRecovery";
-      recovery.setAttribute("role", "status");
-      recovery.innerHTML = `<p>原节点已失效。</p>${fresh.plan?.nodes.length
-        ? '<button type="button">查看当前地图</button>' : ""}<button type="button">关闭提示</button>`;
-      button.after(recovery);
-      const controls = recovery.querySelectorAll("button");
-      if (controls.length > 1) controls[0].onclick = () => {
-        recovery.remove(); mountMap(fresh, coach, fresh.current || fresh.route.at(-1));
-      };
-      controls[controls.length - 1].onclick = () => recovery.remove();
-      return;
-    }
-    mountMap(fresh, coach, key);
-  } catch { toast("无法读取节点，请重试"); }
-  finally { button.disabled = false; }
+  return mapReadEntry(cid, button.dataset.node, s.revision, null, button);
 }
 const letterDrafts = new Map();
 function replyLetter(id) {
@@ -499,18 +476,18 @@ async function weekPlan() {
 async function weekLaunch(row) {
   if (busy || typeof openServerLaunch !== "function")
     return toast("启动入口尚未就绪，请稍后重试");
-  const source = { cid, state: s, attempt, attachment, quote: quoteId };
+  const source = { cid, state: s, attempt, attachment, quote: quoteId, owner: token, history: chatHistory };
   const dom = document.createDocumentFragment();
   const scroll = [...app.querySelectorAll("*")].filter(el => el.scrollTop)
     .map(el => [el, el.scrollTop]);
   while (app.firstChild) dom.append(app.firstChild);
   let returned = false;
   const back = async () => {
-    if (returned) return;
+    if (returned || source.owner !== token) return;
     returned = true;
     app.replaceChildren(dom);
     cid = source.cid; s = source.state; attempt = source.attempt;
-    attachment = source.attachment; quoteId = source.quote; view++;
+    attachment = source.attachment; quoteId = source.quote; chatHistory = source.history; view++;
     for (const [el, top] of scroll) el.scrollTop = top;
     if (cid === row.coach) {
       try {

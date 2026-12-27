@@ -182,7 +182,7 @@ async function growth() {
   const rows = account.coaches
     .map((c, i) =>
       c.goal
-        ? `<button class="pathRow" onclick="openCoach(${i})"><span class="coachIcon">${portraitOf(c, 47)}</span><span class="pathName"><strong>${esc(c.goal)}</strong><small>${esc(c.challenge || c.current || "路线已完成")}</small><progress value="${c.done}" max="${c.total}"></progress></span><span>${c.done}/${c.total}</span></button>`
+        ? `<div><button class="pathRow" onclick="openCoach(${i})"><span class="coachIcon">${portraitOf(c, 47)}</span><span class="pathName"><strong>${esc(c.goal)}</strong><small>${esc(c.challenge || c.current || "路线已完成")}</small><progress value="${c.done}" max="${c.total}"></progress></span><span>${c.done}/${c.total}</span></button>${mapCoachLink(c.id, c.name)}</div>`
         : "",
     )
     .join("");
@@ -286,7 +286,9 @@ async function openEntry(i) {
         ${lesson(row, idx)}
         ${row.outcome && !row.skill_result && row.reference?.status === "active" && row.reference?.quotable === true ? `<button class="lite" onclick="openEvidence(cid,'${row.id}',()=>openEntry(${i}))">查看作答依据</button>` : ""}
         ${row.project_offer ? `<button class="lite" onclick="openProjectOffer('${row.id}',()=>openEntry(${i}))">查看实战提议</button>` : ""}
-        ${mapLink(cid, row.node, null, row.scope)}<button class="primary" onclick="chat()">回到对话</button></main>`,
+        ${row.scope ? mapLink(cid, row.node, null, row.scope) :
+          s.route.includes(row.node) ? mapLink(cid, row.node, s.revision, null).replace("在地图中查看", "查看当前节点") : ""}
+        <button class="primary" onclick="chat()">回到对话</button></main>`,
   );
 }
 function settings(origin) {
