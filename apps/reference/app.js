@@ -424,6 +424,23 @@ async function copyReply(i, kind = "coach", button) {
     toast(ok ? "已复制" : "请长按选择文字");
   }
 }
+function learningLinks(row) {
+  if (!Array.isArray(row.learning_links) || !row.learning_links.length) return "";
+  const sources = conversationSources(row), cards = [], seen = new Set();
+  for (const link of row.learning_links.slice(0, 2)) {
+    if (!Number.isInteger(link?.source)) continue;
+    const item = sources.find(source => source.indices.includes(link.source - 1));
+    if (!item || !item.title || seen.has(item.url)) continue;
+    seen.add(item.url);
+    const video = link.kind === "video";
+    const host = new URL(item.url).hostname.replace(/^www\./, "");
+    cards.push(`<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" class="studyLink">
+      ${icon(video ? "play" : "book", 24)}
+      <span><strong>${esc(item.title)}</strong><span>${video ? "视频" : "阅读"} · ${esc(host)}</span></span>
+      ${icon("external", 18)}</a>`);
+  }
+  return cards.join("");
+}
 function withRefs(r, i) {
   const html = rich(r.reply);
   if (!r.sources?.length) return html;
@@ -438,7 +455,7 @@ function withRefs(r, i) {
               : label,
           ),
     )
-    .join("");
+    .join("") + learningLinks(r);
 }
 function chatMessage(content, own = false, turn = null) {
   if (!content) return "";

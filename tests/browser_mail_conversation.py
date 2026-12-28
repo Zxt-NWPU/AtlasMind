@@ -338,6 +338,19 @@ def run(base, browser):
         page.get_by_text("返回刚才位置", exact=True).count()
 
         # Sources with duplicate URLs retain their original citation numbers.
+        message = page.locator(".response").filter(has=page.locator(".citation")).last
+        cards = message.locator("a.studyLink")
+        assert cards.count() == 2
+        assert cards.first.get_attribute("href") == "https://example.org/a"
+        assert cards.last.get_attribute("href") == "https://example.org/b"
+        assert cards.first.get_attribute("rel") == "noopener noreferrer"
+        page.context.route("https://example.org/a", lambda route: route.fulfill(body="lesson"))
+        with page.context.expect_page() as opened:
+            cards.first.click()
+        external = opened.value
+        external.wait_for_load_state()
+        assert external.url == "https://example.org/a" and external.evaluate("!window.opener")
+        external.close()
         page.locator(".citation").last.click()
         page.locator(".refList a").first.wait_for()
         assert page.locator(".refList a").count() == 2

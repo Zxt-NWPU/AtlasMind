@@ -214,12 +214,11 @@ function conversationSources(row) {
     let url;
     try { url = new URL(source.url); } catch { return; }
     const host = url.hostname.toLowerCase();
-    const privateAddress = !/^(?:[a-z0-9-]+\.)*[a-z0-9-]+$/i.test(host) ||
-      host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      host === "::1" || host.startsWith("fd") || host.startsWith("fe80:") ||
-      /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
-    if (url.protocol !== "https:" || url.username || url.password || url.port || privateAddress) return;
+    if (typeof source.url !== "string" || source.url.length > 2048 ||
+        /[\s\\\x00-\x1f\x7f]/.test(source.url) || !/^https:\/\/[^/?#@]+(?:[/?#]|$)/i.test(source.url) ||
+        url.protocol !== "https:" || url.username ||
+        url.password || url.port || !/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(host) ||
+        /\.(?:localhost|local|internal)$/.test(host)) return;
     let group = byUrl.get(url.href);
     if (!group) { group = { ...source, url: url.href, indices: [] }; byUrl.set(url.href, group); groups.push(group); }
     group.indices.push(index);

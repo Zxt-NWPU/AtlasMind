@@ -206,6 +206,9 @@ class NodeSources(Record):
 
 
 class Decision(Record):
+    learning_links: list[Annotated[StrictInt, Field(ge=1)]] = Field(
+        default_factory=list, max_length=2
+    )
     node_sources: list[NodeSources] = Field(default_factory=list, max_length=80)
     _materials: dict = PrivateAttr(default_factory=dict)
     _probe: bool = PrivateAttr(default=False)

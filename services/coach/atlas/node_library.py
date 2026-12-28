@@ -1,7 +1,7 @@
 """Resolve per-node reading lists from server-owned references, never model URLs."""
 
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field
 
@@ -115,6 +115,42 @@ def material(row, focus=None):
     if focus:
         link["focus"] = focus
     return link
+
+
+def video_page(link):
+    host = link["host"].removeprefix("www.").removeprefix("m.")
+    page = urlsplit(link["url"])
+    if host == "bilibili.com":
+        return bool(re.fullmatch(r"/video/(?:BV[\w]{10}|av\d+)/?", page.path))
+    if host in ("youtube.com", "youtu.be"):
+        if host == "youtube.com" and page.path == "/watch":
+            key = parse_qs(page.query).get("v", [""])[0]
+        else:
+            key = page.path.removeprefix("/shorts/" if host == "youtube.com" else "/")
+        return bool(re.fullmatch(r"[\w-]{11}", key, re.ASCII))
+    return host == "ted.com" and bool(re.fullmatch(r"/talks/[\w-]+/?", page.path))
+
+
+def conversation_links(decision, refs):
+    """Return presentation hints only. Keep original citation numbering."""
+    if not decision or decision._probe or decision.action not in ("teach", "create", "revise"):
+        return []
+    plain = re.sub(r"\x60[^\x60]*\x60", "", decision.reply)
+    numbers = decision.learning_links or [
+        int(n) for n in re.findall(r"\[(\d{1,2})\]", plain)
+    ]
+    links, seen = [], set()
+    for index in numbers:
+        if not 1 <= index <= len(refs):
+            continue
+        item = material(refs[index - 1])
+        if not item or item["url"] in seen:
+            continue
+        seen.add(item["url"])
+        links.append(dict(source=index, kind="video" if video_page(item) else "read"))
+        if len(links) == 2:
+            break
+    return links
 
 
 def tokens(text):

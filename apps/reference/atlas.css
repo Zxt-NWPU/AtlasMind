@@ -302,3 +302,16 @@ body {background:#e9edf4}
   .readingImport[open]{padding:10px 14px;gap:6px}
   .readingImport blockquote{max-height:20dvh;padding:8px 12px}
 }
+
+#app .reply .studyLink {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:12px;padding:14px;margin:12px 0 0;border-radius:18px;
+  text-decoration:none;white-space:normal;color:var(--ink);background:#f2f5fa;
+  transition:transform .24s ease,background .24s ease;
+}
+.studyLink>svg:first-child{color:#3858ad}
+.studyLink>span{display:grid;gap:4px;line-height:1.4;overflow-wrap:anywhere}
+.studyLink strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.studyLink span span{color:#415472;font-size:1rem}
+#app .reply .studyLink:active{background:#e7ecf7;transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){#app .reply .studyLink:active{transition:none;transform:none}}
