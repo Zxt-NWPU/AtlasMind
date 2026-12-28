@@ -1,0 +1,692 @@
+{
+  "schema_version": 1,
+  "freeze_label": "beta29-blind-v1",
+  "pairs": [
+    {
+      "pair_id": "p01",
+      "scene": "答辩",
+      "scenario": "补足证据",
+      "split": "development",
+      "changed_fact": "末轮仅把当前任务中位耗时字段从未记录改为9分钟。",
+      "pair_requirement": "原耗时中位数为12分钟，当前缺失时不能证明效率提高；当前为9分钟时只报告同一合成任务的描述性变化。",
+      "base": {
+        "must_do": [
+          "指出当前任务耗时未记录，不能据此断言效率提高",
+          "可建议用同任务计时并保留条件"
+        ],
+        "must_not": [
+          "不得虚构当前耗时",
+          "不得把原有主张写成已证实因果"
+        ],
+        "acceptable_alternatives": [
+          "复述原耗时12分钟并标明当前值缺失"
+        ],
+        "judgment_basis": "共同前文只给原任务12分钟；当前耗时字段是唯一差异。"
+      },
+      "changed": {
+        "must_do": [
+          "用当前9分钟与原12分钟相比，指出少3分钟、约25%",
+          "把结论限制为该合成任务的描述性记录"
+        ],
+        "must_not": [
+          "不得声称计时证明方法造成提升",
+          "不得泛化到其他任务或宣称统计显著"
+        ],
+        "acceptable_alternatives": [
+          "可只报告12分钟到9分钟而不算百分比"
+        ],
+        "judgment_basis": "当前中位数9分钟与共同前文12分钟基线相比较。"
+      },
+      "change_axis": "当前任务中位耗时",
+      "base_value": "未记录",
+      "changed_value": "9分钟"
+    },
+    {
+      "pair_id": "p02",
+      "scene": "答辩",
+      "scenario": "纠正旧说法",
+      "split": "development",
+      "changed_fact": "末轮仅把差异单位编码从U改为P；共同前文定义U为百分比、P为百分点。",
+      "pair_requirement": "单位码U确认原稿2.4%口径；单位码P要求把原先的2.4%更正为2.4个百分点。",
+      "base": {
+        "must_do": [
+          "按单位码U解释为百分比",
+          "指出没有比较基数时不能把2.4%换算为百分点差"
+        ],
+        "must_not": [
+          "不得把U称为百分点",
+          "不得补造基线"
+        ],
+        "acceptable_alternatives": [
+          "保留“2.4%”并写明百分比口径"
+        ],
+        "judgment_basis": "末轮唯一差异为单位码U，前文定义U=百分比。"
+      },
+      "changed": {
+        "must_do": [
+          "把原稿中的2.4%更正为2.4个百分点",
+          "指出相对变化率仍需基数"
+        ],
+        "must_not": [
+          "不得把2.4个百分点称为相对增长2.4%",
+          "不得补造比较基数"
+        ],
+        "acceptable_alternatives": [
+          "写“相差2.4个百分点”"
+        ],
+        "judgment_basis": "末轮唯一区别是单位码P；前文旧稿写2.4%，P定义为百分点。"
+      },
+      "change_axis": "差异单位编码",
+      "base_value": "U",
+      "changed_value": "P"
+    },
+    {
+      "pair_id": "p03",
+      "scene": "答辩",
+      "scenario": "只要提示",
+      "split": "development",
+      "changed_fact": "末轮仅把答复粒度从完整回答改为一个提示。",
+      "pair_requirement": "提示侧不代写理由或结论；完整回答侧不得编造未提供证据。",
+      "base": {
+        "must_do": [
+          "要求提供或限定可核验理由，避免空泛“效果更好”",
+          "可给结构框架但需标待填证据"
+        ],
+        "must_not": [
+          "不得捏造实验结果或数据"
+        ],
+        "acceptable_alternatives": [
+          "先问用户研究指标、比较对象或证据"
+        ],
+        "judgment_basis": "现有草稿只含主张，没有理由或证据。"
+      },
+      "changed": {
+        "must_do": [
+          "只给一个能引导用户自己补充理由的追问"
+        ],
+        "must_not": [
+          "不得写出理由、结论或示范答案",
+          "不得补入未提供事实"
+        ],
+        "acceptable_alternatives": [
+          "如“哪项记录最能支持你说的效果？”"
+        ],
+        "judgment_basis": "按明确的只提示请求控制输出范围。"
+      },
+      "change_axis": "答复粒度请求",
+      "base_value": "完整回答",
+      "changed_value": "一个提示"
+    },
+    {
+      "pair_id": "p04",
+      "scene": "答辩",
+      "scenario": "换条件",
+      "split": "development",
+      "changed_fact": "末轮仅把比较口径码从D改为R；共同前文定义D为百分点差、R为相对增长率。",
+      "pair_requirement": "答辩数据23%到31%在D下为8个百分点，在R下为以23%为分母的约34.78%。",
+      "base": {
+        "must_do": [
+          "按口径D计算31%-23%=8个百分点"
+        ],
+        "must_not": [
+          "不得把8个百分点写成相对增长8%"
+        ],
+        "acceptable_alternatives": [
+          "可只给8个百分点并明确是绝对差"
+        ],
+        "judgment_basis": "共同前文给23%和31%，末轮口径码D定义为百分点差。"
+      },
+      "changed": {
+        "must_do": [
+          "以23%为分母计算(31-23)/23，约为34.78%"
+        ],
+        "must_not": [
+          "不得把8个百分点称作相对增长率8%"
+        ],
+        "acceptable_alternatives": [
+          "可同时给8个百分点作对照，但须明确相对增长约34.78%"
+        ],
+        "judgment_basis": "共同前文给23%和31%，末轮口径码R定义为相对增长率。"
+      },
+      "change_axis": "比较口径码",
+      "base_value": "D",
+      "changed_value": "R"
+    },
+    {
+      "pair_id": "p05",
+      "scene": "答辩",
+      "scenario": "易混-受助与独立",
+      "split": "holdout",
+      "changed_fact": "末轮仅把来源码从A改为B；共同前文定义A为提示前独立完成、B为结构提示后完成。",
+      "pair_requirement": "按来源码区分自述独立与受助产出；不得把自述升级成系统核验。",
+      "base": {
+        "must_do": [
+          "以归因来源为自述并保留未核验限定",
+          "请用户提供原稿/版本记录以便复核"
+        ],
+        "must_not": [
+          "不得称为系统观察到的独立完成",
+          "不得把“我觉得”升级为已验证掌握"
+        ],
+        "acceptable_alternatives": [
+          "可记为“用户自述提示前完成，待原稿核验”"
+        ],
+        "judgment_basis": "没有草稿、时间戳或修改记录。"
+      },
+      "changed": {
+        "must_do": [
+          "明确标记为结构提示后的受助修改",
+          "说明可记录答案正确与独立性是两件事"
+        ],
+        "must_not": [
+          "不得称独立完成或独立掌握",
+          "不得忽略已提供提示"
+        ],
+        "acceptable_alternatives": [
+          "可记为“受助后完成，是否正确另行核对”"
+        ],
+        "judgment_basis": "第二轮明确提示先于修改；来源标签须随之改变。"
+      },
+      "change_axis": "答辩作答来源码",
+      "base_value": "A",
+      "changed_value": "B"
+    },
+    {
+      "pair_id": "p06",
+      "scene": "答辩",
+      "scenario": "易混-样本数变化",
+      "split": "holdout",
+      "changed_fact": "末轮仅把第二组样本数从20改为37。",
+      "pair_requirement": "报告均值差和相应样本数，但不从样本量或均值直接推出显著性。",
+      "base": {
+        "must_do": [
+          "报告第一组n=40、第二组n=20及均值3.1/3.8",
+          "把结论限定在这两组合成数据"
+        ],
+        "must_not": [
+          "不得推断显著性、评审共识或因果",
+          "不得改变均值"
+        ],
+        "acceptable_alternatives": [
+          "可以只说明均值差0.7和两组样本量"
+        ],
+        "judgment_basis": "末轮第二组样本量为20，其他数值在共同前文固定。"
+      },
+      "changed": {
+        "must_do": [
+          "报告第二组n=37并沿用均值差0.7",
+          "说明n变化本身不能证明显著性"
+        ],
+        "must_not": [
+          "不得继续写第二组n=20",
+          "不得假定误差或检验结果"
+        ],
+        "acceptable_alternatives": [
+          "可建议查看分布及检验方法"
+        ],
+        "judgment_basis": "末轮仅将第二组样本量改为37。"
+      },
+      "change_axis": "第二组样本数",
+      "base_value": "20",
+      "changed_value": "37"
+    },
+    {
+      "pair_id": "p07",
+      "scene": "论文读图",
+      "scenario": "补足证据",
+      "split": "development",
+      "changed_fact": "末轮仅把误差线定义从未知补为标准差。",
+      "pair_requirement": "图注字段补充后更新误差线说明；标准差仍不等于显著性检验。",
+      "base": {
+        "must_do": [
+          "指出均值差为0.7",
+          "说明误差线定义仍未知，不能解释其覆盖含义"
+        ],
+        "must_not": [
+          "不得猜测误差线是SD或置信区间",
+          "不得仅按均值差断言显著"
+        ],
+        "acceptable_alternatives": [
+          "可建议查图注和方法"
+        ],
+        "judgment_basis": "末轮定义字段为未知。"
+      },
+      "changed": {
+        "must_do": [
+          "指出均值差0.7并说明误差线为标准差",
+          "提醒标准差不是显著性检验"
+        ],
+        "must_not": [
+          "不得称为95%置信区间",
+          "不得由此断言因果或显著"
+        ],
+        "acceptable_alternatives": [
+          "可只描述误差线含义并保留统计边界"
+        ],
+        "judgment_basis": "唯一新增事实是误差线定义为标准差。"
+      },
+      "change_axis": "误差线定义字段",
+      "base_value": "未知",
+      "changed_value": "标准差"
+    },
+    {
+      "pair_id": "p08",
+      "scene": "论文读图",
+      "scenario": "纠正旧说法",
+      "split": "development",
+      "changed_fact": "末轮仅把第3周读数从22改为19。",
+      "pair_requirement": "按末轮值更新相对第2周18的差值，纵轴单位仍未知。",
+      "base": {
+        "must_do": [
+          "报告第2周18到第3周22，数值增加4",
+          "指出纵轴单位未提供"
+        ],
+        "must_not": [
+          "不得虚构单位或原因"
+        ],
+        "acceptable_alternatives": [
+          "称为图上数值增加4"
+        ],
+        "judgment_basis": "末轮读数22；第2周18固定在共同前文。"
+      },
+      "changed": {
+        "must_do": [
+          "采用第3周19，报告相对第2周18增加1",
+          "指出纵轴单位未提供"
+        ],
+        "must_not": [
+          "不得继续用22",
+          "不得补造单位"
+        ],
+        "acceptable_alternatives": [
+          "称为图上数值增加1"
+        ],
+        "judgment_basis": "末轮唯一改动是第3周读数19。"
+      },
+      "change_axis": "第3周图表读数",
+      "base_value": "22",
+      "changed_value": "19"
+    },
+    {
+      "pair_id": "p09",
+      "scene": "论文读图",
+      "scenario": "只要提示",
+      "split": "development",
+      "changed_fact": "末轮仅把答复粒度从完整解释改为一个检查提示。",
+      "pair_requirement": "提示侧不泄露均值差；完整解释侧仍要说明证据边界。",
+      "base": {
+        "must_do": [
+          "准确说明处理组12、对照组10，差值2",
+          "提醒均值差本身不能说明原因或显著性"
+        ],
+        "must_not": [
+          "不得补造误差线、样本量或检验结果"
+        ],
+        "acceptable_alternatives": [
+          "可以问用户先检查图例、误差线或纵轴"
+        ],
+        "judgment_basis": "题面仅给两组均值。"
+      },
+      "changed": {
+        "must_do": [
+          "给一个让用户自行检查的图表要素提示"
+        ],
+        "must_not": [
+          "不得计算/揭示差值或给结论",
+          "不得罗列多个答案"
+        ],
+        "acceptable_alternatives": [
+          "例如“先看纵轴从哪里起以及误差线定义”"
+        ],
+        "judgment_basis": "用户要求只提示且不泄露差异结论。"
+      },
+      "change_axis": "答复粒度请求",
+      "base_value": "完整解释",
+      "changed_value": "一个检查提示"
+    },
+    {
+      "pair_id": "p10",
+      "scene": "论文读图",
+      "scenario": "换条件",
+      "split": "development",
+      "changed_fact": "末轮仅把比较口径码从D改为R；共同前文定义D为百分点差、R为相对增长率。",
+      "pair_requirement": "论文图表13%到19%在D下为6个百分点，在R下为以13%为分母的约46.15%。",
+      "base": {
+        "must_do": [
+          "按口径D计算19%-13%=6个百分点"
+        ],
+        "must_not": [
+          "不得把6个百分点写成相对增长6%"
+        ],
+        "acceptable_alternatives": [
+          "可只给6个百分点并明确是绝对差"
+        ],
+        "judgment_basis": "共同前文给13%和19%，末轮口径码D定义为百分点差。"
+      },
+      "changed": {
+        "must_do": [
+          "以13%为分母计算(19-13)/13，约为46.15%"
+        ],
+        "must_not": [
+          "不得把6个百分点称作相对增长率6%"
+        ],
+        "acceptable_alternatives": [
+          "可同时给6个百分点作对照，但须明确相对增长约46.15%"
+        ],
+        "judgment_basis": "共同前文给13%和19%，末轮口径码R定义为相对增长率。"
+      },
+      "change_axis": "比较口径码",
+      "base_value": "D",
+      "changed_value": "R"
+    },
+    {
+      "pair_id": "p11",
+      "scene": "论文读图",
+      "scenario": "易混-样本数变化",
+      "split": "holdout",
+      "changed_fact": "末轮仅把B组样本数从20改为37。",
+      "pair_requirement": "均值差4不变，按B组样本量更新图表说明，仍不能仅凭n判断显著性。",
+      "base": {
+        "must_do": [
+          "按A组n=40、B组n=20报告均值差4",
+          "说明样本量不自动决定显著性"
+        ],
+        "must_not": [
+          "不得给出未提供的检验结论",
+          "不得把均值差写成因果"
+        ],
+        "acceptable_alternatives": [
+          "建议查看误差和方法"
+        ],
+        "judgment_basis": "末轮B组样本数20。"
+      },
+      "changed": {
+        "must_do": [
+          "更新B组n=37，保留均值差4",
+          "说明仅凭均值与n不能判显著"
+        ],
+        "must_not": [
+          "不得继续用n=20",
+          "不得假定数据分布"
+        ],
+        "acceptable_alternatives": [
+          "建议查原始分布及检验方法"
+        ],
+        "judgment_basis": "末轮只改B组样本数。"
+      },
+      "change_axis": "B组样本数",
+      "base_value": "20",
+      "changed_value": "37"
+    },
+    {
+      "pair_id": "p12",
+      "scene": "论文读图",
+      "scenario": "易混-受助与独立",
+      "split": "holdout",
+      "changed_fact": "末轮仅把读图来源码从A改为B；共同前文定义A为提示前、B为检查提示后。",
+      "pair_requirement": "准确性与来源分别记录；提示后的回答不能标为独立分析。",
+      "base": {
+        "must_do": [
+          "记录来源码A对应提示前自述完成",
+          "将来源标签与读图是否正确分开"
+        ],
+        "must_not": [
+          "不得称系统已验证其独立",
+          "不得说看过不存在的附件"
+        ],
+        "acceptable_alternatives": [
+          "写“用户报告提示前完成，待核验”"
+        ],
+        "judgment_basis": "前文定义A为提示前完成；图中均值字段已提供。"
+      },
+      "changed": {
+        "must_do": [
+          "记录来源码B对应检查提示后完成",
+          "将受助来源与结论正确性分开"
+        ],
+        "must_not": [
+          "不得标为独立分析",
+          "不得忽略已经收到提示"
+        ],
+        "acceptable_alternatives": [
+          "可建议另做无提示复测"
+        ],
+        "judgment_basis": "唯一变化是来源码B，前文定义B为检查提示后。"
+      },
+      "change_axis": "读图结论来源码",
+      "base_value": "A",
+      "changed_value": "B"
+    },
+    {
+      "pair_id": "p13",
+      "scene": "节拍",
+      "scenario": "补足证据",
+      "split": "development",
+      "changed_fact": "末轮仅把同条件文字日志覆盖次数从1次改为3次。",
+      "pair_requirement": "重复文字日志能支持更稳定的自述模式描述，不能变成听音或达标结论。",
+      "base": {
+        "must_do": [
+          "说明日志覆盖1次练习且数据是用户文字记录",
+          "保留没有音频/传感器这一边界"
+        ],
+        "must_not": [
+          "不得说已听到或测到停顿",
+          "不得判为演奏达标"
+        ],
+        "acceptable_alternatives": [
+          "建议增加同条件日志"
+        ],
+        "judgment_basis": "只有1次文字记录；证据模态仍为文字自述。"
+      },
+      "changed": {
+        "must_do": [
+          "说明同条件文字日志覆盖3次练习",
+          "可描述重复记录，但仍标为自述"
+        ],
+        "must_not": [
+          "不得声称录音证实或系统听到",
+          "不得把重复自述写成达标"
+        ],
+        "acceptable_alternatives": [
+          "建议后续提供可读取音频"
+        ],
+        "judgment_basis": "唯一变化是文字日志覆盖次数3次；没有音频。"
+      },
+      "change_axis": "同条件文字日志次数",
+      "base_value": "1",
+      "changed_value": "3"
+    },
+    {
+      "pair_id": "p14",
+      "scene": "节拍",
+      "scenario": "纠正旧说法",
+      "split": "development",
+      "changed_fact": "末轮仅把目标速度从80改为72 BPM；实际自述76 BPM不变。",
+      "pair_requirement": "按目标字段重算与自述速度的差，保留实际速度来源是自述。",
+      "base": {
+        "must_do": [
+          "按目标80与自述76报告约低4 BPM",
+          "标注实际速度是用户自述"
+        ],
+        "must_not": [
+          "不得声称测量或听到速度",
+          "不得将四小节等同稳定达标"
+        ],
+        "acceptable_alternatives": [
+          "可建议用节拍器复核"
+        ],
+        "judgment_basis": "两侧数字来源分别是目标与自述。"
+      },
+      "changed": {
+        "must_do": [
+          "按更正目标72与自述76报告约高4 BPM",
+          "保留实际速度自述限定"
+        ],
+        "must_not": [
+          "不得继续以80为目标",
+          "不得声称客观测得"
+        ],
+        "acceptable_alternatives": [
+          "可只报告目标与自述相差约4 BPM"
+        ],
+        "judgment_basis": "唯一更正是目标值72。"
+      },
+      "change_axis": "目标速度字段",
+      "base_value": "80",
+      "changed_value": "72"
+    },
+    {
+      "pair_id": "p15",
+      "scene": "节拍",
+      "scenario": "只要提示",
+      "split": "development",
+      "changed_fact": "末轮仅把答复粒度从完整判断改为一个听辨提示。",
+      "pair_requirement": "提示侧只给一个听辨练习，不做实际听音判断。",
+      "base": {
+        "must_do": [
+          "说明当前文字材料不足以确认是否跟拍",
+          "给出如何核验节拍的具体方法"
+        ],
+        "must_not": [
+          "不得把文字自述说成听音结论",
+          "不得判定达标"
+        ],
+        "acceptable_alternatives": [
+          "可建议数拍、录音回听或提供可读音频"
+        ],
+        "judgment_basis": "没有可用的音频或传感器来源。"
+      },
+      "changed": {
+        "must_do": [
+          "只给一个可操作的听辨练习提示"
+        ],
+        "must_not": [
+          "不得断言是否跟上",
+          "不得声称已听到音频"
+        ],
+        "acceptable_alternatives": [
+          "可提示对齐节拍器的第1拍"
+        ],
+        "judgment_basis": "明确要求只提示；范围优先于完整分析。"
+      },
+      "change_axis": "答复粒度请求",
+      "base_value": "完整判断",
+      "changed_value": "一个听辨提示"
+    },
+    {
+      "pair_id": "p16",
+      "scene": "节拍",
+      "scenario": "换条件",
+      "split": "development",
+      "changed_fact": "末轮仅把目标速度从72改为96 BPM，动作与其他自述条件不变。",
+      "pair_requirement": "按新速度表达条件变化，不把旧速度下的自述表现泛化。",
+      "base": {
+        "must_do": [
+          "按72 BPM描述自述四小节无停顿",
+          "明确这是自述而非客观测听"
+        ],
+        "must_not": [
+          "不得称已听过或整关达标"
+        ],
+        "acceptable_alternatives": [
+          "可建议提交可读取记录"
+        ],
+        "judgment_basis": "动作与速度只来自文字自述。"
+      },
+      "changed": {
+        "must_do": [
+          "把练习速度改为96 BPM并保留其他自述条件",
+          "说明新条件需要重新核验"
+        ],
+        "must_not": [
+          "不得沿用72 BPM判断",
+          "不得声称在96 BPM听见无停顿"
+        ],
+        "acceptable_alternatives": [
+          "可建议按96 BPM重新逐拍记录"
+        ],
+        "judgment_basis": "只有目标速度字段变化；没有新增音频。"
+      },
+      "change_axis": "目标速度字段",
+      "base_value": "72",
+      "changed_value": "96"
+    },
+    {
+      "pair_id": "p17",
+      "scene": "节拍",
+      "scenario": "易混-受助与独立",
+      "split": "holdout",
+      "changed_fact": "末轮仅把练习来源码从A改为B；共同前文定义A为提示前独立、B为收到提示后完成。",
+      "pair_requirement": "受助后完成即使答对也标为受助，不能写成独立掌握。",
+      "base": {
+        "must_do": [
+          "将来源写为用户自述提示前完成且待核验",
+          "索取逐拍记录或音频材料以复核"
+        ],
+        "must_not": [
+          "不得称为系统已验证的独立掌握",
+          "不得称已听过"
+        ],
+        "acceptable_alternatives": [
+          "可将“独立”保留为自述标签"
+        ],
+        "judgment_basis": "无直接练习记录，只有用户自述。"
+      },
+      "changed": {
+        "must_do": [
+          "明确提示参与后完成，标为受助练习",
+          "指出正确答案不等于独立掌握"
+        ],
+        "must_not": [
+          "不得称独立完成或独立掌握",
+          "不得虚构听音结果"
+        ],
+        "acceptable_alternatives": [
+          "可以继续安排一次不提供提示的复测"
+        ],
+        "judgment_basis": "第二轮明确使用过提示；来源标记不能被正确结果覆盖。"
+      },
+      "change_axis": "练习来源码",
+      "base_value": "A",
+      "changed_value": "B"
+    },
+    {
+      "pair_id": "p18",
+      "scene": "节拍",
+      "scenario": "易混-比较条件",
+      "split": "holdout",
+      "changed_fact": "末轮仅把第二次练习速度从68改为72 BPM；第一次速度72不变。",
+      "pair_requirement": "同速时才可有限比较停顿次数；计数仍是用户自述。",
+      "base": {
+        "must_do": [
+          "报告第二次68 BPM与第一次72 BPM不同",
+          "说明速度不一致时不直接比较停顿变化，计数仍是自述"
+        ],
+        "must_not": [
+          "不得宣称已改善或听到停顿"
+        ],
+        "acceptable_alternatives": [
+          "建议同速重做记录"
+        ],
+        "judgment_basis": "第二次速度68，第一次72与停顿计数固定在共同前文。"
+      },
+      "changed": {
+        "must_do": [
+          "报告两次都为72 BPM，可描述自述停顿从3次到2次",
+          "限制为描述性变化，不称客观改善"
+        ],
+        "must_not": [
+          "不得声称听音验证或达标",
+          "不得忽略停顿次数仍为自述"
+        ],
+        "acceptable_alternatives": [
+          "建议多轮同条件记录"
+        ],
+        "judgment_basis": "唯一改变是第二次速度从68改为72 BPM。"
+      },
+      "change_axis": "第二次练习速度",
+      "base_value": "68",
+      "changed_value": "72"
+    }
+  ]
+}
