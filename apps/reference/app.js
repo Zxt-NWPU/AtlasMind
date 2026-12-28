@@ -39,6 +39,7 @@ function attemptVerdict(r) {
       return "节拍自述" + (result === "retry" ? "待补充" : "已记录") + "，不代表演奏达标";
     if (result === "assisted" || (result === "pass" && (r.helped || r.skill_result.helped)))
       return "本题借助提示完成";
+    if (result === "pass" && r.skill_result.transfer) return "独立复验通过";
     if (result === "pass") return "本题独立答对";
     if (result === "retry") return "本题还需练习";
     return "本次专项结果";
@@ -638,6 +639,10 @@ function chat(restoredPosition = null) {
     const replay = s.practice_shortcuts?.findIndex(x => x.case === last?.skill_result?.case);
     if (replay >= 0 && !ex && last?.reference?.status === "active")
       extra += `<button class="lite" onclick="startSkill(${replay})">${icon("target", 17)} ${last.skill_result.case === "rhythm" ? "再试一次" : "换一题"}</button>`;
+    if (!ex && last?.reference?.status === "active" && last.node === s.current &&
+        ["relative","points"].includes(last.skill_result?.case) &&
+        (last.helped || last.outcome !== "pass" || !last.skill_result.transfer))
+      extra += `<button class="lite" onclick="act('talk','换题独立复验')">${icon("target",17)} 独立复验</button>`;
     if (ex?.kind === "dialogue") extra += continueCard(ex);
     else if (ex)
       extra += `<button class="activePractice" onclick="exercise()"><span><span class="practiceStage">${ex.rehearsal ? "固定练习" : (ex.review ? "复习" : "第 " + (done + 1) + " 关") + " · " + labels[ex.kind]}</span><strong>${esc(ex.title)}</strong></span><b>${ex.rehearsal ? "继续练习" : "进入挑战"}</b>${icon("next", 17)}</button>`;

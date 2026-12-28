@@ -108,7 +108,7 @@ function livePractice(x) {
   const quick = skillChoices(x);
   page(
     head(
-      x.case_kind ? "专项练习" : "临场对练",
+      x.transfer ? "独立复验" : x.case_kind ? "专项练习" : "临场对练",
       "chat()",
       last
         ? `${ic("history","回看","dialogueLog()")}`
@@ -125,7 +125,7 @@ function livePractice(x) {
  }
  <div class="askIndex"><span>第 ${round} 问</span><i></i>${x.hint ? "" : hintButton(1)}</div>
  ${chart}<h2>${esc(chart ? x.prompt.slice(x.comparison.prefix.length) : x.prompt)}</h2>
- ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="${quick.length ? 2 : 4}" maxlength="2000" placeholder="${numeric ? "数值和单位" : "说说你的想法…"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
+ ${questionHints(x)}<textarea id="answer" aria-label="对练回答" rows="${quick.length ? 2 : 4}" maxlength="2000" placeholder="${numeric && !(x.transfer && last) ? "数值和单位" : "说说你的想法…"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
  <div id="attached"></div>
  <div class="answerExtras ${quick.length ? "caseChoices" : ""}">${quick.length ? quick.map((value, i) => `<button type="button" data-exercise="${esc(x.id)}" data-skill-choice="${i}" onclick="skillInput(this)">${esc(value)}</button>`).join("") : numeric || rhythm ? "" : '<button type="button" aria-label="附件" onclick="choose()">' + icon('paper',17) + '</button><button type="button" aria-label="录音" onclick="recordVoice()">' + icon('mic',17) + '</button>'}
  <label><input type="checkbox" id="helped" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""} onchange="attempt.helped=this.checked;saveAttempt()">借助了提示</label></div>

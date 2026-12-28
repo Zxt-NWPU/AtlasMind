@@ -62,6 +62,7 @@ def unavailable_sources(state):
 def dependencies(row):
     return (
         row.get("quote_id"),
+        row.get("_transfer_from"),
         row.get("based_on"),
         (row.get("exercise") or {}).get("based_on"),
     )

@@ -246,6 +246,12 @@ def build(state, turn, target, data):
         )
         if prior:
             policy["previous_case"] = prior["skill_result"]
+            if prior["skill_result"].get("helped") or prior["outcome"] == "assisted":
+                extra += "\n上次借助过帮助。先回应本轮请求。需要复验时撤掉示例和解法，改变数据，保留原考点；学生要求提示则继续帮助，不据此判独立达标。"
+                policy["next_check"] = "unassisted_variant"
+            elif prior["skill_result"].get("transfer") and prior["outcome"] == "pass":
+                extra += "\n本题换数据后独立答对两问。下一次可换情境验证，不重复同题，也不外推到整个节点。"
+                policy["next_check"] = "new_context"
             if not recent and turn.command == "talk":
                 policy["mode"] = (
                     "contrast" if prior["outcome"] == "retry" else "transfer"

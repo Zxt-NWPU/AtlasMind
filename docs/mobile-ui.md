@@ -235,3 +235,10 @@ Chrome 在 320、390、430 像素宽度逐一检查五个入口。列表延伸�
 ### 内测收尾 · 启动、重试与退出
 
 [Chrome 的网页载入错误](https://support.google.com/chrome/answer/95669?hl=zh-Hans)区分网络与页面故障。配置或私教列表暂时取不到时，保留可点的重新加载入口，重试只读请求。广场不能用时仍可进入已有私教。[Google 的设备及会话管理](https://support.google.com/accounts/answer/3067630?hl=zh-Hans)区分设备和会话。退出先清除本机状态，若服务器未确认撤销，明确告知范围。创建私教时若结果不明确，按同一次创建记录核对，避免重复新增。
+
+### 选文、外链和撤提示复验
+
+- [Google 翻译跨应用选文](https://support.google.com/translate/answer/6350658?hl=zh-Hans)的入口从阅读动作开始。AtlasMind 接收用户主动分享或选择的文本，先挑私教，确认才追加到原草稿，不自动发送。
+- [OPPO 浮窗](https://support.oppo.com/in/answer/?aid=neu10359)及 [Android 多窗口](https://developer.android.com/develop/ui/views/layout/support-multi-window-mode)保留两个应用的上下文。缩窗时优先保留原文、当前回答和输入框，系统控制实际窗口形态。
+- [ChatGPT 搜索](https://help.openai.com/en/articles/9237897-searching-the-web-with-chatgpt)把引用放到回答附近。沿用对话已有来源编号和详情，再把本轮引用的公开学习链接直接列在答案下，视频与阅读分开标识。
+- [Duolingo 练习入口](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)将复习直接接到练习任务。读图受助后提供换题复验，先收答案再看推理，保留求助出口并如实记为受助。

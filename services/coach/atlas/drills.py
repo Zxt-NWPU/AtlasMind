@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from unicodedata import normalize
 
-from . import teaching
+from . import evidence, teaching
 from .domain import Adjustment, Challenge, Decision, Mark, check
 
 METRICS = (
@@ -93,12 +93,23 @@ def menu(state):
 
 
 def shortcut(state, turn):
+    if turn.command == "talk" and turn.text.strip() == "换题独立复验":
+        previous = state["history"][-1] if state["history"] else {}
+        case = previous.get("skill_result", {}).get("case")
+        check(
+            case in ("points", "relative")
+            and previous.get("node") == state.get("current")
+            and previous.get("scope") == state.get("scopes", {}).get(state["current"])
+            and previous.get("id") not in evidence.unavailable_sources(state),
+            "请从当前读图练习重新开始",
+        )
+        return issue(state, turn, case, transfer=True)
     case = SHORTCUTS.get(turn.text.strip().rstrip("。！!"))
     if case and case in teaching.choices(state, turn):
         return issue(state, turn, case)
 
 
-def issue(state, turn, case):
+def issue(state, turn, case, *, transfer=False):
     check(case in teaching.choices(state, turn), "当前不能替换原题，或练习与目标不符")
     node = state["current"]
     scope = state["scopes"][node]
@@ -114,6 +125,23 @@ def issue(state, turn, case):
     card = dict(skill=skill, case=case, version=1, scope=scope, node=node)
     if skill == "paper":
         metric, a, b = METRICS[index % len(METRICS)]
+        if transfer:
+            # Do not recycle a pair seen in this scope, including an abandoned item.
+            used = {
+                tuple(r.get("issued", {}).get("comparison", {}).get("values", []))
+                for r in state["history"]
+                if r.get("focus") == node and r.get("scope") == scope
+            }
+            variants = (
+                (base, base + delta)
+                for delta in (7, 9, 6, 12, 4, 8, 15, 3, 5, 10, 14, 20, 16, 18)
+                for base in (25, 50, 20, 40, 80, 60, 75, 30)
+                if base + delta <= 100 and (100 * delta) % base == 0
+            )
+            pair = next((v for v in variants if v not in used), None)
+            check(pair, "这组独立练习已完成，请换个任务")
+            a, b = pair
+            card.update(transfer=True, source=state["history"][-1]["id"])
         material = f"模拟数据 · 同一批次的{metric}，甲组 {a}%，乙组 {b}%。"
         ask = (
             "乙组比甲组高几个百分点？"
@@ -125,6 +153,9 @@ def issue(state, turn, case):
         index %= len(METRICS)
         criteria = ["算出对应的数值", "使用所求变化量的单位"]
         reply = "先看清要比较的是哪一种变化。"
+        if transfer:
+            reply = "换组数据，先独立作答。"
+            criteria = ["数值和单位都正确", "能辨认基期或判断条件变化"]
     elif skill == "pitch":
         index %= len(DEFENSE)
         material, claim = DEFENSE[index]
@@ -144,6 +175,8 @@ def issue(state, turn, case):
         reply = "这次只查停顿出现在哪一步。"
         card.update(phase="count")
     card.update(id=f"{skill}-{index}-v1", material=material)
+    if transfer:
+        card["id"] = f"paper-transfer-{case}-{a}-{b}-v1"
     result = Decision(
         action="assess",
         reply=reply,
@@ -184,11 +217,15 @@ def record(state, before, decision, *, coached=False):
                 prefix=card["material"],
             )
             ex["comparison"] = event["issued"]["comparison"] = chart
+        if card.get("transfer"):
+            ex["transfer"] = event["issued"]["transfer"] = True
         event["_case_id"] = card["id"]
     elif before and (card := before.get("_drill")) and decision:
         if decision._follow:
             nxt = state["exercise"]
             nxt["_drill"] = decision._drill or card
+            if card.get("transfer"):
+                nxt.pop("input_options", None)
             if decision._coached:
                 nxt["assisted"] = True
         elif coached and event.get("command") == "talk" and state.get("exercise"):
@@ -205,6 +242,9 @@ def record(state, before, decision, *, coached=False):
                 helped=event["helped"],
                 scope="case_only",
             )
+            if card.get("transfer"):
+                event["skill_result"]["transfer"] = True
+                event["_transfer_from"] = card["source"]
 
 
 def follow(card, turn, feedback, question, *, phase=None, coached=False):
@@ -257,6 +297,35 @@ def number(card, ex, turn, final):
     unit = m is not None and (
         m[2] == "%" if relative else m[2] in ("个百分点", "百分点")
     )
+    if card.get("transfer"):
+        # Freeze the first answer without indicating correctness until both are in.
+        if "first_ok" not in card:
+            check(not final, "请先提交第一问")
+            question = (
+                "你用哪个百分数作分母？写出数值和百分号。"
+                if relative else "如果两组都降低 2 个百分点，原来的百分点差会变大、变小还是不变？"
+            )
+            return follow(
+                card | {"first_ok": value and unit}, turn, "第一问已记录。",
+                card["material"] + question,
+            )
+        basis = (
+            bool(re.fullmatch(rf"{a}(?:\.0+)?\s*%", text))
+            if relative else text in ("不变", "保持不变", "一样", "不变。")
+        )
+        correct = card["first_ok"] and basis
+        assisted = ex.get("assisted") or turn.helped
+        reply = (
+            "两问都答对了。这次用了提示，下次再独立试试。" if correct and assisted
+            else "两问都答对了，独立复验通过。" if correct
+            else "再看第一问的数值和单位。" if not card["first_ok"]
+            else "回到题目，确认比较基准。" if relative
+            else "把两组同时减去相同的量，再看差值。"
+        )
+        return end(ex, turn, reply, [
+            (card["first_ok"], "数值和单位正确" if card["first_ok"] else "重算变化量并检查单位"),
+            (basis, "判断依据正确" if basis else "还需核对比较依据"),
+        ], "换一组数据练习。")
     if not (value and unit) and not final:
         feedback = (
             "只写一个数字和单位，我才能核对这一次的读数。"
@@ -419,10 +488,15 @@ def handle(state, turn, media, limit):
         and ex.get("review"),
         "专项练习已变化，请重新开始",
     )
+    if card.get("transfer"):
+        check(card["source"] not in evidence.unavailable_sources(state), "原记录已失效，请结束练习")
     if card["skill"] == "pitch":
         return  # Open drafts use the live model with the frozen record.
     if turn.command == "hint":
-        if card["skill"] == "paper":
+        if card.get("transfer") and "first_ok" in card:
+            reply = ("注意“以谁为基准”。" if card["case"] == "relative"
+                     else "把两组都往下移相同的距离，试着比较。")
+        elif card["skill"] == "paper":
             reply = (
                 "先圈出基准组，确认问题问的是差还是相对变化。"
                 if turn.hint_level != 2
