@@ -160,7 +160,12 @@ function leaveLive() {
 }
 function identityPanel() {
   if (!s.plan) return "";
-  return `<div class="coachIdentity">${s.personality ? `<b>${esc(s.personality)}</b>` : ""}${s.teaching ? `<p>${esc(s.teaching)}</p>` : ""}${!s.pending ? `<button onclick="closeSheet();seedDraft('我希望你以后这样带我：')">${icon("pen", 15)}调整教学风格</button>` : ""}</div>`;
+  if (!s.personality && !s.teaching && s.pending) return "";
+  return `<details class="coachIdentity"><summary>${icon("lamp",21)}<strong>教学风格</strong>${icon("next",16)}</summary>
+    <div>${s.personality ? `<b>${esc(s.personality)}</b>` : ""}
+    ${s.teaching && s.teaching!==s.personality ? `<p>${esc(s.teaching)}</p>` : ""}
+    ${!s.pending ? `<button onclick="closeSheet();seedDraft('我希望你以后这样带我：')">${icon("pen",18)}调整教学风格</button>` : ""}</div>
+  </details>`;
 }
 function portraitDesign() {
   return `<div class="paintStyles">

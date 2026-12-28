@@ -133,3 +133,68 @@
   #app .atlasSheet .chatMenu .uploadTools button {font-size:1rem;overflow-wrap:anywhere}
   #app .clockLab .durationList {display:grid;grid-template-columns:1fr 1fr;border-radius:20px}
 }
+
+
+/* Coach-specific actions and optional teaching context. */
+#app .coachMenu :is(.portraitRow,.coachPick,.coachIdentity>summary) {
+  display:flex;align-items:center;justify-content:flex-start;gap:13px;
+  min-height:56px;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  background:none;width:100%;padding:6px 0;color:var(--ink);margin:0;text-align:left;
+  font-size:1.04rem;cursor:pointer;list-style:none;box-sizing:border-box;
+}
+#app .coachMenu :is(.portraitRow,.coachPick,.coachIdentity>summary) strong {
+  flex:1;min-width:0;font-weight:550;font-size:1.04rem;overflow-wrap:anywhere
+}
+#app .coachMenu :is(.portraitRow,.coachPick,.coachIdentity>summary)>svg:last-child {color:#626f88;flex:none}
+#app .coachMenu :is(.coachPick,.coachIdentity>summary)>svg:first-child {color:#42547c;width:24px;flex:none}
+#app .coachMenu .coachPick>span {max-width:49%;overflow-wrap:anywhere;text-align:right}
+#app .coachMenu .coachIdentity {padding:0;margin:0;background:none;color:var(--ink)}
+#app .coachMenu .coachIdentity>summary::-webkit-details-marker {display:none}
+#app .coachMenu .coachIdentity[open] summary svg:last-child {rotate:90deg}
+#app .coachMenu .coachIdentity>div {padding:15px;border-radius:18px;margin:8px 0;background:var(--mist);line-height:1.65}
+#app .coachMenu .coachIdentity button {
+  display:flex;gap:6px;align-items:center;padding:8px 14px;min-height:44px;
+  color:#314da9;background:white;border-radius:22px;font-size:1rem
+}
+#app .coachMenu .coachManage {display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#app .coachManage .choice[data-coach] {
+  margin:0;flex:1 1 130px;min-width:0;gap:8px;justify-content:center;
+  padding:9px 6px;font-size:1rem;min-height:50px;border-radius:25px;white-space:normal
+}
+#app .coachManage .choice[data-coach] svg {width:21px;height:21px;padding:0;background:none}
+#app #options {display:grid;gap:10px}
+#app #options .choice {
+  margin:0;width:100%;display:flex;gap:12px;align-items:center;
+  min-width:0;min-height:62px;border:1px solid var(--line);background:white;
+  padding:8px 12px;border-radius:19px;font-size:1.04rem;line-height:1.5;
+  text-align:left;color:var(--ink);box-sizing:border-box
+}
+#app #options .choice>span {flex:1;min-width:0;overflow-wrap:anywhere}
+#app #options .choice.selected {border-color:#bdcafa;background:#f1f5ff}
+#app #options .badge,#app #options .pickMark {
+  margin:0;display:grid;place-items:center;width:32px;height:32px;
+  flex:none;border-radius:50%;font-size:1rem;font-weight:600;font-style:normal
+}
+#app #options .badge {background:var(--mist);color:var(--ink)}
+#app #options .selected .badge {background:var(--iris);color:white}
+#app #options .pickMark {background:none;color:#3955c4}
+#app #options .choice:not(.selected) .pickMark {visibility:hidden}
+#app #options.orderReady .moveGrip {
+  touch-action:none;user-select:none;cursor:grab;color:#4e5f85;
+  width:44px;height:44px;margin-right:-6px;
+}
+#app #options.orderReady .held {
+  position:relative;z-index:2;background:white;
+  border-color:#7894f7;box-shadow:0 8px 24px #22498124;
+}
+#app #options.orderReady .held .moveGrip {cursor:grabbing}
+#app .stack .answerMedia {display:flex;gap:8px;flex-wrap:wrap}
+#app .stack .answerMedia button {display:flex;gap:7px;align-items:center;min-height:44px;
+  border-radius:24px;padding:8px 14px;font-size:1rem;background:var(--mist);color:var(--ink)}
+#app .stack #helped {width:20px;height:20px;accent-color:var(--iris)}
+@media(prefers-reduced-motion:no-preference){
+  #app .coachMenu .coachIdentity[open]>div {animation:openTasks .35s var(--spring)}
+  #app .coachMenu .coachIdentity summary svg {transition:rotate .35s var(--spring)}
+  #app #options .choice:not(.held) {transition:transform .26s var(--spring),background .22s,border-color .22s}
+  #app #options .selected .badge {animation:actionPop .36s var(--spring)}
+}

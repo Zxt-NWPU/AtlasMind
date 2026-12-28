@@ -38,14 +38,29 @@ async function reviewPreview(id, type) {
     return `<div class="reviewPick"><label><input type="checkbox" id="pick${i}" value="${i}" aria-label="选择第 ${i+1} 项" ${expired ? "disabled" : "checked"}></label>${body}</div>`;
   };
   sheet(cards ? "复习卡" : "复习日程 · 北京时间",
-    `<div class="reviewList">${order.map(rowMarkup).join("")}</div>${cards ? '<button type="button" class="reviewShuffle">重新洗牌</button>' : ""}<div class="reviewActions">${actions}</div>`);
+    `<div class="reviewBar">
+      <button class="reviewAll" role="checkbox" aria-label="全选" aria-checked="false"><i>${icon("ok",17)}${icon("minus",17)}</i>全选</button>
+      ${cards ? `<button type="button" class="reviewShuffle">${icon("refresh",17)}重新洗牌</button>` : ""}
+    </div><div class="reviewList">${order.map(rowMarkup).join("")}</div><div class="reviewActions">${actions}</div>`);
   const panel = $(".sheet .panel");
   const buttons = panel.querySelectorAll("[data-save]");
   const selected = () => Array.from(panel.querySelectorAll("input:checked"), el => Number(el.value));
   const active = () => panel.isConnected && session === token && coach === cid && screen === view;
   let busy = false;
+  const all=panel.querySelector(".reviewAll"), shuffle=panel.querySelector(".reviewShuffle");
+  const valid=()=>[...panel.querySelectorAll(".reviewPick input:not([data-expired])")];
+  all.onclick=()=>{
+    if (busy) return;
+    const checked=all.getAttribute("aria-checked")!=="true";
+    valid().forEach(el=>el.checked=checked);
+    update();
+  };
   function update() {
     const count = selected().length;
+    const size=valid().length;
+    all.disabled=busy || !size;
+    all.setAttribute("aria-checked",count===0?"false":count===size?"true":"mixed");
+    if (shuffle) shuffle.disabled=busy || items.length<2;
     buttons.forEach(b => b.disabled = busy || !count);
     if (buttons[0].dataset.save === "event") buttons[0].hidden = count !== 1;
     const main = buttons[buttons.length-1];
@@ -55,14 +70,22 @@ async function reviewPreview(id, type) {
   panel.querySelectorAll("input:disabled").forEach(el => el.dataset.expired = "1");
   panel.addEventListener("change", update);
   panel.querySelector(".reviewShuffle")?.addEventListener("click", () => {
-    const selectedSet = new Set(selected());
+    const rows=[...panel.querySelectorAll(".reviewPick")];
+    const positions = new Map(rows.map(row=>[Number(row.querySelector("input").value),{row,y:row.getBoundingClientRect().top}]));
+    const previous=order.slice();
     for (let i = order.length - 1; i > 0; i--) {
       const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
       [order[i], order[j]] = [order[j], order[i]];
     }
     const list = panel.querySelector(".reviewList");
-    list.innerHTML = order.map(i => rowMarkup(i)).join("");
-    list.querySelectorAll("input[type=checkbox]").forEach(input => input.checked = selectedSet.has(Number(input.value)));
+    if (order.every((n,i)=>n===previous[i])) order.push(order.shift());
+    order.forEach(i=>list.append(positions.get(i).row));
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      for(const {row,y} of positions.values()){
+        const dy=y-row.getBoundingClientRect().top;
+        if(dy)row.animate([{translate:"0 "+dy+"px"},{translate:"0 0"}],{duration:460,easing:"cubic-bezier(.22,.82,.22,1)"});
+      }
+    }
     update();
   });
   update();

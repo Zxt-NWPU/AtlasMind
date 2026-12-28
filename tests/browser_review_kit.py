@@ -102,6 +102,15 @@ def check(page, base):
     entries.first.click()
     page.locator(".reviewPick summary").first.click()
     page.get_by_label("选择第 2 项").uncheck()
+    toggle = page.locator(".reviewAll")
+    assert toggle.get_attribute("aria-checked") == "mixed"
+    toggle.click()
+    assert toggle.get_attribute("aria-checked") == "true"
+    toggle.click()
+    assert toggle.get_attribute("aria-checked") == "false"
+    assert page.locator('[data-save="txt"]').is_disabled()
+    toggle.click()
+    page.get_by_label("选择第 2 项").uncheck()
     shot("cards")
     page.route(
         "**/export",

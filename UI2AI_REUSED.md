@@ -58,9 +58,12 @@
 | ui-0403 | 分段圆环 | 每周目标按天点亮 | studio.js weekDial · studio.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0403/preview/index.html) | ui-0367 潮汐进度表现比例、ui-0428 步骤进度突出顺序 |
 | ui-0522 | 展开全文 | 任务依据与其他任务分层展开 | progress.js loadAgenda · studio.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0522/preview/index.html) | ui-0490 树形展开适合层级内容、ui-0511 底部弹层适合长文 |
 | ui-0387 | 粘滞标签栏 | 每周天数与来信时长的弹性选中条 | motion.js radioRail · rhythm.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0387/preview/index.html) | ui-0411 下划线标签适合顶栏、ui-0432 标签多选适合选择多天 |
+| ui-0540 | 拖动排序 | 步骤重排答完后调整顺序 | motion.js bindOrderGrip · app.js drawOptions | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0540/preview/index.html) | ui-0446 穿线排序强调排序路径、ui-0611 磁吸排序强调吸附 |
+| ui-0520 | 单选跳跃 | 选择题的选中标记 | app.js drawOptions · actions.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0520/preview/index.html) | ui-0480 三态勾选适合整组选择、ui-0481 划选勾选适合连续多选 |
+| ui-0480 | 三态勾选 | 复习卡和日历全选、半选 | review-kit.js · review-kit.css | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0480/preview/index.html) | ui-0481 划选勾选适合连续选择、ui-0520 单选跳跃适合互斥选项 |
 
 ## 许可及替换
 
 - [MIT 原文](apps/reference/island-MIT.txt) · Copyright (c) 2026 夏夏的AI灵感。源自 xiaxia-motion/xiaxia-motion-library 的 a590b58。双岛开合和开关对应 37-nav-split、26-switch-apple。原示例 0183、0197 所带 Outfit 字体未复制，后续如使用需保留 SIL OFL 1.1，禁止单独出售字体。
-- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0536 的 32 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
+- [DawnUI 原文](apps/reference/DawnUI-LICENSE.txt) · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)。表中 ui-0364 至 ui-0540 的 35 项均按 PolyForm Noncommercial 1.0.0 保留版权和许可原文，仅供非商业学习、研究和教学。商业使用前须另获作者授权。候选中的 DawnUI 组件同样适用。两份许可均随应用打包，可在我的 → 开源许可查看。
 - 打开 Gallery 按编号、名称、描述或标签检索，按类型筛选或勾选「只看可手动」。卡片打开后按左右方向键切换。点「＋ 添加」标记后从首页复制编号，或直接说“把 ui-0322 换成 ui-0317”。替换时重核许可并更新本表。

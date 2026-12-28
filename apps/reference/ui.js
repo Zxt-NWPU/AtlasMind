@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app");
 const paths = {
+  grip:"M8 6h.3M16 6h.3M8 12h.3M16 12h.3M8 18h.3M16 18h.3",
   info:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6M12 7v.3",
   camera: "M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18.5 9.5h.1",
   bell:"M6 9a6 6 0 0 1 12 0v4l2 4H4l2-4V9m4 11q2 2 4 0",
@@ -73,7 +74,7 @@ const icon = (k, z = 24) =>
   '" height="' +
   z +
   '" data-glyph="' + esc(k) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
-  (k == "more" ? 3.2 : 1.7) +
+  (k === "more" || k === "grip" ? 3.2 : 1.7) +
   '" stroke-linecap="round" stroke-linejoin="round">' +
   (k === "trash" ? '<path class="binLid" d="M3 6h18M9 6V3h6v3"/>' : "") +
   '<path d="' + (Object.hasOwn(paths,k) ? paths[k] : paths.more) +

@@ -54,6 +54,7 @@ function inboxBody(rows) {
  </div>`;
 }
 function welcomeCoach() {
+  if (s.exercise || s.pending) return "";
   if (s.guide && s.plan) {
     return `<h2 class="guideIntro">${esc(s.plan.goal)}</h2>
  ${chatMessage(`<div class="guideQuestion">${esc(s.opening)}</div>`)}

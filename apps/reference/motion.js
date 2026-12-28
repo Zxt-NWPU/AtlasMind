@@ -275,3 +275,59 @@ const atlasMotion = (() => {
   }
   return {enter,drawer,gallery,password,browse};
 })();
+
+// DawnUI ui-0540, ui-0520. Required Notice: Copyright 2026 清晨方白晓
+// (Fang Baixiao in the morning) · PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt
+// Use the measured centres of the actual rows. Preview displacement is visual
+// only; cancel, lost capture and navigating away leave the saved answer intact.
+function bindOrderGrip(list, move, quiet) {
+  let drag;
+  list.addEventListener("pointerdown", e=>{
+    const grip=e.target.closest(".moveGrip");
+    if (!grip || !e.isPrimary || e.button!==0 || drag) return;
+    const row=grip.closest("button");
+    const rows=[...list.children],from=rows.indexOf(row);
+    const rects=rows.map(b=>b.getBoundingClientRect());
+    const center=r=>r.top+r.height/2;
+    const gap=rects.length>1 ? rects[1].top-rects[0].bottom : 0;
+    row.focus({preventScroll:true});
+    grip.setPointerCapture(e.pointerId);
+    drag={grip,row,rows,from,to:from,y:e.clientY,id:e.pointerId,
+      centers:rects.map(center),step:rects[from].height+gap};
+    row.classList.add("held");
+  });
+  list.addEventListener("pointermove",e=>{
+    if (!drag || drag.id!==e.pointerId) return;
+    const {rows,row,centers,step,y,from}=drag;
+    const dy=e.clientY-y;
+    const center=centers[from]+dy;
+    let to=from;
+    while(to+1<rows.length && center>=(centers[to]+centers[to+1])/2)to++;
+    while(to>0 && center<=(centers[to]+centers[to-1])/2)to--;
+    row.style.transform=`translateY(${dy}px) scale(${quiet.matches?1:1.025})`;
+    if (drag.to===to) return;
+    drag.to=to;
+    rows.forEach((el,i)=>{
+      if (el===row) return;
+      const offset=i>from && i<=to ? -step : i<from && i>=to ? step : 0;
+      el.style.transform=`translateY(${offset}px)`;
+    });
+  });
+  function end(e){
+    if (!drag || drag.id!==e.pointerId) return;
+    const {row,rows,from,to}=drag;
+    drag=null;
+    // Keep the preview positions until render() takes the first measurements.
+    const before = [];
+    rows.forEach(el=>{before[+el.dataset.item]=el.getBoundingClientRect().top;});
+    rows.forEach(el=>{el.style.transition="none";el.style.transform=""});
+    row.classList.remove("held");
+    if (e.type==="pointerup" && to!==from && list.isConnected) move(+row.dataset.item,to,before);
+    else if(!quiet.matches) rows.forEach(el=>{
+      const dy=before[+el.dataset.item]-el.getBoundingClientRect().top;
+      if(dy)el.animate([{translate:"0 "+dy+"px"},{translate:"0 0"}],{duration:260,easing:"ease-out"});
+    });
+    rows.forEach(el=>{el.style.transition=""});
+  }
+  for (const type of ["pointerup","pointercancel","lostpointercapture"])list.addEventListener(type,end);
+}

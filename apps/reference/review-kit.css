@@ -68,3 +68,24 @@
 .panel .reviewActions button:last-child { background: #1b263b; color: white; }
 .reviewActions button:disabled { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .reviewPick svg { transition: none; } }
+
+
+/* ui-0480 · Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)
+   PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt */
+#app .reviewBar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+#app .reviewBar button {display:flex;align-items:center;gap:9px;min-height:44px;font-size:1rem;
+  padding:6px 14px;border-radius:23px;color:var(--ink);background:var(--mist)}
+#app .reviewBar button.reviewAll {background:none;padding-left:12px}
+#app .reviewAll i {width:20px;height:20px;border:1px solid #788398;border-radius:6px;
+  box-sizing:border-box;display:grid;place-items:center}
+#app .reviewAll svg {display:none;stroke-width:2.8}
+#app .reviewAll[aria-checked=true] [data-glyph=ok],#app .reviewAll[aria-checked=mixed] [data-glyph=minus] {display:block}
+#app .reviewAll:not([aria-checked=false]) i {background:var(--iris);border-color:var(--iris);color:white}
+#app .reviewPick input {accent-color:var(--iris)}
+#app .reviewPick p {padding:12px 14px;background:var(--mist);border-radius:16px;color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+  #app .reviewAll svg path {stroke-dasharray:22;animation:reviewCheck .32s ease-out}
+  #app .reviewPick details[open] p {animation:openTasks .34s var(--spring)}
+  #app .reviewPick summary svg {transition-duration:.32s}
+}
+@keyframes reviewCheck {from {stroke-dashoffset:22} to {stroke-dashoffset:0}}

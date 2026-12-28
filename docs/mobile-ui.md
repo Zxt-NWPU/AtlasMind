@@ -214,3 +214,7 @@ Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动�
 - [Google 地图的地点操作](https://support.google.com/maps/answer/3184808?co=GENIE.Platform%3DAndroid&hl=en-CZ)把名称和操作放在地图下方。[Android 底部面板](https://developer.android.com/develop/ui/compose/components/bottom-sheets)展示了按状态展开与收起。地图预览保留目标、动作和返回入口，去掉手势教学，折叠键移至标题区。
 - [Duolingo 练习页](https://blog.duolingo.com/guide-to-duolingo-practice-hub/)按需要练的内容组织入口。[Anki 学习流程](https://docs.ankiweb.net/studying.html)把题目和揭示答案分开。成长页优先显示任务、用时和主操作，具体依据点开再看，保留提示使用和证据状态。
 - [ChatGPT 记忆设置](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)区分记忆管理与历史。[iPhone 信息附件管理](https://support.apple.com/zh-cn/guide/iphone/iph2c9c4bfcb/27/ios/27)在具体条目上提供操作及删除范围。保留受影响的私教、对象和不可逆后果，去掉选择说明、重复标题和流程旁白。
+
+### 答题、导出和私教菜单
+
+[Apple 提醒事项的手动排序](https://support.apple.com/zh-cn/119953)用拖动改变列表位置。答题时保留逐个点选，全部选完后按用户的答案排列，长按拖动柄可重新排序，也可在键盘上移动。[Android 复选框](https://developer.android.com/develop/ui/compose/components/checkbox)用勾选、空白和部分选择表示分组状态，复习卡和日程按可导出的项目计算，不计过期日程。沿用前文 Anki 先看题面再展开答案的交互。私教信息延用记忆设置入口，头像和教学风格放在同一区域，管理操作与教学操作分开。

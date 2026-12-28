@@ -579,7 +579,7 @@ nav .hasLetter:after {
   display: grid;
   gap: 3px;
 }
-.conversation .activePractice small { color: var(--muted); font-size: 1rem; }
+.conversation .practiceStage { color: var(--ink); font-size: 1rem; }
 .conversation .activePractice strong {
   color: var(--char);
   font-size: 1rem;

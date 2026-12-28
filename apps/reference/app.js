@@ -574,7 +574,7 @@ function chat(restoredPosition = null) {
       extra += `<button class="lite" onclick="startSkill(${replay})">${icon("target", 17)} ${last.skill_result.case === "rhythm" ? "再试一次" : "换一题"}</button>`;
     if (ex?.kind === "dialogue") extra += continueCard(ex);
     else if (ex)
-      extra += `<button class="activePractice" onclick="exercise()"><span><small>${ex.rehearsal ? "固定练习" : (ex.review ? "复习" : "第 " + (done + 1) + " 关") + " · " + labels[ex.kind]}</small><strong>${esc(ex.title)}</strong></span><b>${ex.rehearsal ? "继续练习" : "进入挑战"}</b>${icon("next", 17)}</button>`;
+      extra += `<button class="activePractice" onclick="exercise()"><span><span class="practiceStage">${ex.rehearsal ? "固定练习" : (ex.review ? "复习" : "第 " + (done + 1) + " 关") + " · " + labels[ex.kind]}</span><strong>${esc(ex.title)}</strong></span><b>${ex.rehearsal ? "继续练习" : "进入挑战"}</b>${icon("next", 17)}</button>`;
     else if (
       s.plan &&
       !last?.bridge &&
@@ -1004,8 +1004,8 @@ function exercise() {
       `<main class="stack${x.rehearsal ? " rehearsalPage" : ""}">${progress}<h2>${esc(x.title)}</h2>${practiceMapLink(x.node)}<div class="reply">${rich(x.prompt)}</div>
  ${opts || !x.criteria.length ? "" : `<details class="moreInfo"><summary>练习标准</summary><ul>${x.criteria.map(c=>"<li>"+esc(c)+"</li>").join("")}</ul></details>`}${hints}
  ${opts ? '<div id="options"></div>' : ""}
- <textarea id="answer" aria-label="${opts ? "补充理由" : "练习作答"}" class="answer" maxlength="8000" placeholder="${opts ? "补充理由（可选）" : "说说你的回答，或附上作品"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
- <div class="actions"><button onclick="choose()">附上作品</button><button onclick="recordVoice()">录音作答</button></div><div id="attached"></div>
+ <textarea id="answer" aria-label="${opts ? "补充理由" : "练习作答"}" class="answer" maxlength="8000" placeholder="${opts ? "补充理由（可选）" : "写下回答"}" oninput="attempt.text=this.value;saveAttempt()">${esc(attempt.text)}</textarea>
+ <div class="actions answerMedia"><button onclick="choose()">${icon("paper",19)}附上作品</button><button onclick="recordVoice()">${icon("mic",19)}录音作答</button></div><div id="attached"></div>
  <label class="flex"><input id="helped" style="flex:0 0 auto" type="checkbox" onchange="attempt.helped=this.checked;saveAttempt()" ${helped ? "checked" : ""} ${x.assisted ? "disabled" : ""}>我借助了提示</label>
  <button class="primary" onclick="act('submit')">提交给私教</button><button class="quiet" onclick="act('${x.review ? "end_review" : "skip"}')">${x.rehearsal ? "结束练习" : x.review ? "结束复习" : "暂时跳过"}</button></main>`,
   );
@@ -1014,26 +1014,94 @@ function exercise() {
 }
 function drawOptions() {
   const x = s.exercise;
-  $("#options").innerHTML = x.items
-    .map((item, i) => {
-      const n = attempt.picks.indexOf(i);
-      return `<button class="choice ${n >= 0 ? "selected" : ""}" onclick="pick(${i})"><i class="badge">${x.kind === "order" ? (n < 0 ? "·" : n + 1) : String.fromCharCode(i + 65)}</i><span>${esc(item)}</span>${n >= 0 ? icon("ok", 18) : ""}</button>`;
-    })
-    .join("");
-}
-function pick(i) {
-  const a = attempt.picks;
-  if (a.includes(i)) a.splice(a.indexOf(i), 1);
-  else if (["multiple", "order"].includes(s.exercise.kind)) a.push(i);
-  else attempt.picks = [i];
-  saveAttempt();
-  drawOptions();
+  const list = $("#options");
+  // Only the learner can set the sequence. Enabling drag never fills a blank.
+  const sequence = x.kind === "order";
+  const many = x.kind === "multiple";
+  const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+  const rows = x.items.map((item,i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "choice";
+    button.dataset.item = i;
+    button.innerHTML = `<i class="badge"></i><span>${esc(item)}</span><i class="pickMark" aria-hidden="true">${icon("ok",18)}</i>`;
+    button.onclick = e => {
+      if (e.target.closest(".moveGrip")) return;
+      const selected = attempt.picks;
+      if (selected.includes(i)) selected.splice(selected.indexOf(i),1);
+      else if (many || sequence) selected.push(i);
+      else attempt.picks = [i];
+      saveAttempt();
+      render(i);
+    };
+    if (sequence) button.onkeydown = e => {
+      if (!complete() || !["ArrowDown","ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      const from=attempt.picks.indexOf(i);
+      move(i,from + (e.key==="ArrowDown"?1:-1));
+    };
+    return button;
+  });
+  const complete=()=>sequence && attempt.picks.length===rows.length;
+  function move(item,to,positions){
+    const picks=attempt.picks,from=picks.indexOf(item);
+    if (!complete() || from<0 || from===to || to<0 || to>=rows.length) return;
+    picks.splice(from,1);
+    picks.splice(to,0,item);
+    saveAttempt();
+    render(item,positions);
+  }
+  function render(clicked,positions){
+    const before = positions || rows.map(b=>b.getBoundingClientRect().top);
+    const ready=complete();
+    const focused = document.activeElement;
+    const order = ready ? attempt.picks : rows.map((b,i)=>i);
+    list.classList.toggle("orderReady", ready);
+    order.forEach((i,slot)=>{
+      const b=rows[i], n=attempt.picks.indexOf(i);
+      if (list.children[slot]!==b) list.insertBefore(b,list.children[slot]||null);
+      b.classList.toggle("selected",n>=0);
+      b.setAttribute("aria-pressed",String(n>=0));
+      b.querySelector(".badge").textContent = sequence ? (n<0?"·":n+1) : String.fromCharCode(i+65);
+      const mark=b.querySelector(".pickMark");
+      if (ready !== mark.classList.contains("moveGrip")) {
+        mark.classList.toggle("moveGrip",ready);
+        mark.innerHTML=icon(ready?"grip":"ok",20);
+      }
+      if (ready) b.setAttribute("aria-keyshortcuts","ArrowUp ArrowDown");
+      else b.removeAttribute("aria-keyshortcuts");
+    });
+    if (rows.includes(focused)) focused.focus({preventScroll:true});
+    if (clicked==null || quiet.matches) return;
+    rows.forEach((b,i)=>{
+      const dy=before[i]-b.getBoundingClientRect().top;
+      if (dy) b.animate([{translate:"0 "+dy+"px"},{translate:"0 0"}],
+        {duration:390,easing:"cubic-bezier(.22,.8,.25,1)"});
+    });
+    if (!sequence && attempt.picks.includes(clicked)) {
+      rows[clicked].querySelector(".pickMark").animate([
+        {transform:"translate(-12px,0) scale(.65)",opacity:0},
+        {transform:"translate(-5px,-6px) scale(.85,1.2)",offset:.5,opacity:1},
+        {transform:"translateY(2px) scale(1.15,.8)",offset:.8},
+        {transform:"none"}
+      ],{duration:400,easing:"ease-in-out"});
+    }
+  }
+  render();
+  if (sequence) bindOrderGrip(list,move,quiet);
 }
 function memory() {
-  sheet(
-    "私教记忆",
-    `${s.plan ? `<button class="coachPick" onclick="editRoutine()">${icon("clock")}<strong>私教来信</strong><span>${routineLine(s.routine)}</span>${icon("next", 16)}</button><button class="coachPick" onclick="openAdjustments()">${icon("clock")}<strong>学习调整</strong>${icon("next", 16)}</button><button class="coachPick" onclick="coachRecall()">${icon("book")}<strong>学习记忆</strong>${icon("next", 16)}</button>` : ""}<button class="choice" onclick="openPreferenceScopes()">${icon("tune")}学习偏好${icon("next",16)}</button><button class="choice portraitRow" onclick="choosePortrait()">${portraitOf(s, 44)}更换头像${icon("next", 16)}</button>${Object.keys(s.notes || {}).length ? `<button class="choice" onclick="notebook()">${icon("book")}我的笔记</button>` : ""}${identityPanel()}<button class="choice" onclick="enter(cid)">刷新对话</button>${manageActions(s)}`,
-  );
+  const row = (glyph,title,action,value="") => `<button class="coachPick" onclick="${action}">
+    ${icon(glyph,21)}<strong>${title}</strong>${value ? `<span>${esc(value)}</span>` : ""}${icon("next",16)}</button>`;
+  sheet("私教记忆", `<div class="coachMenu">
+    <button class="portraitRow" onclick="choosePortrait()">${portraitOf(s,48)}<strong>更换头像</strong>${icon("next",16)}</button>
+    ${identityPanel()}
+    ${s.plan ? row("bell","私教来信","editRoutine()",routineLine(s.routine))+
+      row("branches","学习调整","openAdjustments()")+row("book","学习记忆","coachRecall()") : ""}
+    ${row("tune","学习偏好","openPreferenceScopes()")}
+    ${Object.keys(s.notes || {}).length ? row("pen","我的笔记","notebook()") : ""}
+    ${row("refresh","刷新对话","enter(cid)")}
+    <div class="coachManage">${manageActions(s)}</div></div>`);
 }
 async function openPreferenceScopes() {
   const coach = cid, owner = token, v = view;
@@ -1154,6 +1222,7 @@ function resumeAttempt(x) {
     if (
       typeof text !== "string" ||
       !Array.isArray(picks) ||
+      new Set(picks).size !== picks.length ||
       !picks.every((n) => Number.isInteger(n) && n >= 0 && n < x.items.length)
     )
       return empty;

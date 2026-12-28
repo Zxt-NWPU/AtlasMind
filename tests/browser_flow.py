@@ -430,6 +430,12 @@ def run(page):
             hit("进入挑战")
             assert page.locator("#answer").input_value() == "先数一遍"
             assert page.locator("#options .selected").count() == 2
+            choices = page.locator("#options .choice")
+            choices.first.press("ArrowDown")
+            assert page.evaluate("attempt.picks") == [1, 0]
+            assert choices.last.get_attribute("data-item") == "0"
+            choices.last.press("ArrowUp")
+            assert page.evaluate("attempt.picks") == [0, 1]
             page.locator("#answer").fill("")
         hit("提交给私教")
         page.locator(".wait").wait_for(state="detached")
