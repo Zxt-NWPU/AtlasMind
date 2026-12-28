@@ -44,7 +44,7 @@
 | ui-0422 | 云端上传 | 附件入口分批上浮 | actions.css uploadLift · app.js chatAttachmentMenu | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0422/preview/index.html) | ui-0376 下载进度环显示比例、ui-0516 描边加载适合未知时长 |
 | ui-0423 | 拖入删除 | 删除私教的桶盖反馈，保留独立确认 | ui.js · actions.js release | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0423/preview/index.html) | ui-0378 涟漪面板弱化危险图形、ui-0389 果冻按钮强调回弹 |
 | ui-0430 | 语音脉冲 | 开始采集后的录音波纹 | media.js recordVoice · actions.css voicePulse | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0430/preview/index.html) | ui-0385 波形拖动适合回听、ui-0393 铃铛通知适合短提示 |
-| ui-0432 | 标签多选 | 能力筛选勾选与反选、时长切换 | discover.js chooseGuideTask · actions.css chipCheck | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0432/preview/index.html) | ui-0387 粘滞标签栏强调单选位移、ui-0380 拉伸开关适合独立选项 |
+| ui-0432 | 标签多选 | 广场多选能力、收起后单独移除、时长切换 | discover.js chooseGuideTask · actions.css chipCheck | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0432/preview/index.html) | ui-0387 粘滞标签栏强调单选位移、ui-0380 拉伸开关适合独立选项 |
 | ui-0516 | 描边加载 | 登录、收藏和喜欢请求的等待反馈 | actions.js busy · actions.css actionChase | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0516/preview/index.html) | ui-0425 双弧旋转节省空间、ui-0535 线性加载突出进度 |
 | ui-0536 | 置顶 | 私教置顶与取消后的列表让位 | library.js manageCoach · actions.js reorder | 改写 | PolyForm NC 1.0.0，仅非商业，保留声明和原文 | [预览](file:///D:/Projects/UI2AI/kb/items/ui-0536/preview/index.html) | ui-0540 拖动排序适合手动管理、ui-0538 侧栏收起强调侧向让位 |
 

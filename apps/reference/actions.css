@@ -198,3 +198,34 @@
   #app #options .choice:not(.held) {transition:transform .26s var(--spring),background .22s,border-color .22s}
   #app #options .selected .badge {animation:actionPop .36s var(--spring)}
 }
+
+/* The filter trigger shares the query row. Reuse ui-0432 for any number of topics. */
+#app .guideSearchArea {position:relative;padding-top:2px}
+#app .guideSearchArea .guideFind {margin:0 56px 0 0;min-width:0}
+#app .guideSearchArea .guideTasks {padding:0;border:0;background:none;margin:0}
+#app .guideTasks>summary {
+  position:absolute;right:0;top:2px;display:grid;place-items:center;
+  width:48px;height:48px;background:var(--mist);color:var(--ink);
+  border-radius:50%;cursor:pointer;list-style:none
+}
+#app .guideTasks>summary::-webkit-details-marker {display:none}
+#app .guideTasks[open]>summary {background:var(--ink);color:white}
+#app .guideTasks>summary:after {display:none}
+#app .guideTasks>div {padding:6px 0 0}
+#app .chosenTopics {display:flex;flex-wrap:wrap;gap:6px}
+#app .guideTasks[open]+.chosenTopics {display:none}
+#app .chosenTopics button {
+  display:inline-flex;min-height:44px;max-width:100%;align-items:center;gap:6px;
+  background:#edf1ff;color:#273e92;border-radius:25px;margin-top:8px;
+  padding:7px 13px;font-size:1rem;overflow-wrap:anywhere
+}
+#app .chosenTopics button svg {flex:none}
+#app .discovery .filters.ribbon {margin:7px 0 10px}
+#app .guideTasks button {max-width:100%;overflow-wrap:anywhere;text-align:left}
+#app .guideTasks [aria-pressed=true]::before {flex:none}
+@media(prefers-reduced-motion:no-preference){
+  #app .guideTasks>summary {transition:background .25s,color .25s}
+  #app .guideTasks>summary svg {transition:rotate .39s var(--spring)}
+  #app .guideTasks[open]>summary svg {rotate:90deg}
+  #app .guideTasks[open]>div, #app .chosenTopics:not(:empty) {animation:openTasks .32s var(--spring)}
+}

@@ -83,7 +83,7 @@ async function discover(category = "全部", restore = false) {
     filterGuide = category;
     guideSearch = "";
     guideScroll = 0;
-    guideTask = null;
+    guideTasks.clear();
   }
   stopAudio();
   await refresh();
@@ -94,16 +94,19 @@ async function discover(category = "全部", restore = false) {
   attempt = {};
   quoteId = null;
   page(
-    `<header class="main"><h1>教练广场</h1>${ic("heart", "喜欢的教练", "chooseCategory('喜欢')")}${ic("add", "创建私教", "newCoach()")}</header>
+    `<header class="main"><h1>教练广场</h1>${ic("add", "创建私教", "newCoach()")}</header>
  <main class="discovery">
+ <section class="guideSearchArea" aria-label="筛选教练">
  <label class="guideFind rubber">${icon("search", 18)}<input id="guideQuery" type="search" placeholder="搜索教练或能力" aria-label="搜索广场"></label>
- <section class="coachStage" aria-label="选一位教练"></section>
- <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
- <div class="filters ribbon">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
- <details class="moreInfo guideTasks"><summary>按能力任务筛选</summary><div>
+ <details class="guideTasks"><summary aria-label="按能力任务筛选">${icon("tune",22)}</summary><div>
  ${guides.map(g => `<button type="button" data-task="${esc(g.id)}" onclick="chooseGuideTask(this.dataset.task)">${esc(g.topic)}</button>`).join("")}
  </div></details>
- <div class="guideGrid"></div></main>`,
+ <div class="chosenTopics"></div>
+ </section>
+ <div class="filters ribbon">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
+ <section class="coachStage" aria-label="选一位教练"></section>
+ <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
+ <div class="guideGrid" aria-live="polite"></div></main>`,
     nav(1),
   );
   const q = $("#guideQuery");
@@ -118,32 +121,42 @@ async function discover(category = "全部", restore = false) {
 }
 function chooseCategory(name) {
   filterGuide = name;
-  guideTask = null;
+  guideTasks.clear();
   renderGuides();
 }
-let guideTask = null;
+const guideTasks = new Set();
 function chooseGuideTask(key) {
-  guideTask = guideTask === key ? null : key || null;
+  const removed = document.activeElement?.closest(".chosenTopics button");
+  if (guideTasks.has(key)) guideTasks.delete(key);
+  else if (guideBy(key)) guideTasks.add(key);
   filterGuide = "全部";
   renderGuides();
+  if (removed) ($(".chosenTopics button") || $(".guideTasks summary")).focus({preventScroll:true});
 }
 function renderGuides() {
+  const grid = $(".guideGrid");
+  const before = new Map([...grid.children].map(row=>[row.dataset.guide,row.getBoundingClientRect().top]));
   const q = guideSearch.toLocaleLowerCase().trim();
-  $("#spotlight").hidden = !!q || filterGuide !== "全部" || !!guideTask;
+  $("#spotlight").hidden = !!q || filterGuide !== "全部" || !!guideTasks.size;
   $(".coachStage").hidden=!guides.length || $("#spotlight").hidden;
-  document.querySelectorAll(".guideTasks [data-task]").forEach(b =>
-    b.setAttribute("aria-pressed", String(b.dataset.task === guideTask)));
+  const selection=guides.filter(g=>guideTasks.has(g.id));
+  $(".chosenTopics").innerHTML=selection.map(g=>
+    `<button data-key="${esc(g.id)}" aria-label="移除${esc(g.topic)}" onclick="chooseGuideTask(this.dataset.key)">${esc(g.topic)}${icon("close",18)}</button>`).join("");
+  document.querySelectorAll(".guideTasks [data-task]").forEach(b => {
+    const selected=String(guideTasks.has(b.dataset.task));
+    if (b.getAttribute("aria-pressed")!==selected) b.setAttribute("aria-pressed",selected);
+  });
   document
     .querySelectorAll(".filters button")
     .forEach((b) =>
       b.setAttribute("aria-pressed", b.innerText === filterGuide),
     );
   Island.underline($(".filters"));
-  $(".guideGrid").innerHTML =
+  grid.innerHTML =
     guides
       .filter(
         (g) =>
-          (!guideTask || g.id === guideTask) &&
+          (!guideTasks.size || guideTasks.has(g.id)) &&
           (filterGuide === "全部" ||
             filterGuide === g.category ||
             (filterGuide === "喜欢" && account.likes.includes(g.id))) &&
@@ -160,32 +173,59 @@ function renderGuides() {
       )
       .map(
         (g) =>
-          `<article class="guideTile tone${g.avatar}"><button class="tileBody" onclick="openGuide('${g.id}')"><i class="cover">${av(g.avatar, 120)}</i><div class="tileCopy"><b>${esc(g.topic)}</b>${enrolled(g.id) ? `<span role="img" aria-label="已加入">${icon("ok",16)}</span>` : ""}</div></button>${likeButton(g.id)}</article>`,
+          `<article data-guide="${esc(g.id)}" class="guideTile tone${g.avatar}"><button class="tileBody" onclick="openGuide('${g.id}')"><i class="cover">${av(g.avatar, 120)}</i><div class="tileCopy"><b>${esc(g.topic)}</b>${enrolled(g.id) ? `<span role="img" aria-label="已加入">${icon("ok",16)}</span>` : ""}</div></button>${likeButton(g.id)}</article>`,
       )
       .join("") ||
-    `<div class="noGuide">${sticker(8, 86)}<h3>${q ? "还没有合适的教练" : "还没收藏教练"}</h3><button class="lite" onclick="${q ? "newCoach()" : "chooseCategory('全部')"}">${q ? "创建专属私教" : "浏览全部"}</button></div>`;
+    `<div class="noGuide">${sticker(8, 86)}<h3>${!q && filterGuide==="喜欢" ? "还没收藏教练" : "还没有合适的教练"}</h3><button class="lite" onclick="${q ? "newCoach()" : "chooseCategory('全部')"}">${q ? "创建专属私教" : "浏览全部"}</button></div>`;
+  if (!before.size || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const row of grid.children) {
+    const from=before.get(row.dataset.guide);
+    const dy=from==null ? 12 : Math.max(-70, Math.min(70, from-row.getBoundingClientRect().top));
+    if (dy || from==null) row.animate([{translate:"0 "+dy+"px",opacity:from==null?0:.7},{translate:"0 0",opacity:1}],
+      {duration:360,easing:"cubic-bezier(.2,.8,.2,1)"});
+  }
 }
+// A search can replace the button while the request is in flight.
+const savingLikes = new Map();
 function likeButton(key) {
   const liked = account.likes.includes(key);
-  return `<button class="favGuide" onclick="likeGuide('${key}',this)" aria-pressed="${liked}" aria-label="${liked ? "取消喜欢" : "喜欢"}${guideBy(key).name}">${icon("heart", 18)}</button>`;
+  const pending = savingLikes.get(key) === view;
+  return `<button class="favGuide" data-like="${esc(key)}" onclick="likeGuide(this.dataset.like,this)" ${pending?'disabled aria-busy="true"':''} aria-pressed="${liked}" aria-label="${liked ? "取消喜欢" : "喜欢"}${esc(guideBy(key).name)}">${icon("heart", 18)}</button>`;
 }
 async function likeGuide(key, b) {
-  const v = view,
-    liked = !account.likes.includes(key);
+  const v = view, liked = !account.likes.includes(key);
+  if (savingLikes.get(key) === v) return;
+  savingLikes.set(key,v);
+  const current = () => [...app.querySelectorAll(".favGuide")].find(el=>el.dataset.like===key);
   b.disabled = true;
   b.setAttribute("aria-busy","true");
   try {
     await api("guides/" + key + "/like", { liked });
     if (view !== v) return;
-    account.likes = account.likes.filter((k) => k !== key);
+    account.likes = account.likes.filter(k => k !== key);
     if (liked) account.likes.push(key);
-    if ($(".guideGrid")) renderGuides();
-    else b.outerHTML = likeButton(key);
-    if(liked)Island.heart([...app.querySelectorAll(".favGuide")].find(el=>
-      el.getAttribute("aria-label")==="取消喜欢"+guideBy(key).name));
+    const target=current();
+    if (!target) return;
+    if (!liked && $(".guideGrid") && filterGuide==="喜欢") {
+      const row=target.closest(".guideTile");
+      const next=row.nextElementSibling || row.previousElementSibling;
+      renderGuides();
+      const tiles=[...app.querySelectorAll(".guideTile")];
+      (tiles.find(el=>el.dataset.guide===next?.dataset.guide)?.querySelector(".favGuide") || $(".noGuide button"))?.focus({preventScroll:true});
+      return;
+    }
+    target.setAttribute("aria-pressed",String(liked));
+    target.setAttribute("aria-label",(liked?"取消喜欢":"喜欢")+guideBy(key).name);
+    if (liked) Island.heart(target);
+  } catch (error) {
+    if (view===v) toast(error.message || "未能更新喜欢状态");
   } finally {
-    b.disabled = false;
-    b.removeAttribute("aria-busy");
+    if (savingLikes.get(key)===v) savingLikes.delete(key);
+    const target=view===v && current();
+    if (target) {
+      target.disabled = false;
+      target.removeAttribute("aria-busy");
+    }
   }
 }
 function dailyTrial() {
