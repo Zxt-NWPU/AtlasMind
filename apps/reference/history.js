@@ -127,10 +127,21 @@ async function historyLocate(id) {
 function historyRestoreWindow(state) {
   const h = chatHistory;
   if (!h || !Array.isArray(state?.ids)) return;
-  const ids = state.ids.filter(id => historyIndex(id) >= 0);
-  if (!ids.length) return;
-  h.ids = new Set(ids); h.before = state.before; h.restoredWindow = true;
-  if (state.returnPage) h.returnPage = { ...state.returnPage, ids: new Set(state.returnPage.ids) };
+  // Saved sets may be in reverse page order. Use the server's chronology to
+  // merge newer turns without moving a reader away from a quoted message.
+  const rows = s.history;
+  const known = new Set(rows.map(r => r.id));
+  const valid = list => new Set(list.filter(id => known.has(id)));
+  const ids = valid(state.ids);
+  if (!ids.size) return;
+  const saved = state.returnPage;
+  const back = Array.isArray(saved?.ids) ? valid(saved.ids) : null;
+  if (saved && !back?.size) return;
+  const latest = back || ids;
+  const last = rows.findLastIndex(row => latest.has(row.id));
+  for (let i = last + 1; i < rows.length; ++i) latest.add(rows[i].id);
+  h.ids = ids; h.before = state.before; h.restoredWindow = true;
+  if (back) h.returnPage = { ...saved, ids: back };
 }
 function historyReturnWindow() {
   const h = chatHistory, saved = h?.returnPage;

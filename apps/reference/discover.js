@@ -3,8 +3,23 @@ let guides = [],
   guideSearch = "",
   originGuide = "home()",
   guideScroll = 0;
+let catalogRequest;
 async function loadGuides() {
-  if (!guides.length) guides = await api("guides");
+  if (guides.length) return;
+  const owner = token;
+  if (catalogRequest?.owner === owner) return catalogRequest.ready;
+  const request = {owner};
+  catalogRequest = request;
+  request.ready = api("guides").then(rows => {
+    if (!Array.isArray(rows) || !rows.length || !rows.every(g =>
+      typeof g?.id === "string" && /^[a-zA-Z0-9_-]+$/.test(g.id) &&
+      typeof g.topic === "string" && Array.isArray(g.plan?.nodes) && g.plan.nodes.every(n => n?.title)))
+      throw new Error("广场暂不可用");
+    if (token === owner) guides = rows;
+  }).finally(() => {
+    if (catalogRequest === request) catalogRequest = null;
+  });
+  return request.ready;
 }
 function sticker(i, size = 50) {
   return `<i class="sticker" aria-hidden="true" style="--size:${size}px;--cell:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i>`;
@@ -24,13 +39,16 @@ function introRow(item) {
 function blockTitle(text, label, action) {
   return `<h2 class="blockTitle">${text}<button onclick="${action}">${label}${icon("next", 14)}</button></h2>`;
 }
+function inboxSamples() {
+  const sample = guides.filter(g => !enrolled(g.id)).slice(0,2);
+  return sample.length ? blockTitle("体验课", "教练广场", "discover()") + sample.map(introRow).join("") : "";
+}
 function inboxBody(rows) {
   const has = account.coaches.length,
     ready =
       account.coaches.find((c) => c.challenge) ||
       account.coaches.find((c) => c.current);
   const title = ready?.challenge || ready?.current;
-  const sample = guides.filter((g) => !enrolled(g.id));
   const heading =
     has && ready
       ? `<button class="resumeBox" onclick="enter('${ready.id}')"><span><b>${esc(title)}</b><em>${icon("play",20)}继续练习</em></span>${Island.faces(account.coaches.filter(c=>c.total))}</button>`
@@ -41,15 +59,7 @@ function inboxBody(rows) {
   return `${rows}
  <div class="homeExtra">${heading}
  ${toolRail()}
- ${
-   sample.length && has < 4
-     ? blockTitle("体验课", "教练广场", "discover()") +
-       sample
-         .slice(0, has ? 2 : 3)
-         .map(introRow)
-         .join("")
-     : ""
- }
+ ${has < 4 ? `<div class="guideSamples">${inboxSamples()}</div>` : ""}
  ${!ready && has ? `<button class="extraCoach" onclick="newCoach()">${icon("add",20)}创建私教</button>` : ""}
  </div>`;
 }
@@ -86,8 +96,15 @@ async function discover(category = "全部", restore = false) {
     guideTasks.clear();
   }
   stopAudio();
-  await refresh();
+  let data;
+  try {
+    [data] = await Promise.all([api("coaches"), loadGuides()]);
+  } catch {
+    if (v === view) toast("广场暂不可用，请稍后重试");
+    return;
+  }
   if (v !== view) return;
+  account = data;
   cid = null;
   s = null;
   attachment = [];

@@ -271,7 +271,7 @@ function openAdjustments(notice = "", source = null) {
       busy = true;
       panel.querySelectorAll("[data-change]").forEach(b => b.disabled = true);
       const revision = s.revision;
-      const request_id = crypto.randomUUID().replaceAll("-", "");
+      const request_id = launchId();
       const payload = offer.status === "confirmable" ? { revision, request_id, offer: offer.id } :
         { revision, request_id, undo: offer.id };
       try {

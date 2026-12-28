@@ -6,7 +6,9 @@ function launchKey(task) {
   return "launch:" + JSON.stringify([account.name, task.coach, task.launch]);
 }
 function launchId() {
-  return crypto.randomUUID().replaceAll("-", "");
+  // Older WebViews may have getRandomValues but no randomUUID.
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
 }
 function launchDraft(task) {
   return "launchDraft:" + JSON.stringify([account.name, task.coach, task.launch.node]);

@@ -77,6 +77,7 @@ function toast(text) {
 }
 const apiRequests = new Set();
 async function api(path, data, blob = false) {
+  const owner = token;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), data ? 180000 : 20000);
   apiRequests.add(controller);
@@ -90,6 +91,7 @@ async function api(path, data, blob = false) {
       body: data ? JSON.stringify(data) : undefined,
       signal: controller.signal,
     });
+    if (owner !== token) throw new Error("登录状态已变化");
     if (!response.ok) {
       if (response.status === 401 && token) {
         clearSession(true);
@@ -106,6 +108,7 @@ async function api(path, data, blob = false) {
       throw error;
     }
     const result = await (blob ? response.blob() : response.json());
+    if (owner !== token) throw new Error("登录状态已变化");
     if (data) window.lessonNotices?.changed(path);
     return result;
   } catch (error) {
@@ -114,6 +117,7 @@ async function api(path, data, blob = false) {
       interrupted.code = "request_timeout";
       throw interrupted;
     }
+    if (error instanceof TypeError) throw new Error("连接失败，请检查网络");
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -121,6 +125,8 @@ async function api(path, data, blob = false) {
   }
 }
 function clearSession(preserveRequests = false) {
+  clearTimeout(timer);
+  $("#notice").hidden = true;
   mapClearNavigation(true);
   window.lessonNotices?.clear();
   apiRequests.forEach(controller => controller.abort());
@@ -138,7 +144,12 @@ function clearSession(preserveRequests = false) {
   events = [];
   filterGuide = "全部";
   removed = [];
-  delete localStorage.atlasToken;
+  if (localStorage.atlasToken === token) delete localStorage.atlasToken;
+  if (!preserveRequests) sessionStorage.removeItem("pendingCoach");
+  guideSearch = "";
+  guideTasks.clear();
+  quoteId = null;
+  quoteExcerpt = "";
   token = null;
   busy = false;
   account = null;
@@ -160,6 +171,7 @@ function privacy() {
   );
 }
 function login(register = false) {
+  if (!cfg) return boot();
   page(`<main class="login"><div class="welcome">
   <h1><svg viewBox="0 0 38 36" width="36" height="34" aria-hidden="true"><path fill="#5064e9" d="M1 30 15 4l8 15-6 11z"/><path fill="#24357f" d="m16 30 7-13 7 13z"/><path fill="#839bff" d="m19 25 8-15 10 20H22z"/></svg>AtlasMind</h1>
   <div class="mentorPortraits" aria-hidden="true">
@@ -186,8 +198,7 @@ async function authenticate(e, reg) {
     );
     if (!form.isConnected) return;
     token = localStorage.atlasToken = r.token;
-    await home();
-    await mapOpenLocation();
+    await boot();
   } catch (error) {
     if (form.isConnected || localStorage.atlasToken === token)
       toast(error.message || "登录失败，请重试");
@@ -196,11 +207,6 @@ async function authenticate(e, reg) {
     button.removeAttribute("aria-busy");
   }
 }
-async function refresh() {
-  const who = token;
-  const [data] = await Promise.all([api("coaches"), loadGuides()]);
-  if (who === token) account = data;
-}
 async function home() {
   conversationFlush();
   mapClearNavigation();
@@ -208,8 +214,11 @@ async function home() {
   releaseConversationOperation();
   $("#notice").hidden = true;
   stopAudio();
-  await refresh();
+  // The catalog only supplies optional samples. It must never block the inbox.
+  const catalog = loadGuides().catch(() => null);
+  const data = await api("coaches");
   if (view !== id) return;
+  account = data;
   cid = null;
   s = null;
   removed = [];
@@ -226,6 +235,10 @@ async function home() {
     `<header class="main"><h1>私教</h1>${ic("search", "搜索私教", "findCoach()")}${ic("add", "创建私教", "newCoach()")}</header><main class="inbox">${inboxBody(rows)}</main>`,
     nav(0),
   );
+  const samples = $(".inbox .guideSamples");
+  if (samples && !samples.childElementCount) catalog.then(() => {
+    if (samples.isConnected && view === id) samples.innerHTML = inboxSamples();
+  });
   if (inboxSearch.owner === account.name) {
     if (inboxSearch.open) findCoach(false);
     $(".inbox").scrollTop = inboxSearch.top;
@@ -279,26 +292,78 @@ function closeInboxSearch() {
   $(".inboxSearch")?.remove(); $("#matches")?.remove();
   filterInbox(); if (main) main.scrollTop = inboxSearch.original;
 }
+function pendingCreation() {
+  try {
+    const prior = JSON.parse(sessionStorage.getItem("pendingCoach"));
+    if (prior?.name === account.name && /^[a-f0-9]{32}$/.test(prior.request_id)) return prior;
+  } catch {}
+  return null;
+}
+async function confirmOpenedCoach(id, owner) {
+  const pending = pendingCreation();
+  if (!pending) return;
+  try {
+    const receipt = await api("coach-creations/" + pending.request_id);
+    if (owner === token && receipt.id === id && pendingCreation()?.request_id === pending.request_id)
+      sessionStorage.removeItem("pendingCoach");
+  } catch {
+    // Offline or still pending. The next tap reuses the original request.
+  }
+}
 async function newCoach() {
-  if (busy) return;
+  if (busy || !token || !account) return;
+  const pending = pendingCreation() || {name: account.name, request_id: launchId()};
+  const owner = token, ticket = ++view;
+  const current = () => owner === token && ticket === view;
+  const forget = () => sessionStorage.removeItem("pendingCoach");
   busy = true;
   try {
-    const id = ++view;
-    const c = await api("coaches", {});
-    if (view === id) await enter(c.id);
-  } catch (error) {
-    // The create endpoint has no request receipt. Read the list before another attempt.
-    await refresh().catch(() => {});
-    toast("创建结果尚未确认，请先查看私教列表。");
+    // Keep one stable id until this tap has a known outcome. No automatic POST retry.
+    try {
+      sessionStorage.setItem("pendingCoach", JSON.stringify(pending));
+    } catch {
+      return toast("存储空间不足，清理后重试");
+    }
+    let result;
+    try {
+      result = await api("coaches", {request_id: pending.request_id});
+    } catch (error) {
+      if (!current()) return;
+      if ([409,422].includes(error.status)) {
+        forget();
+        return toast(error.message);
+      }
+      try {
+        result = await api("coach-creations/" + pending.request_id);
+      } catch (check) {
+        if (!current()) return;
+        if (check.status === 409) {
+          forget();
+          return toast(check.message);
+        }
+        return toast("创建结果待确认，再点创建可重试");
+      }
+    }
+    if (!current()) return;
+    if (!result?.id) return toast("创建结果待确认，再点创建可重试");
+    const opening = view + 1;
+    try {
+      await enter(result.id, true);
+      if (owner === token && cid === result.id) forget();
+    } catch (error) {
+      if (owner !== token || opening !== view) return;
+      if (error.status === 404) forget();
+      toast("未能打开私教，请重试");
+    }
   } finally {
-    busy = false;
+    if (token === owner) busy = false;
   }
 }
 async function openCoach(i) {
   if ($(".inbox") && inboxSearch.open) inboxSearch.top = $(".inbox").scrollTop;
   await enter(account.coaches[i].id);
 }
-async function enter(id) {
+async function enter(id, creating = false) {
   conversationFlush();
   mapClearNavigation();
   const v = ++view, owner = token;
@@ -316,6 +381,7 @@ async function enter(id) {
   conversationApplyDraft(draft);
   historyRestoreWindow(draft);
   chat(draft?.anchor);
+  if (!creating) confirmOpenedCoach(id, owner);
 }
 function node(id = s.current) {
   return s.plan?.nodes.find((n) => n.id === id);
@@ -808,7 +874,7 @@ async function act(
       : [];
   if (command === "talk" && !input.trim() && !pendingFiles.length) return;
   const data = {
-    request_id: crypto.randomUUID().replaceAll("-", ""),
+    request_id: launchId(),
     revision: s.revision,
     command,
     text: input,
@@ -1161,20 +1227,56 @@ function editGlobalPreference(profile, coach) {
   };
 }
 async function logout() {
-  await api("logout", {});
+  const owner = token;
   clearSession();
-
   login();
+  if (!owner) return;
+  // Never leave an authenticated view on screen while waiting for the network.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch("/api/logout", {
+      method: "POST", headers: {Authorization: "Bearer " + owner},
+      signal: controller.signal, keepalive: true,
+    });
+    if (!response.ok && response.status !== 401) throw new Error();
+  } catch {
+    if (!token) toast("已退出本机，服务器未确认注销");
+  } finally {
+    clearTimeout(timeout);
+  }
 }
-async function boot() {
-  cfg = await api("config");
-  if (token) {
-    await home();
-    await mapOpenLocation();
-    window.lessonNotices?.event("boot");
-  } else {
-    window.lessonNotices?.clear();
+window.addEventListener("storage", event => {
+  if ((event.key === "atlasToken" || event.key === null) && token && localStorage.atlasToken !== token) {
+    clearSession();
     login();
+  }
+});
+async function boot() {
+  const owner = token;
+  $("#notice").hidden = true;
+  page(`<main class="startup" aria-busy="true"><h1>AtlasMind</h1>
+    <div role="status" aria-label="正在加载">${icon("refresh",26)}</div></main>`);
+  const screen = $(".startup");
+  try {
+    if (!cfg) cfg = await api("config");
+    if (!screen.isConnected || owner !== token) return;
+    if (!token) {
+      window.lessonNotices?.clear();
+      login();
+      return;
+    }
+    await home();
+    if (token !== owner || !$(".inbox")) return;
+    await mapOpenLocation();
+    if (token === owner) window.lessonNotices?.event("boot");
+  } catch (error) {
+    if (token !== owner) return;
+    if (!screen.isConnected) return toast(error.message);
+    screen.setAttribute("aria-busy","false");
+    screen.innerHTML = `<h1 role="alert">${cfg ? "私教列表加载失败" : "暂时无法连接"}</h1>
+      <button class="primary" onclick="boot()">${icon("refresh",19)}重新加载</button>
+      ${owner ? '<button class="lite" onclick="logout()">退出登录</button>' : ""}`;
   }
 }
 boot();

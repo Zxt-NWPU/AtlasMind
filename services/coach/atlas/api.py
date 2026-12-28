@@ -82,6 +82,10 @@ def db():
             CREATE TABLE IF NOT EXISTS bookmarks(owner TEXT,coach TEXT,turn TEXT,created REAL,PRIMARY KEY(owner,coach,turn));
             CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expires REAL);
             CREATE TABLE IF NOT EXISTS coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL);
+            CREATE TABLE IF NOT EXISTS coach_creations(
+                owner TEXT NOT NULL, request_id TEXT NOT NULL, coach TEXT NOT NULL,
+                PRIMARY KEY(owner,request_id)
+            );
             CREATE TABLE IF NOT EXISTS portrait_drafts(coach TEXT PRIMARY KEY, ticket TEXT, image TEXT, expires REAL);
             CREATE TABLE IF NOT EXISTS likes(owner TEXT,guide TEXT,PRIMARY KEY(owner,guide));
             CREATE TABLE IF NOT EXISTS removed_coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL,removed REAL,evidence TEXT);
@@ -722,6 +726,7 @@ def guide_catalog():
 
 class AddCoach(Record):
     guide: Key | None = None
+    request_id: Key | None = None
 
 
 class Like(Record):
@@ -948,9 +953,35 @@ def enrich(cid: str, data: Enrich, user=Depends(owner)):
     return coach_view(state)
 
 
+def creation_result(con, user, request_id):
+    row = con.execute(
+        "SELECT c.id FROM coach_creations r LEFT JOIN coaches c "
+        "ON c.id=r.coach AND c.owner=r.owner WHERE r.owner=? AND r.request_id=?",
+        (user, request_id),
+    ).fetchone()
+    if row is None:
+        return None
+    # A late retry must not resurrect a coach the learner has already removed.
+    if row["id"] is None:
+        raise HTTPException(409, "这位私教已删除")
+    return {"id": row["id"]}
+
+
+@app.get("/api/coach-creations/{request_id}")
+def lookup_creation(request_id: Key, user=Depends(owner)):
+    with db() as con:
+        result = creation_result(con, user, request_id)
+        if result is None:
+            raise HTTPException(404, "暂未查到创建记录")
+        return result
+
+
 @app.post("/api/coaches")
 def create(data: AddCoach | None = None, user=Depends(owner)):
     key = data.guide if data else None
+    request_id = data.request_id if data else None
+    if request_id and key:
+        raise HTTPException(422, "内置私教按场景加入")
     if key and key not in catalog.INDEX:
         raise HTTPException(404, "未找到教练")
     with db() as con:
@@ -962,12 +993,21 @@ def create(data: AddCoach | None = None, user=Depends(owner)):
             ).fetchone()
             if existing:
                 return dict(id=existing[0])
+        if request_id:
+            prior = creation_result(con, user, request_id)
+            if prior:
+                return prior
         state = catalog.starter(catalog.INDEX[key]) if key else blank()
         cid = uuid4().hex
         con.execute(
             "INSERT INTO coaches VALUES(?,?,?,?)",
             (cid, user, packed(state), time.time()),
         )
+        if request_id:
+            con.execute(
+                "INSERT INTO coach_creations(owner,request_id,coach) VALUES(?,?,?)",
+                (user, request_id, cid),
+            )
         return dict(id=cid)
 
 

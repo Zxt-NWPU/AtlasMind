@@ -231,3 +231,7 @@ Android 34 模拟器，显示宽度 540 像素。连续覆盖升级后冷启动�
 查看 [Apple 的 iPhone 悬浮标签栏演示](https://developer.apple.com/videos/play/wwdc2025/323/) 和 [Android 边到边列表与底部留距示例](https://developer.android.com/develop/ui/views/layout/edge-to-edge)，复核 UI2AI ui-0322 的双岛分离状态。只让白岛和蓝色选中项保留底色，主列表滚到同一视口的下沿。将末项留距放到可滚动区域，滑到底仍能在岛上方点到最后一项。岛外保留页面原有点击和滚动行为。保持五个入口、原手势和切换节奏。
 
 Chrome 在 320、390、430 像素宽度逐一检查五个入口。列表延伸到导航下方，岛外命中主列表，广场末项滚到岛上方。按钮、拖动切页、全局偏好保存和节奏练习详情回归通过。
+
+### 内测收尾 · 启动、重试与退出
+
+[Chrome 的网页载入错误](https://support.google.com/chrome/answer/95669?hl=zh-Hans)区分网络与页面故障。配置或私教列表暂时取不到时，保留可点的重新加载入口，重试只读请求。广场不能用时仍可进入已有私教。[Google 的设备及会话管理](https://support.google.com/accounts/answer/3067630?hl=zh-Hans)区分设备和会话。退出先清除本机状态，若服务器未确认撤销，明确告知范围。创建私教时若结果不明确，按同一次创建记录核对，避免重复新增。

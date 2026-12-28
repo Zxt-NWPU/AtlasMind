@@ -313,7 +313,7 @@ function replyLetter(id) {
     form.querySelector("button").disabled = true;
     try {
       const result = await api("coaches/" + coach + "/turn", {
-        command: "talk", text, request_id: crypto.randomUUID().replaceAll("-", ""),
+        command: "talk", text, request_id: launchId(),
         revision: s.revision, reply_letter_id: id, search: false,
       });
       letterDrafts.delete(key);

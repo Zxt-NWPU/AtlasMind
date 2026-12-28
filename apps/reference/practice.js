@@ -756,11 +756,20 @@ function beatLab(chords = false) {
     document.removeEventListener("visibilitychange", onHide);
   });
 }
-function chooseDeck() {
+async function chooseDeck() {
   const options = account.coaches
     .filter((c) => c.goal && c.id !== cid)
     .map((c) => ({ key: c.id, label: c.goal }));
   if (s?.plan && cid) options.unshift({ key: cid, label: s.plan.goal });
+  if (!options.length && !guides.length) {
+    const v = view;
+    try { await loadGuides(); }
+    catch {
+      if (v === view) toast("体验卡组暂不可用，请稍后重试");
+      return;
+    }
+    if (v !== view || $(".sheet")) return;
+  }
   sheet(
     "翻卡复习",
     options
@@ -769,11 +778,11 @@ function chooseDeck() {
           `<button class="choice" onclick="deck('${c.key}')">${icon("book", 20)}${esc(c.label)}</button>`,
       )
       .join("") +
-      `<h3>体验卡组</h3>${guides
+      `${guides.length ? "<h3>体验卡组</h3>" : ""}${guides
         .slice(0, 3)
         .map(
           (g) =>
-            `<button class="choice" onclick="deck(null,'${g.id}')">${av(g.avatar, 32)}${g.topic}</button>`,
+            `<button class="choice" onclick="deck(null,'${g.id}')">${av(g.avatar, 32)}${esc(g.topic)}</button>`,
         )
         .join("")}`,
   );

@@ -104,29 +104,67 @@ def run(page, base):
         assert page.locator(".conversation .response").count() == 47
         assert page.evaluate("new Set([...document.querySelectorAll('.conversation .response')].map(e => e.dataset.messageId)).size") == 47
 
-        # Open an old proposal through the real menu while its page is hidden.
+        # Returning on the same device retains the full window and draft.
         enter_coach(state["name"])
         page.wait_for_function("chatHistory?.ready")
+        assert page.locator(".conversation .response").count() == 47
+        assert page.locator("#text").input_value() == "分页时保留草稿"
+        assert page.locator(".upload").get_by_text("笔记.txt").is_visible()
+
+        original_device = page
+
+        def cold_device():
+            context = original_device.context.browser.new_context(viewport={"width": 390, "height": 820})
+            client_page = context.new_page()
+            client_page.on("pageerror", lambda e: errors.append(str(e)))
+            client_page.set_default_timeout(10000)
+            client_page.goto(base)
+            client_page.evaluate("t => localStorage.setItem('atlasToken', t)", auth["token"])
+            client_page.reload()
+            client_page.wait_for_function("!!account")
+            return context, client_page
+
+        # A fresh device has no persisted reading window. Locate the hidden proposal.
+        device, page = cold_device()
+        enter_coach(state["name"])
+        page.wait_for_function("chatHistory?.ready")
+        assert page.locator(".conversation .response").count() == 20
         assert page.locator('.response[data-message-id="' + offer_source + '"]').count() == 0
         page.get_by_label("私教记忆").click()
         page.get_by_text("学习调整", exact=True).click()
         page.get_by_text("查看原消息", exact=True).last.click()
         assert page.locator(".litReply").get_attribute("data-message-id") == offer_source
-        page.get_by_text("加载更早记录", exact=True).click()
+        page.get_by_text("返回刚才位置", exact=True).click()
+        assert page.locator(".conversation .response").count() == 20
+        # Trigger buttons without scrolling into the automatic pagination threshold.
+        older = page.get_by_text("加载更早记录", exact=True)
+        older.evaluate("b => b.click()")
+        page.wait_for_function("chatHistory.before === 7 && !chatHistory.loading")
+        older.evaluate("b => b.click()")
         page.wait_for_function("chatHistory.before === null")
+        assert page.locator(".conversation .response").count() == 47
 
-        original_row = page.locator('.response[data-message-id="' + first + '"]')
+        original_menu = page.locator('.messageMore[data-kind="coach"][data-turn="' + first + '"]')
         sent = []
         page.on("request", lambda r: sent.append(r.post_data_json)
             if r.method == "POST" and r.url.endswith("/turn") else None)
-        original_row.locator(".messageMore").click()
+        original_menu.click()
         page.get_by_text("引用", exact=True).click()
         assert page.locator("#quoted").inner_text()
         page.locator("#text").fill("引用核对")
         page.get_by_label("发送", exact=True).click()
         page.wait_for_function("!busy && !document.querySelector('#text').value")
         assert sent[-1]["quote_id"] == first
-        original_row.locator(".messageMore").click()
+        # New messages must join a restored window, even when it was fully paged.
+        latest_id = get(path)["history"][-1]["id"]
+        current_page, page = page, original_device
+        enter_coach(state["name"])
+        page.wait_for_function("chatHistory?.ready")
+        assert page.locator('.response[data-message-id="' + latest_id + '"]').count() == 1
+        assert page.locator(".conversation .response").count() == 48
+        assert page.locator("#text").input_value() == "分页时保留草稿"
+        page = current_page
+        original_menu.click()
         page.locator('[data-msg-action="save"]').click()
         page.wait_for_function("!document.querySelector('[data-msg-action=save]:disabled')")
         assert any(b["turn"] == first for b in get("coaches")["bookmarks"])
@@ -151,6 +189,7 @@ def run(page, base):
         page.get_by_text("尚未执行，可手动恢复草稿或重试", exact=True).wait_for()
         # A new tab has no sessionStorage from the first tab.
         page = page.context.new_page()
+        page.set_default_timeout(10000)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(base)
         page.wait_for_function("!!account")
@@ -169,7 +208,7 @@ def run(page, base):
         page.get_by_text("转到聊天草稿", exact=True).click()
         assert "暂存的四拍答案" in page.locator("#text").input_value()
         assert page.locator(".upload").get_by_text("作答.txt").is_visible()
-        page.get_by_label("移除 作答.txt").click()
+        page.locator(".upload").filter(has_text="作答.txt").get_by_role("button", name="移除").click()
 
         # Return to chat, lose a turn response after the server has committed.
         page.locator("#text").fill("已提交但响应丢失")
@@ -238,11 +277,16 @@ def run(page, base):
         assert page.locator(".conversation .response").count() == 0
         assert page.locator('.response[data-message-id="' + first + '"]').count() == 0
 
-        # Legacy server fallback keeps the full-state index and local page boundaries.
+        # A cold legacy client pages locally without a restored window.
+        device.close()
+        device, page = cold_device()
+        page.on("request", lambda r: posts.append(r.post_data_json)
+            if r.method == "POST" and r.url.endswith("/turn") else None)
         page.route("**/api/coaches/" + coach + "/history?*", lambda r: r.fulfill(status=404), times=2)
         enter_coach(state["name"])
         page.wait_for_function("chatHistory?.ready && chatHistory.legacy")
-        page.get_by_text("加载更早记录", exact=True).click()
+        assert page.locator(".conversation .response").count() == 20
+        page.get_by_text("加载更早记录", exact=True).evaluate("b => b.click()")
         assert page.locator(".conversation .response").count() == 40
 
         # A request and its recovery reads can all stall without leaving busy
@@ -291,6 +335,7 @@ def run(page, base):
         assert page.evaluate("""() => ![...Object.keys(sessionStorage),
           ...Object.keys(localStorage)].some(k => /^(recover:|draft:|practice:|launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(k))""")
         assert page.evaluate("recoveryMemory.size") == 0
+        device.close()
         assert not errors, errors
 
 

@@ -126,7 +126,9 @@ def run(base, browser):
         initial = turn("interview")["exercise"]["id"]
         assessed = turn("submit", exercise_id=initial, text="读数是 12")["history"][-1]["id"]
         first = turn(text="第一条", quote_id=assessed)["history"][-1]["id"]
-        for n in range(54):
+        # Keep the quotation off screen even if the top gesture loads a
+        # second older page in addition to the explicit pagination button.
+        for n in range(84):
             files = [{"name": f"记录{n}.txt", "data": base64.b64encode(
                 f"合成附件 {n}".encode()).decode()}] if n % 10 == 0 else []
             turn(text=f"第 {n} 条合成记录", files=files)

@@ -103,7 +103,7 @@ function portfolioPanel(title, html) {
   sheet(title, `<div class="portfolioPane">${html}</div>`);
   return $(".portfolioPane");
 }
-function portfolioId() { return crypto.randomUUID().replaceAll("-", ""); }
+function portfolioId() { return launchId(); }
 function portfolioPath(coach, project = "") {
   return "coaches/" + encodeURIComponent(coach) + "/projects" +
     (project ? "/" + encodeURIComponent(project) : "");

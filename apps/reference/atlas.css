@@ -259,3 +259,18 @@ body {background:#e9edf4}
 @media(prefers-reduced-motion: reduce){
   #app *,#app *::before,#app *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+
+/* Reserve the viewport for recovery only until the first successful read. */
+#app main.startup {
+  align-items:center;justify-content:center;gap:20px;
+  padding:24px;text-align:center;background:white
+}
+#app .startup h1 {font-size:1.4rem;margin:0}
+#app .startup button {display:inline-flex;gap:8px;align-items:center;justify-content:center;min-width:170px;min-height:48px}
+#app .startup [role=status] {display:grid;color:var(--iris)}
+#app .inbox .guideSamples {display:contents}
+@media(prefers-reduced-motion:no-preference){
+  #app .startup [role=status] svg {animation:startupSpin 1.2s linear infinite}
+}
+@keyframes startupSpin {to{rotate:1turn}}

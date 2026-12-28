@@ -607,7 +607,7 @@ function mountMap(fresh, coach, key) {
   const deep = location.hash.startsWith("#map?") && !mapReturns.length;
   const sourceUrl = new URL(location.href);
   if (deep) sourceUrl.hash = "";
-  const urlKey = crypto.randomUUID();
+  const urlKey = launchId();
   mapOrigin = { dom, cid, state: s, attempt, attachment, quote: quoteId, scroll, active, selection,
     owner: token, name: account.name, url: sourceUrl.href, urlState: history.state,
     urlKey, pushed: !deep, view, history: chatHistory };
