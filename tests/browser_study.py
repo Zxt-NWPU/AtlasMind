@@ -82,7 +82,7 @@ def run(page, base):
     page.locator(".row").filter(has_text=original["name"]).first.click()
     page.get_by_label("更多工具").click()
     page.get_by_text("小课续练", exact=True).click()
-    page.get_by_text("选择这次只练的一项标准", exact=True).wait_for()
+    page.get_by_text("本次练习标准", exact=True).wait_for()
     label = page.locator(".studyPanel label span").first
     original_label = label.text_content()
     label.evaluate("el => el.textContent = '长中文标准需要在窄屏完整折行，'.repeat(30)")

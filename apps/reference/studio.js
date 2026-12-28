@@ -308,21 +308,45 @@ function settings(origin) {
     "学习偏好",
     `<form class="prefForm" onsubmit="savePrefs(event,'${origin}')">
  <strong>每周学习天数</strong><div class="daysInput">${Array.from({ length: 7 }, (_, i) => `<label><input type="radio" name="weekly" value="${i + 1}" ${(account.profile.weekly || 4) === i + 1 ? "checked" : ""}><span>${i + 1}</span></label>`).join("")}</div>
- <label for="pref">希望私教怎么教你？</label>
- <textarea id="pref" class="answer" name="preference" placeholder="例如，先示范，再让我独立练习" maxlength="100">${esc(account.profile.preference || "")}</textarea>
+ <label for="pref">教学方式</label>
+ <textarea id="pref" class="answer" name="preference" placeholder="先示范，再让我独立练习" maxlength="100">${esc(account.profile.preference || "")}</textarea>
  <button class="primary">保存</button></form>`,
   );
 }
 async function savePrefs(e, origin) {
   e.preventDefault();
-  const form = Object.fromEntries(new FormData(e.target));
-  await api("preferences", {
-    preference: form.preference,
-    weekly: Number(form.weekly),
-  });
-  closeSheet();
-  if (origin === "me") await me();
-  else await growth();
+  const panel = e.target, save = panel.querySelector("button.primary");
+  if (save.disabled) return;
+  const form = Object.fromEntries(new FormData(panel));
+  save.disabled = true;
+  save.setAttribute("aria-busy","true");
+  try {
+    const profile = await api("preferences", {
+      preference: form.preference,
+      weekly: Number(form.weekly),
+    });
+    if (!panel.isConnected) return;
+    account.profile = profile;
+    // Keep the current list and focus. A late dashboard refresh would remove
+    // any sheet opened immediately after saving.
+    if (origin === "me") {
+      const value = $(".profile [data-weekly]");
+      if (value) value.textContent = profile.weekly + " 天";
+    } else {
+      const current = $(".dashboard .week");
+      if (current) {
+        current.outerHTML = activityWeek();
+        panel.closest(".sheet").returnFocus = $(".dashboard .week .goalEdit");
+      }
+    }
+    closeSheet();
+  } catch (error) {
+    if (panel.isConnected) toast(error.message || "暂时无法保存");
+    return;
+  } finally {
+    save.disabled=false;
+    save.removeAttribute("aria-busy");
+  }
 }
 function passedChallenges() {
   return events.filter((e) => e.outcome === "pass" && !e.skill_result && !e.rehearsal);
@@ -340,11 +364,11 @@ async function me() {
   if (!(await dashboard())) return;
   const [coaches, done, works] = counts();
   const menu = (k, title, sub, action) =>
-    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<span class="prefValue">${esc(sub)}</span>` : ""}${icon("next", 16)}</button>`;
+    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<span class="prefValue"${k === "calendar" ? " data-weekly" : ""}>${esc(sub)}</span>` : ""}${icon("next", 16)}</button>`;
   page(
     `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1>${Island.faces(account.coaches)}</div>
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
- <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')" )}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
+ <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
  ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),

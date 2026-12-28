@@ -228,7 +228,7 @@ function photoPair() {
  <div class="pairFrame"><img alt="构图预览" src="/workshop.webp"><div class="lines"></div></div>
  <div class="durationList"><button id="gridMode" aria-pressed="true">三分线</button><button id="centerMode" aria-pressed="false">中心线</button><button id="noGrid" aria-pressed="false">原图</button></div>
  <div class="pairFiles">${[0, 1].map((i) => `<div><button class="slot">${icon("photo", 20)}看第 ${i + 1} 张</button><label>选第 ${i + 1} 张<input type="file" hidden accept=".jpg,.jpeg,.png,.webp"></label></div>`).join("")}</div>
- <p>固定焦段，左右移动半步再拍。切换两张照片，看看主体边缘少了什么干扰。</p>
+ <p>固定焦段，移动半步再拍。对比主体边缘的干扰。</p>
  ${canSend ? '<button class="primary" id="addPair" disabled>附到对话草稿</button>' : ""}
  </section>`,
   );

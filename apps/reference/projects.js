@@ -6,7 +6,7 @@ function projectMessageEntry(i) {
   const row = s?.history?.[i];
   return row?.project_offer && row.id
     ? '<button type="button" class="portfolioMessageLink" onclick="openProjectOffer(\'' + row.id + '\')">' +
-      icon("target", 19) + '查看此消息的实战提议</button>' : "";
+      icon("target", 19) + '查看实战提议</button>' : "";
 }
 function openProjectOffer(turnId, back = null) {
   const coach = cid, i = typeof turnId === "number" ? turnId : s?.history?.findIndex(r => r.id === turnId);
@@ -59,7 +59,7 @@ async function openProjectPending(item, back = null) {
     portfolioBack("返回", back, el);
     const actions = el.querySelector("[data-pending-actions]");
     if (!current) {
-      actions.innerHTML = '<p>待办已变化，请核对同一实战的最新状态。</p><button class="lite" data-open>查看实战</button>';
+      actions.innerHTML = '<p>实战状态已更新。</p><button class="lite" data-open>查看实战</button>';
     } else if (item.action === "prepare_transfer" && p.transfer_state === "needs_question") {
       actions.innerHTML = '<button class="primary" data-prepare>准备复验题</button>';
       actions.querySelector("[data-prepare]").onclick = () =>
@@ -67,7 +67,7 @@ async function openProjectPending(item, back = null) {
     } else if (item.action === "transfer" && p.transfer_state === "ready" && p.transfer?.parent === item.parent) {
       actions.innerHTML = '<button class="primary" data-open>继续独立复验</button>';
     } else {
-      actions.innerHTML = '<p>此待办暂不可启动，请查看实战状态。</p><button class="lite" data-open>查看实战</button>';
+      actions.innerHTML = '<p>暂时无法开始。</p><button class="lite" data-open>查看实战</button>';
     }
     const open = actions.querySelector("[data-open]");
     if (open) open.onclick = () => openProject(coach, item.project, back);
@@ -231,7 +231,7 @@ function renderProject(coach, data, back) {
     <h3>${esc(p.spec.title)}</h3><p>${esc(p.spec.scenario)}</p>
     <p>${esc(p.spec.deliverable)} · ${p.spec.minutes} 分钟 · ${esc(projectStatus(p))}</p>
     <details><summary>冻结的练习标准</summary><ol>${p.spec.criteria.map(c => `<li>${esc(c.text)}</li>`).join("")}</ol></details>
-    ${!p.valid || p.status === "archived" ? "<p>历史作品仍可查看。此实战不能继续提交。</p>" : ""}
+    ${!p.valid || p.status === "archived" ? "<p>已停止接收提交。</p>" : ""}
     ${(p.prerequisites || []).map(k => mapPrerequisiteLink(coach, k, data.revision)).join("")}
     <h3>原稿与复验</h3><div data-rows></div>
     <div data-actions></div><div data-recovery></div>`);
@@ -262,13 +262,13 @@ function renderProject(coach, data, back) {
   } else {
   if (p.transfer_state === "needs_question") {
     const b = document.createElement("button");
-    b.className = "primary"; b.textContent = "为已达标原稿准备复验题"; actions.append(b);
+    b.className = "primary"; b.textContent = "准备复验题"; actions.append(b);
     b.onclick = () => projectWrite(coach, data, { action: "prepare_transfer", parent: main.id }, back, el);
   } else if (p.transfer_state === "ready" && p.transfer && main?.id === p.transfer.parent) {
     actions.insertAdjacentHTML("beforeend", `<h3>换情境复验</h3><p>${esc(p.transfer.question)}</p>
-      <p>复验需独立作答，原情境达标记录会保留。</p><form data-transfer>
+      <p>请独立作答。原成绩保留。</p><form data-transfer>
       <textarea aria-label="复验作答" maxlength="12000" required></textarea>
-      <label><input type="checkbox" data-transfer-help>这次使用了帮助</label><p data-help-note hidden>有帮助的尝试不能作为独立复验。保留草稿，准备好后再独立作答。</p>
+      <label><input type="checkbox" data-transfer-help>这次使用了帮助</label><p data-help-note hidden>使用帮助后不能提交独立复验。</p>
       <button class="primary">提交独立复验</button></form>`);
     const form = actions.querySelector("[data-transfer]"), field = form.querySelector("textarea");
     const transferKey = portfolioDraftKey(coach, id, ["transfer", p.transfer.parent, p.transfer.question]);
@@ -580,7 +580,7 @@ async function openEvidence(coach, source, back = null) {
       '</h3><p>' + esc(evidenceStatus(row.reference.status)) + '</p>' +
       (ref && row.reference.quotable === true ? '<section class="portfolioMark"><b>当前授权依据</b><p>' +
         esc(ref.excerpt || "") + '</p></section>' :
-        "<p>此原作不能作为当前教学依据或改善证明。可主动查看历史原作。</p>") +
+        "<p>这份原作不再作为学习依据。</p>") +
       '<button class="lite" data-original>查看历史原作</button><div data-raw></div>' +
       '<h3>分项点评</h3><div data-criteria></div><div data-change></div>' +
       '<button class="lite" data-whole>更正或撤回整份依据</button>';
@@ -589,7 +589,7 @@ async function openEvidence(coach, source, back = null) {
       const raw = el.querySelector("[data-raw]");
       raw.innerHTML = '<section class="portfolioMark"><b>历史原作</b>' +
         '<p class="portfolioText">' + esc(row.response || row.media?.transcript ||
-          (row.responses || []).join("\n") || "未保存文字原作") + '</p><p>此处仅供回看原始记录。</p>' +
+          (row.responses || []).join("\n") || "未保存文字原作") + '</p>' +
         (row.media ? '<button class="lite" data-raw-file>打开历史附件</button><div data-file-preview></div>' : "") + '</section>';
       const file = raw.querySelector("[data-raw-file]");
       if (file) file.onclick = () => evidenceRawFile(coach, source, row.media.name, file);
@@ -611,7 +611,7 @@ async function openEvidence(coach, source, back = null) {
           if (!section.isConnected) return;
           section.querySelector("[data-part-result]").textContent = part?.mark
             ? "保留的判断：" + part.mark.title + " · " + part.mark.result
-            : part && row.reference.quotable ? "此项可用，原文见当前授权依据。" : "此项不可引用。";
+            : part && row.reference.quotable ? "原文见当前授权依据。" : "此项不可引用。";
         } catch { if (section.isConnected) section.querySelector("[data-part-result]").textContent = "权限已变化，请重新读取。"; }
         finally { check.disabled = false; }
       };

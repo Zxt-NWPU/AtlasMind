@@ -32,12 +32,12 @@ function editRoutine(index = -1, proposal = false) {
     coach.routine || { clock: "20:00", days: [1, 3, 5], minutes: 10 };
   closeSheet();
   sheet(
-    "约好练习时间",
+    "私教来信",
     `<form id="setRoutine" class="rhythmForm">
- <div class="whoWrites">${portraitOf(coach, 44)}<strong>${esc(coach.name)}</strong><input type="time" name="clock" aria-label="北京时间" required value="${config.clock}"></div>
+ <div class="whoWrites">${portraitOf(coach, 44)}<strong>${esc(coach.name)}</strong></div>
+ <label class="routineClock"><span>北京时间</span><input type="time" name="clock" aria-label="北京时间" required value="${config.clock}"></label>
  <fieldset><legend>每周</legend><div class="pickDays">${Array.from(weekNames, (d, i) => `<label><input type="checkbox" name="weekday" value="${i + 1}" ${config.days.includes(i + 1) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></fieldset>
  <fieldset><legend>每次练习</legend><div class="pickDays">${[5, 10, 20, 30].map((n) => `<label><input type="radio" name="minutes" value="${n}" ${n === config.minutes ? "checked" : ""}><span>${n} 分钟</span></label>`).join("")}</div></fieldset>
- <p>按北京时间发到私教会话</p>
  <button class="primary">${coach.routine ? "保存约定" : "确认约定"}</button>
  ${coach.routine ? '<button class="quiet" type="button" id="cancelMail">停止来信</button>' : ""}</form>`,
   );
@@ -105,15 +105,16 @@ function renderRecall(data, id, origin) {
     <button data-source="${esc(r.source || "")}">${r.tries} 次练习 ${icon("next", 14)}</button>
     ${(r.gaps || []).map(g => `<button class="gapLine" data-source="${esc(g.source || "")}">${esc(g.title)} · 待巩固${g.count > 1 ? " × " + g.count : ""}</button>`).join("")}
     ${(r.resolved || []).map(t => `<div class="pastWin">${icon("ok", 16)}${esc(t)}</div>`).join("")}</section>`).join("");
-  sheet("学习记忆", `<div class="recallContent"><p><b>${esc(data.name)}</b> · 仅此私教</p>
-    ${origin === "me" ? '<button type="button" id="otherRecall">切换私教</button>' : ""}
+  const canSwitch = origin === "me" && account.coaches.length > 1;
+  sheet("学习记忆", `<div class="recallContent">
+    <div class="recallWho">${portraitOf(data,44)}<b>${esc(data.name)}</b>
+      ${canSwitch ? `<button type="button" id="otherRecall" aria-label="切换私教">${icon("refresh",18)}切换私教</button>` : ""}</div>
     <form id="stay" class="rhythmForm">
     <textarea maxlength="360" aria-label="希望私教记住" placeholder="希望这位私教记住什么？">${esc(data.remember || "")}</textarea>
-    <div class="saveRecall">${data.remember ? '<button type="button" id="dropRecall">忘掉这段</button>' : ""}<button class="primary">记住</button></div>
+    <div class="saveRecall">${data.remember ? '<button type="button" id="dropRecall">忘掉这段</button>' : ""}<button class="primary">${icon("ok",18)}记住</button></div>
     <div id="recallConfirm" hidden><p>清除 ${esc(data.name)} 的这段记忆？对话、作品和练习记录将保留。</p>
     <button type="button" id="cancelRecall">取消</button><button type="button" id="confirmRecall">确认清除</button></div>
-    <div id="recallError" role="alert"></div></form><h3>练习记录</h3>
-    ${past || "<p>暂无记录</p>"}</div>`);
+    <div id="recallError" role="alert"></div></form>${past ? `<h3>练习记录</h3>${past}` : ""}</div>`);
   const form = $("#stay"), panel = $(".sheet"), v = view;
   const switcher = $("#otherRecall");
   if (switcher) switcher.onclick = memoryCoaches;

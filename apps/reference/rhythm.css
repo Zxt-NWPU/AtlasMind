@@ -1489,3 +1489,68 @@ nav .hasLetter:after {
   background: #e9f4ee;
   box-shadow: 0 3px 12px rgba(34, 104, 81, 0.1);
 }
+
+
+/* ui-0387: one indicator moves between the real form inputs. */
+#app .atlasSheet .radioRail {
+  position:relative;isolation:isolate;display:flex;gap:0;min-height:50px;
+  background:var(--mist);border-radius:27px;align-items:stretch
+}
+#app .atlasSheet .radioRail label {
+  flex:1 1 0;min-width:0;display:grid;place-items:center;position:relative;color:var(--ink);cursor:pointer
+}
+#app .atlasSheet .radioRail label input {inset:0;width:100%;height:100%;margin:0}
+#app .atlasSheet .radioRail label span {
+  width:100%;height:100%;min-width:0;font-size:1rem;line-height:1.3;
+  color:#33425c;background:transparent;border:0;white-space:normal;text-align:center;border-radius:24px
+}
+#app .atlasSheet .radioRail label input:checked+span {background:transparent;color:#2c45b3;font-weight:700}
+#app .radioRail .railMark {
+  position:absolute;pointer-events:none;z-index:-1;top:4px;bottom:4px;
+  background:white;box-shadow:0 2px 6px #13234f20;border-radius:24px
+}
+#app .atlasSheet .pickDays:not(.radioRail) {gap:5px}
+#app .atlasSheet .pickDays:not(.radioRail) label {cursor:pointer;min-width:0}
+#app .atlasSheet .pickDays:not(.radioRail) span {
+  background:var(--mist);color:var(--ink);border-radius:22px;min-height:44px
+}
+#app .atlasSheet .pickDays:not(.radioRail) input:checked+span {background:var(--iris);color:white}
+#app .atlasSheet :is(.pickDays,.daysInput) input:focus-visible+span {outline:2px solid var(--iris);outline-offset:1px}
+#app .atlasSheet .routineClock {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  font-weight:550;font-size:1rem;color:var(--ink)
+}
+#app .atlasSheet .routineClock input {color:var(--ink);font-size:1.15rem;background:var(--mist);border-radius:16px;padding:9px 13px}
+#app .atlasSheet :is(.prefForm,#stay,#setRoutine) button.primary {min-height:50px;border-radius:26px}
+#app .atlasSheet :is(.prefForm,#stay) textarea {
+  color:var(--ink);background:var(--mist);border-radius:18px;padding:16px;
+  min-height:108px;line-height:1.55;border:1px solid transparent
+}
+#app .atlasSheet :is(.prefForm,#stay) textarea:focus-visible {
+  background:white;border-color:var(--iris);outline:3px solid #4664cd19
+}
+#app .atlasSheet .recallWho, #app .atlasSheet .whoWrites {
+  display:flex;gap:12px;align-items:center;min-width:0;flex-wrap:wrap;margin-bottom:4px
+}
+#app .atlasSheet .recallWho {margin-bottom:16px}
+#app .atlasSheet .recallWho b, #app .atlasSheet .whoWrites strong {
+  font-size:1.12rem;color:var(--ink);flex:1;min-width:3em;overflow-wrap:anywhere
+}
+#app .recallContent #otherRecall,#app #stay .saveRecall button {
+  display:flex;align-items:center;justify-content:center;gap:7px;font-size:1rem;min-height:44px;
+  border-radius:24px;padding:8px 15px
+}
+#app .recallContent #otherRecall {background:var(--mist);color:var(--ink)}
+#app .atlasSheet .coachPick {color:var(--ink);min-height:70px;gap:13px}
+#app .atlasSheet .coachPick strong {font-size:1.06rem}
+#app .atlasSheet .coachPick :is(span:not(.av),strong span) {color:#404b61;font-size:1rem}
+#app .atlasSheet .coachPick>svg:last-child {color:#687189}
+#app .atlasSheet .recallContent .saveRecall {justify-content:space-between;gap:8px}
+#app .atlasSheet .recallContent .saveRecall button.primary {width:auto;flex:1}
+#app .atlasSheet .recallContent .saveRecall #dropRecall {background:#fff0f1;color:#aa203a}
+@media (prefers-reduced-motion:no-preference) {
+  #app .pickDays:not(.radioRail) label span {transition:background .26s,color .26s,scale .24s var(--spring)}
+  #app .pickDays:not(.radioRail) label:active span {scale:.87}
+  #app .atlasSheet :is(.prefForm,#stay) textarea {transition:background .22s,border-color .22s}
+  #app .radioRail label span {transition:color .23s}
+}

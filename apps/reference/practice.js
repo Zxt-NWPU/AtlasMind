@@ -221,9 +221,9 @@ function nodeLesson(id) {
   const hasSources = !!ctx.scope && materialHistory.some(r => r.scope === ctx.scope && r.sources?.length);
   sheet(esc(n.title), `<div class="nodeDetailBody">
     <p class="ndStatus">${esc(status)}${Number.isFinite(l?.minutes) ? " · " + l.minutes + " 分钟" : ""}${!l ? " · 暂无练法" : ""}${status === "待解锁" && missing.length ? " · 缺 " + missing.length + " 项先修" : ""}</p>
-    ${l?.objective ? `<p class="ndGoal">${esc(l.objective)}</p>` : ""}
+    ${l?.objective && l.objective.trim() !== n.title.trim() ? `<p class="ndGoal">${esc(l.objective)}</p>` : ""}
     ${!ctx.scope ? '<p class="ndMuted">版本范围未确认</p>' : ""}
-    ${s.exercise && s.exercise.node !== id ? '<p class="ndMuted">手上的原题尚未结束</p>' : ""}
+    ${s.exercise && s.exercise.node !== id ? '<p class="ndMuted">另有练习进行中</p>' : ""}
     ${nodeDetailButton(action, label, key, true)}
     ${nodeReadings(id)}
     ${ctx.scope ? `<details class="nodeRecent"><summary>最近复测</summary><div class="nodeRecentBody"></div></details>` : ""}
@@ -788,7 +788,7 @@ async function deck(key, guide) {
     : guideBy(guide);
   if (!panel.isConnected) return;
   const cards = (state.plan?.nodes || []).filter((n) => n.lesson);
-  if (!cards.length) return toast("这条路线还没有练习详情，请先在地图里补全");
+  if (!cards.length) return toast("请先在地图补全练习");
   let i = 0,
     flipped = false;
   function render() {
@@ -845,7 +845,7 @@ async function loadNodeRecent(ctx, details) {
             </details>` : ""}
       </div>`).join("")}
       <button type="button" class="ndRow" data-reading-turn="${esc(item.turn_id)}">查看原消息 ${icon("next",17)}</button>
-    </article>`).join("") || "<p>暂无当前节点的复测读数</p>";
+    </article>`).join("") || "<p>暂无复测记录</p>";
     body.querySelectorAll("[data-reading-turn]").forEach(b => b.onclick = () => {
       if (!here()) return;
       const i = s.history.findIndex(r => r.id === b.dataset.readingTurn && r.focus === ctx.id && r.scope === ctx.scope);
@@ -904,7 +904,7 @@ function nodeReadings(id) {
   if (!rows.length) return !s.pending ? `<section class="nodeReadings" aria-label="节点资料">
     <button type="button" class="ndRow" onclick="findMaterials('${id}')">${icon("globe",18)}找学习资料</button></section>` : "";
   const link = (r) => {
-    const label = esc(r.title) + " · " + esc(r.host);
+    const label = esc(r.title) + " · " + esc(r.host || new URL(r.url).hostname);
     return `<a href="${esc(nodeResourceUrl(r))}" target="_blank" rel="noopener noreferrer" aria-label="${label}（在新窗口打开）"><span><b>${esc(r.title)}</b><span>${esc(r.host || new URL(r.url).hostname)}</span></span>${icon("external", 19)}</a>`;
   };
   const hasTask = rows.some((r) => r.focus);

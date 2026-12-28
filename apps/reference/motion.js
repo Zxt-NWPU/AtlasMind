@@ -81,8 +81,35 @@ const atlasMotion = (() => {
     area.addEventListener("lostpointercapture",e=>{if(e.target===area)finish(e,true);});
     area.addEventListener("pointerleave",e=>{if (start && !start.drag && e.pointerType==="mouse") start=null;});
   }
+  // DawnUI ui-0387. Required Notice: Copyright 2026 清晨方白晓
+  // (Fang Baixiao in the morning) · PolyForm Noncommercial 1.0.0 · DawnUI-LICENSE.txt
+  function radioRail(group){
+    const options=[...group.querySelectorAll('input[type="radio"]')];
+    if(!options.length) return;
+    const mark=document.createElement("i");
+    mark.ariaHidden="true";
+    mark.className="railMark";
+    let prev=-1;
+    function place(){
+      const next=options.findIndex(r=>r.checked);
+      mark.hidden=next<0;
+      if(next<0)return;
+      const right=next>prev;
+      const lead=right?"right":"left",trail=right?"left":"right";
+      mark.style.transition=prev<0 || reduce.matches ? "none" :
+        `${lead} .24s cubic-bezier(.5,0,.2,1), ${trail} .39s var(--spring) .055s`;
+      mark.style.left=`calc(${next*100/options.length}% + 3px)`;
+      mark.style.right=`calc(${(options.length-next-1)*100/options.length}% + 3px)`;
+      prev=next;
+    }
+    group.classList.add("radioRail");
+    group.prepend(mark);
+    group.addEventListener("change",place);
+    place();
+  }
   function drawer(layer) {
     Island.bindSheet(layer);
+    layer.querySelectorAll(".prefForm .daysInput,#setRoutine .pickDays").forEach(radioRail);
     const panel=layer.querySelector(".panel"),back=panel.querySelector(".ic");
     const grip=document.createElement("div");
     grip.className="sheetGrip";

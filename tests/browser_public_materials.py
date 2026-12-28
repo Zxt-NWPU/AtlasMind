@@ -93,14 +93,14 @@ def check(page, base):
         rendered = facts.inner_text()
         if kind == "recording":
             assert "3 个点标签" in rendered and "第 1 点 → 第 2 点" in rendered
-            assert "第 2 点 → 第 3 点" in rendered and "不代表已分析录音" in rendered
+            assert "第 2 点 → 第 3 点" in rendered and "未分析录音或演奏" in rendered
         elif kind == "meter":
             assert "已核对 1 小节" in rendered and "跳过 1 小节" in rendered
             assert "预期 4，记录 3/2" in rendered
             assert "弱起" in rendered and "错误" not in rendered
         else:
             assert "第 2 条与第 1 条 DOI 相同" in rendered and "第 3 条缺少 DOI" in rendered
-            assert "没有合并或删除" in rendered
+            assert "原条目未合并或删除" in rendered
             assert "10.7777" not in rendered
         facts.scroll_into_view_if_needed()
         page.screenshot(path=str(output / f"{kind}-390.png"), animations="disabled")

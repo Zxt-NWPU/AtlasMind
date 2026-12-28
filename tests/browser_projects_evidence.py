@@ -132,7 +132,7 @@ def run(page):
     page.on("pageerror", lambda err: errors.append(str(err)))
 
     def offer():
-        page.get_by_role("button", name="查看此消息的实战提议").click()
+        page.get_by_role("button", name="查看实战提议").click()
         expect(page.get_by_role("dialog", name="实战提议")).to_be_visible()
 
     offer()
@@ -204,7 +204,7 @@ def run(page):
         route.abort()
     page.route("**/projects/" + project, lose_response)
     page.get_by_role("button", name="提交作品").click()
-    expect(page.get_by_role("button", name="为已达标原稿准备复验题")).to_be_visible()
+    expect(page.get_by_role("button", name="准备复验题")).to_be_visible()
     page.unroute("**/projects/" + project, lose_response)
     data = get(url).json()
     original = data["project"]["submissions"][-1]["id"]
@@ -309,7 +309,7 @@ def run(page):
     change_scope()
     page.get_by_role("dialog", name="实战详情").get_by_role("button", name="返回来源").click()
     page.get_by_role("button", name="查看已开始的实战").click()
-    expect(page.get_by_text("历史作品仍可查看。此实战不能继续提交。")).to_be_visible()
+    expect(page.get_by_text("已停止接收提交。")).to_be_visible()
     assert not page.get_by_role("button", name="提交作品").count()
     page.get_by_role("button", name="归档实战").click()
     page.get_by_role("button", name="确认归档").click()

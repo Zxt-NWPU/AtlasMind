@@ -1046,9 +1046,9 @@ async function openPreferenceScopes() {
     account.profile = profile.profile;
     closeSheet();
     sheet("学习偏好", `<section><h3>全局偏好</h3><p>${esc(profile.profile.preference || "尚未填写")}</p>
-      <button class="choice" id="editGlobalPref">编辑全局偏好</button></section>
+      <button class="choice" id="editGlobalPref">${icon("pen",18)}编辑全局偏好</button></section>
       <section><h3>${esc(state.name)}的偏好</h3><p>${esc(state.personal || "继承全局偏好")}</p>
-      <button class="choice" id="editCoachPref">用对话调整</button>
+      <button class="choice" id="editCoachPref">${icon("chat",18)}用对话调整</button>
       ${state.personal ? '<button class="choice" id="inheritPref">恢复全局偏好</button>' : ""}</section>`);
     $("#editGlobalPref").onclick = () => editGlobalPreference(profile.profile, coach);
     $("#editCoachPref").onclick = () => { closeSheet(); seedDraft("我希望你以后这样带我："); };
@@ -1068,7 +1068,7 @@ async function openPreferenceScopes() {
   }
 }
 function editGlobalPreference(profile, coach) {
-  closeSheet(); sheet("全局偏好", `<form id="globalPrefForm"><label>适用于继承全局偏好的私教
+  closeSheet(); sheet("全局偏好", `<form id="globalPrefForm"><label>仅影响未单独设置的私教
     <textarea maxlength="100" class="answer">${esc(profile.preference || "")}</textarea></label>
     <p role="alert"></p><button class="primary">保存</button></form>`);
   const form = $("#globalPrefForm"), owner = token, v = view;

@@ -503,6 +503,7 @@ def run(page):
     page.locator("#pref").fill("先示范，再让我自己练。每次只练一个动作。")
     hit("保存")
     page.locator(".sheet").wait_for(state="detached")
+    assert page.locator("[data-weekly]").inner_text() == "3 天"
     page.locator(".prefNote").click()
     assert page.locator("#pref").input_value() == "先示范，再让我自己练。每次只练一个动作。"
     page.locator(".sheet .ic").first.click()

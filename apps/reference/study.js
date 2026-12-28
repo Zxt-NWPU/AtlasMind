@@ -161,10 +161,10 @@ function studyDraw(ctx, state, message = "") {
     ${lesson ? `<p>小课 · ${esc(status[lesson.status] || "状态待确认")}</p>` : ""}
     ${active ? `<p><b>本次标准</b> ${esc(lesson.standard || "")}</p>
       <p>${esc(lesson.prompt || x?.prompt || "")}</p>
-      <small>已答 ${Number(lesson.turns) || 0} 步${lesson.hint_level ? ` · 提示 ${Number(lesson.hint_level)} 级` : ""}</small>
+      <div class="lessonCount">已答 ${Number(lesson.turns) || 0} 步${lesson.hint_level ? ` · 提示 ${Number(lesson.hint_level)} 级` : ""}</div>
       <div class="studyActions">${(lesson.actions || []).filter(a => labels[a]).map(a =>
         `<button type="button" class="${a === "resume" ? "primary" : "lite"}" data-action="${a}">${labels[a]}</button>`).join("")}</div>` : ""}
-    ${canStart ? `<p>${esc(x.title || "当前原题")}</p><fieldset><legend>选择这次只练的一项标准</legend>
+    ${canStart ? `<p>${esc(x.title || "当前原题")}</p><fieldset><legend>本次练习标准</legend>
       ${x.criteria.map((c, i) => `<label><input type="radio" name="studyCriterion" value="${i}" ${i === 0 ? "checked" : ""}> <span>${esc(c)}</span></label>`).join("")}</fieldset>
       <button type="button" class="primary" data-action="start">开始小课</button>` : ""}
     ${lesson?.status === "stale" ? "<p>原题、路线或依据已变化，请重新选择。</p>" : ""}

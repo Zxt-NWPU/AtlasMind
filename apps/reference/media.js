@@ -141,7 +141,7 @@ function materialFacts(file) {
     title = "查看点标签核对";
     body = `<p>${count(report.points)} 个点标签；最短间隔 ${number(report.shortest_ms)} 毫秒，最长间隔 ${number(report.longest_ms)} 毫秒。</p>` +
       positions(report.longest_pairs, row => `最长间隔：第 ${count(row.from_point)} 点 → 第 ${count(row.to_point)} 点`) +
-      truncated(report.longest_truncated) + "<p>此结果来自点标签时间，不代表已分析录音或演奏表现。</p>";
+      truncated(report.longest_truncated) + "<p>仅分析时间标记，未分析录音或演奏。</p>";
   } else if (report.kind === "meter") {
     title = "查看小节时值核对";
     body = `<p>已核对 ${count(report.checked)} 小节；跳过 ${count(report.skipped)} 小节；时值差异 ${count(report.differences)} 处。时值单位为四分音符。</p>` +
@@ -157,7 +157,7 @@ function materialFacts(file) {
       positions(report.missing_examples, row => `第 ${count(row.index)} 条缺少 DOI`) +
       truncated(report.missing_examples_truncated) +
       positions(report.invalid_examples, row => `第 ${count(row.index)} 条 DOI 格式待核对`) +
-      truncated(report.invalid_examples_truncated) + "<p>请核对版本与出版信息；没有合并或删除原条目。</p>";
+      truncated(report.invalid_examples_truncated) + "<p>原条目未合并或删除。</p>";
   } else return "";
   return `<details class="materialFacts" data-material-kind="${esc(report.kind)}"><summary>${title}</summary>${body}</details>`;
 }
