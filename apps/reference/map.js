@@ -270,6 +270,17 @@ function mapSyncUrl() {
   history.replaceState({ ...(history.state || {}), ...(mapOrigin.pushed ? { atlasMap: mapOrigin.urlKey } : {}) },
     "", mapUrl(cid, mapFocus, s.scopes[mapFocus]));
 }
+// A retained plan can still describe nodes no longer on the active route.
+function mapRefreshTarget(state, key) {
+  const ids = new Set(state.plan?.nodes?.map(n => n.id));
+  const route = state.route?.filter(id => ids.has(id)) || [];
+  return route.includes(key) ? key : route.includes(state.current) ? state.current : route.at(-1);
+}
+function mapRefreshMode(target) {
+  if (mapMode === "trace" && (!node(traceGoal) || !s.route.includes(traceGoal) ||
+      !tracedRoute().includes(target))) return "near";
+  return mapMode;
+}
 // Actions that leave the map must use the same route and exercise that were
 // shown. A changed route is displayed first and requires another explicit click.
 async function mapActionReady(key) {
@@ -286,12 +297,12 @@ async function mapActionReady(key) {
     const fresh = await api("coaches/" + encodeURIComponent(coach));
     if (mapOrigin !== origin || origin.checking !== check || who !== token || v !== view ||
         cid !== coach || mapSelectionSerial !== selection || mapFocus !== focus) return false;
-    const exists = fresh.plan?.nodes?.some(n => n.id === key) && fresh.route?.includes(key);
-    if (!exists || fresh.revision !== revision || (scope && fresh.scopes?.[key] !== scope)) {
+    const target = mapRefreshTarget(fresh, key);
+    if (target !== key || fresh.revision !== revision || (scope && fresh.scopes?.[key] !== scope)) {
+      const snapshot = target === key ? mapCaptureViewport?.() : null;
       s = fresh;
       closeSheet();
-      const focus = exists ? key : fresh.current || fresh.route?.at(-1);
-      if (focus && fresh.plan) mapView(focus);
+      if (target) mapView(target, mapRefreshMode(target), false, snapshot);
       else mapBack();
       toast("路线已变化，请核对地图后再操作");
       return false;
@@ -456,21 +467,20 @@ async function mapReturnToMap(fromHistory = false) {
     if (fromHistory) mapOrigin.pushed = false;
     if (mapOrigin.cid === entry.coach) mapOrigin.latest = fresh;
     s = fresh; cid = entry.coach; view++;
-    const keptFocus = node(entry.focus) ? entry.focus : null;
-    const target = keptFocus || (node(fresh.current) ? fresh.current : fresh.route?.at(-1));
+    const target = mapRefreshTarget(fresh, entry.focus);
+    const keptFocus = target === entry.focus;
     history.replaceState({ ...(history.state || {}), ...(mapOrigin.pushed ? { atlasMap: mapOrigin.urlKey } : {}) },
       "", target ? mapUrl(cid, target, fresh.scopes?.[target]) : mapOrigin.url || "/");
     mapFocus = entry.focus; mapMode = entry.mode; traceGoal = entry.trace;
     ({ scaleBy, fitMap, mapReveal } = entry.viewport);
-    if (fresh.revision !== entry.state.revision) {
-      const focus = keptFocus || target;
-      if (!focus || !fresh.plan) { mapBack(); return true; }
+    if (fresh.revision !== entry.state.revision || !keptFocus) {
+      if (!target) { mapBack(); return true; }
       closeSheet();
-      const mode = entry.mode === "trace" && !node(entry.trace) ? "near" : entry.mode;
-      mapView(focus, mode, false, keptFocus ? entry.viewport?.snapshot : null);
+      const mode = mapRefreshMode(target);
+      mapView(target, mode, false, keptFocus ? entry.viewport?.snapshot : null);
       if (!keptFocus) toast("原选节点已移除，已定位到当前学习节点。");
       else toast("地图已更新，请核对当前节点");
-      if (mode === "list") {
+      if (mode === "list" && keptFocus) {
         const oldTimeline = entry.scroll.find(([el]) => el?.classList?.contains("timeline"));
         const timeline = $(".mapScreen .timeline");
         if (oldTimeline && timeline) {

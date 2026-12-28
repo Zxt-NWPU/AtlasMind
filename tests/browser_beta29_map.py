@@ -2,20 +2,19 @@
 
 import json
 import os
-from pathlib import Path
 import socket
 import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 import uvicorn
-from playwright.sync_api import sync_playwright
-
 from atlas import model
 from atlas.api import db
 from atlas.web import app
 from browser_map import seed as seed_maps
+from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/mobile/beta29-map"
@@ -88,8 +87,8 @@ def ask_and_return_after(page, change, returned_text, expected_scale=None):
         page.get_by_text(returned_text, exact=False).first.wait_for()
 
 
-def run(base, capture_stale=False, capture_version=False):
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+def run(base, evidence, capture_stale=False, capture_version=False):
+    evidence.mkdir(parents=True, exist_ok=True)
     MODEL_CALLS.clear()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--mute-audio"])
@@ -169,13 +168,13 @@ def run(base, capture_stale=False, capture_version=False):
         page.locator('.orbit[data-node="n1"]').click()
         page.wait_for_function("mapFocus === 'n1'")
         if capture_stale:
-            page.screenshot(path=str(EVIDENCE / "before-stale-action.png"), animations="disabled")
+            page.screenshot(path=str(evidence / "before-stale-action.png"), animations="disabled")
         fresh_check = page.evaluate("async () => await mapActionReady('n1')")
         assert fresh_check is True, "a new selection must be allowed to validate while the old response is pending"
         page.evaluate("window.__releaseMapRead()")
         page.wait_for_timeout(400)
-        if not capture_stale:
-            page.screenshot(path=str(EVIDENCE / "after-stale-action.png"), animations="disabled")
+        if capture_stale:
+            page.screenshot(path=str(evidence / "after-stale-action.png"), animations="disabled")
         assert page.locator(".atlasMap").count() == 1, "late action left the map"
         assert page.evaluate("mapFocus === 'n1' && s.current === 'n1'")
         assert not writes, writes
@@ -196,7 +195,7 @@ def run(base, capture_stale=False, capture_version=False):
         page.locator(".dockFold").click()
         assert page.locator(".dockFold").get_attribute("aria-expanded") == "false"
         if capture_version:
-            page.screenshot(path=str(EVIDENCE / "before-version-return.png"), animations="disabled")
+            page.screenshot(path=str(evidence / "before-version-return.png"), animations="disabled")
         ask_and_return_after(page, lambda: mutate_state("map12", lambda state: next(
             item for item in state["plan"]["nodes"] if item["id"] == "n2"
         ).update(title="标题已更新 · 节点 ID 保持不变")), "标题已更新", before_zoom)
@@ -214,8 +213,8 @@ def run(base, capture_stale=False, capture_version=False):
         assert abs(after_anchor["screenX"] - before_anchor["screenX"]) <= 2, (before_anchor, after_anchor)
         assert abs(after_anchor["screenY"] - before_anchor["screenY"]) <= 2, (before_anchor, after_anchor)
         assert page.locator(".dockFold").get_attribute("aria-expanded") == "true"
-        if not capture_version:
-            page.screenshot(path=str(EVIDENCE / "after-version-return.png"), animations="disabled")
+        if capture_version:
+            page.screenshot(path=str(evidence / "after-version-return.png"), animations="disabled")
 
         # A folded panel stays folded across an unchanged-version action return.
         page.locator(".dockFold").click()
@@ -236,6 +235,21 @@ def run(base, capture_stale=False, capture_version=False):
         assert "待解锁" in page.locator(".mapDock [data-status]").inner_text()
         prereq_zoom = page.evaluate("new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.surface')).transform).a")
         assert abs(prereq_zoom - after_zoom) < 0.02, (after_zoom, prereq_zoom)
+
+        # A version first observed by an explicit action must refresh in place.
+        original = page.evaluate("mapCaptureViewport()")
+        assert page.evaluate("mapMode === 'all'") and original["scale"] > 1.5
+        mutate_state("map12", lambda state: next(
+            item for item in state["plan"]["nodes"] if item["id"] == "n2"
+        ).update(title="操作时改名"))
+        page.get_by_label("就此节点提问", exact=True).click()
+        page.locator(".mapDock h3").filter(has_text="操作时改名").wait_for()
+        refreshed = page.evaluate("mapCaptureViewport()")
+        assert page.evaluate("mapMode === 'all' && mapFocus === 'n2' && s.current === 'n1'")
+        assert refreshed["node"] == "n2" and abs(refreshed["scale"] - original["scale"]) < .02
+        for axis in ("screenX", "screenY"):
+            assert abs(refreshed[axis] - original[axis]) <= 2, (original, refreshed)
+        assert not page.locator("#text").count() and not writes and not MODEL_CALLS
 
         # A removed selected node is not substituted by a similarly named node.
         page.get_by_label("搜索节点", exact=True).fill("节点11")
@@ -276,6 +290,22 @@ def run(base, capture_stale=False, capture_version=False):
         assert page.evaluate("cid === 'mapTwin' && mapFocus === 'x1' && s.current === 'x1'")
         assert page.evaluate("node('x1').title") == map12_n1_title
         assert "coach=mapTwin" in page.url and "node=x1" in page.url
+
+        # A route-only removal leaves the plan and scope intact. Neither can
+        # authorize the old selection, even when it was also the trace goal.
+        page.get_by_label("搜索节点", exact=True).fill("节点11")
+        page.locator('.mapMatches button[data-node="x11"]').click()
+        page.get_by_label("追踪先修", exact=True).click()
+        assert page.evaluate("mapMode === 'trace' && mapFocus === 'x11'")
+        ask_and_return_after(page, lambda: mutate_state(
+            "mapTwin", lambda state: state["route"].remove("x11")
+        ), "原选节点已移除")
+        assert page.evaluate("!!node('x11') && !!s.scopes.x11 && !s.route.includes('x11')")
+        assert page.evaluate("mapFocus === 'x1' && s.current === 'x1' && mapMode === 'near'")
+        assert page.locator(".orbit.selected").get_attribute("data-node") == "x1"
+        assert page.evaluate("new URLSearchParams(location.hash.slice(5)).get('node')") == "x1"
+        assert page.evaluate("mapCaptureViewport().node") == "x1"
+        assert not page.locator(".nodeDetailSheet").count() and not writes and not MODEL_CALLS
         page.goto(base + "/")
         page.locator(".inbox").wait_for()
 
@@ -292,8 +322,7 @@ def run(base, capture_stale=False, capture_version=False):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         assert not writes and not MODEL_CALLS
         assert not errors, errors
-        EVIDENCE.mkdir(parents=True, exist_ok=True)
-        (EVIDENCE / "layout-results.json").write_text(
+        (evidence / "layout-results.json").write_text(
             json.dumps(layout_evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
         context.close()
@@ -312,10 +341,13 @@ if __name__ == "__main__":
             assert thread.is_alive()
             time.sleep(.05)
         try:
+            stale = "--capture-stale" in sys.argv
+            version = "--capture-version" in sys.argv
             run(
                 f"http://127.0.0.1:{sock.getsockname()[1]}",
-                capture_stale="--capture-stale" in sys.argv,
-                capture_version="--capture-version" in sys.argv,
+                EVIDENCE if stale or version else Path(temp) / "evidence",
+                capture_stale=stale,
+                capture_version=version,
             )
         finally:
             server.should_exit = True
