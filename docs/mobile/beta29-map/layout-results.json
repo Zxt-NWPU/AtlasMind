@@ -1,0 +1,26 @@
+[
+  {
+    "count": 1,
+    "nodes": 1,
+    "selected": "n0",
+    "current": null,
+    "scrollWidth": 390,
+    "viewportWidth": 390
+  },
+  {
+    "count": 12,
+    "nodes": 12,
+    "selected": "n1",
+    "current": "n1",
+    "scrollWidth": 390,
+    "viewportWidth": 390
+  },
+  {
+    "count": 40,
+    "nodes": 40,
+    "selected": "n1",
+    "current": "n1",
+    "scrollWidth": 390,
+    "viewportWidth": 390
+  }
+]

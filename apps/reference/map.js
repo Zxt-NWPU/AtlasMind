@@ -275,12 +275,17 @@ function mapSyncUrl() {
 async function mapActionReady(key) {
   const origin = mapOrigin;
   if (!origin) return true;
-  if (origin.checking || busy || !node(key)) return false;
+  const focus = mapFocus;
+  const selection = mapSelectionSerial;
+  if (busy || !node(key) || focus !== key ||
+      (origin.checking && origin.checking.selection === selection)) return false;
   const who = token, v = view, coach = cid, revision = s.revision, scope = s.scopes?.[key];
-  origin.checking = true;
+  const check = { selection };
+  origin.checking = check;
   try {
     const fresh = await api("coaches/" + encodeURIComponent(coach));
-    if (mapOrigin !== origin || who !== token || v !== view || cid !== coach) return false;
+    if (mapOrigin !== origin || origin.checking !== check || who !== token || v !== view ||
+        cid !== coach || mapSelectionSerial !== selection || mapFocus !== focus) return false;
     const exists = fresh.plan?.nodes?.some(n => n.id === key) && fresh.route?.includes(key);
     if (!exists || fresh.revision !== revision || (scope && fresh.scopes?.[key] !== scope)) {
       s = fresh;
@@ -294,9 +299,11 @@ async function mapActionReady(key) {
     s = fresh;
     return true;
   } catch {
-    if (mapOrigin === origin && who === token && v === view) mapActionNotice(key);
+    if (mapOrigin === origin && origin.checking === check && who === token && v === view &&
+        cid === coach && mapSelectionSerial === selection && mapFocus === focus)
+      mapActionNotice(key);
     return false;
-  } finally { origin.checking = false; }
+  } finally { if (origin.checking === check) origin.checking = null; }
 }
 function mapRestoreSource(origin) {
   if (!origin || origin.owner !== token || origin.name !== account?.name) return;
@@ -383,7 +390,8 @@ function mapCommit() {
       .map(el => [el, el.scrollTop, el.scrollLeft]);
     const entry = { origin: mapOrigin, dom, coach: cid, owner: token,
       name: account?.name, view, state: s, focus: mapFocus, mode: mapMode, trace: traceGoal, scroll,
-      active: document.activeElement, viewport: { scaleBy, fitMap, mapReveal } };
+      active: document.activeElement,
+      viewport: { scaleBy, fitMap, mapReveal, snapshot: mapCaptureViewport?.() } };
     mapReturns.push(entry);
     // Some actions render chat and then an exercise synchronously. Capture the
     // final destination, so nested pages first execute their own back action.
@@ -448,17 +456,28 @@ async function mapReturnToMap(fromHistory = false) {
     if (fromHistory) mapOrigin.pushed = false;
     if (mapOrigin.cid === entry.coach) mapOrigin.latest = fresh;
     s = fresh; cid = entry.coach; view++;
+    const keptFocus = node(entry.focus) ? entry.focus : null;
+    const target = keptFocus || (node(fresh.current) ? fresh.current : fresh.route?.at(-1));
     history.replaceState({ ...(history.state || {}), ...(mapOrigin.pushed ? { atlasMap: mapOrigin.urlKey } : {}) },
-      "", mapUrl(cid, node(entry.focus) ? entry.focus : fresh.current || fresh.route.at(-1),
-        fresh.scopes?.[entry.focus]));
+      "", target ? mapUrl(cid, target, fresh.scopes?.[target]) : mapOrigin.url || "/");
     mapFocus = entry.focus; mapMode = entry.mode; traceGoal = entry.trace;
     ({ scaleBy, fitMap, mapReveal } = entry.viewport);
     if (fresh.revision !== entry.state.revision) {
-      const focus = node(entry.focus) ? entry.focus : fresh.current || fresh.route.at(-1);
+      const focus = keptFocus || target;
       if (!focus || !fresh.plan) { mapBack(); return true; }
       closeSheet();
-      mapView(focus, entry.mode === "trace" && !node(entry.trace) ? "near" : entry.mode);
-      toast("地图已更新，请核对当前节点");
+      const mode = entry.mode === "trace" && !node(entry.trace) ? "near" : entry.mode;
+      mapView(focus, mode, false, keptFocus ? entry.viewport?.snapshot : null);
+      if (!keptFocus) toast("原选节点已移除，已定位到当前学习节点。");
+      else toast("地图已更新，请核对当前节点");
+      if (mode === "list") {
+        const oldTimeline = entry.scroll.find(([el]) => el?.classList?.contains("timeline"));
+        const timeline = $(".mapScreen .timeline");
+        if (oldTimeline && timeline) {
+          timeline.scrollTop = oldTimeline[1];
+          timeline.scrollLeft = oldTimeline[2];
+        }
+      }
     } else {
       for (const [el, top, left] of entry.scroll) { el.scrollTop = top; el.scrollLeft = left; }
       if (entry.active?.isConnected) entry.active.focus({ preventScroll: true });
@@ -561,14 +580,15 @@ async function mapReadEntry(coach, key, revision, scope, button = null, current 
     const valid = exists && (scope
       ? fresh.scopes?.[key] === scope
       : fresh.revision === revision);
-    if (current && revision === null && exists)
+    if (current && revision === null && exists) {
+      if (!button) closeSheet();
       return mountMap(cid === coach && s?.revision === fresh.revision ? s : fresh, coach, key);
+    }
     if (!valid) {
       mapShowRecovery(button, "节点已变化", "节点版本已更新，原记录仍可查看。", [
         { label: "查看这位私教的当前地图", run: () => {
           if (who === token && v === view) void mapReadEntry(coach, null, null, null, button?.isConnected ? button : null, true);
         } },
-        { label: "关闭提示" },
       ]);
       return;
     }
@@ -849,7 +869,8 @@ function graphView(focus, all) {
       </svg>
     </button></div>`;
 }
-let mapFocus, mapMode = "near", scaleBy, fitMap, mapReveal;
+let mapFocus, mapMode = "near", scaleBy, fitMap, mapReveal, mapCaptureViewport;
+let mapSelectionSerial = 0;
 function animateMapPreview(direction = 0) {
   if (mapStill()) return;
   $(".mapDockText")?.animate(
@@ -865,6 +886,7 @@ function mapSelect(id) {
   if (!selected) return mapView(id, "near", true);
   const direction = Math.sign(s.route.indexOf(id)-s.route.indexOf(mapFocus));
   const changed = mapFocus !== id;
+  if (changed) mapSelectionSerial++;
   mapFocus = id;
   for (const el of items) {
     const active = el === selected;
@@ -921,12 +943,13 @@ function mapDock(focus, mode) {
       <button type="button" class="dockFold" aria-controls="nodePreview"><span>${esc(target.title)}</span>${icon("next",21)}</button></div>
   </section>`;
 }
-function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode = false) {
+function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode = false, restoreViewport = null) {
   if (!s.plan || !s.route.length) return;
   const prior = $(".atlasMap");
   const switched = prior && mapMode !== mode;
   const changed = prior && mapFocus !== focus;
   if (!node(focus)) focus = s.current || s.route.at(-1);
+  if (mapFocus !== focus) mapSelectionSerial++;
   mapFocus = focus;
   mapMode = mode;
   if (mode!=="trace") traceGoal=null;
@@ -960,8 +983,11 @@ function mapView(focus = s.current || s.route.at(-1), mode = "near", zoomToNode 
           <button aria-label="放大" onclick="scaleBy(1.35)">${icon("add",21)}</button></div>`}
       </div>
       ${mapDock(focus, mode)}</main>`);
-  if (!list) bindViewport(all, focus, zoomToNode);
-  else $(".timeline .selected")?.scrollIntoView({ block: "nearest" });
+  if (!list) bindViewport(all, focus, zoomToNode, restoreViewport);
+  else {
+    mapCaptureViewport = null;
+    $(".timeline .selected")?.scrollIntoView({ block: "nearest" });
+  }
   atlasMotion.browse($(".mapDock"),focus,mode==="trace" ? [] : s.route);
   if (!mapStill()) {
     const easing = "cubic-bezier(.2,.75,.24,1)";
@@ -1002,7 +1028,7 @@ async function askNode(id, reading = false) {
     field.focus();
   }
 }
-function bindViewport(all, focus, zoomToNode) {
+function bindViewport(all, focus, zoomToNode, restoreViewport = null) {
   const area = $(".graph"), layer = $(".surface"), pointers = new Map();
   const w = layer.offsetWidth, h = layer.offsetHeight;
   const fit = () => Math.min(area.clientWidth / w, area.clientHeight / h, 1);
@@ -1203,7 +1229,32 @@ function bindViewport(all, focus, zoomToNode) {
       render();
     } else centerSelected();
   }
-  initialView();
+  function restoreView(snapshot) {
+    if (!snapshot || !Number.isFinite(snapshot.scale) || !snapshot.node) return false;
+    const el = [...layer.querySelectorAll(".orbit")].find(item => item.dataset.node === snapshot.node);
+    if (!el || !Number.isFinite(snapshot.screenX) || !Number.isFinite(snapshot.screenY)) return false;
+    scale = Math.max(Math.min(fit(), .5), Math.min(2.4, snapshot.scale));
+    touched = true;
+    const localX = parseFloat(el.style.left);
+    const localY = parseFloat(el.style.top) + el.offsetHeight / 2;
+    x = snapshot.screenX - (area.clientWidth - w * scale) / 2 - localX * scale;
+    y = snapshot.screenY - (area.clientHeight - h * scale) / 2 - localY * scale;
+    render();
+    return true;
+  }
+  mapCaptureViewport = () => {
+    const currentLayer = $(".surface"), el = currentLayer?.querySelector(".orbit.selected");
+    if (!el || !currentLayer?.isConnected) return null;
+    const rect = el.getBoundingClientRect(), areaBox = currentLayer.parentElement.getBoundingClientRect();
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(currentLayer).transform);
+    return {
+      node: mapFocus,
+      scale: matrix.a,
+      screenX: rect.left + rect.width / 2 - areaBox.left,
+      screenY: rect.top + rect.height / 2 - areaBox.top,
+    };
+  };
+  if (!restoreView(restoreViewport)) initialView();
   const observer = new ResizeObserver(() => {
     if (!area.isConnected) return observer.disconnect();
     if (!touched) initialView(); else render();
