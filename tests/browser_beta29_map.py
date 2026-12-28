@@ -67,10 +67,35 @@ def open_map(page, coach):
     page.locator(".atlasMap").wait_for()
 
 
+def stable_viewport(page, expected_node):
+    """Wait for the new surface to paint the same idle transform on consecutive frames."""
+    return page.evaluate("""async expected => {
+      const deadline = performance.now() + 5000;
+      let previous, last;
+      do {
+        await new Promise(requestAnimationFrame);
+        const layer = document.querySelector('.surface');
+        const selected = layer?.querySelector('.orbit.selected')?.dataset.node;
+        const transform = layer && getComputedStyle(layer).transform;
+        const target = layer?.style.transform;
+        const moving = layer?.getAnimations().some(a => a.pending || a.playState === 'running');
+        const view = mapCaptureViewport?.();
+        last = {expected, selected, mode:mapMode, current:s.current, transform, target, moving, view};
+        const ready = !moving && selected === expected && view?.node === expected &&
+          target && Math.abs(new DOMMatrixReadOnly(target).a - view.scale) < 1e-5;
+        const key = ready && JSON.stringify([transform, view]);
+        if (key && previous === key) return view;
+        previous = key;
+      } while (performance.now() < deadline);
+      throw Error('Map viewport did not settle: ' + JSON.stringify(last));
+    }""", expected_node)
+
+
 def ask_and_return_after(page, change, returned_text, expected_scale=None):
     fold = page.locator(".dockFold")
     if fold.count() and fold.get_attribute("aria-expanded") == "false":
         fold.click()
+    stable_viewport(page, page.evaluate("mapFocus"))
     page.get_by_label("就此节点提问", exact=True).click()
     page.locator("#text").wait_for()
     snapshot = page.evaluate("mapReturns.at(-1)?.viewport.snapshot")
@@ -182,15 +207,13 @@ def run(base, evidence, capture_stale=False, capture_version=False):
 
         # Changing title and prerequisites keeps the selected ID and zoom.
         page.locator('.orbit[data-node="n2"]').click()
-        page.wait_for_function("document.querySelector('.surface')?.getAnimations().every(a => a.playState !== 'running')")
-        page.get_by_label("放大", exact=True).click()
-        page.wait_for_function("document.querySelector('.surface')?.getAnimations().every(a => a.playState !== 'running')")
-        page.get_by_label("放大", exact=True).click()
-        page.wait_for_function("document.querySelector('.surface')?.getAnimations().every(a => a.playState !== 'running')")
+        stable_viewport(page, "n2")
+        for _ in range(2):
+            page.get_by_label("放大", exact=True).click()
+            stable_viewport(page, "n2")
         page.evaluate("mapLocate('n2')")
-        page.wait_for_function("document.querySelector('.surface')?.getAnimations().every(a => a.playState !== 'running')")
-        before_zoom = page.evaluate("new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.surface')).transform).a")
-        before_anchor = page.evaluate("mapCaptureViewport()")
+        before_anchor = stable_viewport(page, "n2")
+        before_zoom = before_anchor["scale"]
         assert before_zoom > 1.5, before_zoom
         page.locator(".dockFold").click()
         assert page.locator(".dockFold").get_attribute("aria-expanded") == "false"
@@ -199,12 +222,8 @@ def run(base, evidence, capture_stale=False, capture_version=False):
         ask_and_return_after(page, lambda: mutate_state("map12", lambda state: next(
             item for item in state["plan"]["nodes"] if item["id"] == "n2"
         ).update(title="标题已更新 · 节点 ID 保持不变")), "标题已更新", before_zoom)
-        page.wait_for_function("""expected => {
-          const surface = document.querySelector('.surface');
-          return surface && Math.abs(new DOMMatrixReadOnly(getComputedStyle(surface).transform).a - expected) < .02;
-        }""", arg=before_zoom)
-        after_zoom = page.evaluate("new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.surface')).transform).a")
-        after_anchor = page.evaluate("mapCaptureViewport()")
+        after_anchor = stable_viewport(page, "n2")
+        after_zoom = after_anchor["scale"]
         assert page.evaluate("mapFocus === 'n2' && s.current === 'n1'")
         assert page.locator('.orbit.selected').get_attribute("data-node") == "n2"
         assert "标题已更新" in page.locator(".mapDock h3").inner_text()
@@ -233,20 +252,19 @@ def run(base, evidence, capture_stale=False, capture_version=False):
         ).update(requires=["n1"])), "待解锁")
         assert page.evaluate("mapFocus === 'n2' && s.current === 'n1'")
         assert "待解锁" in page.locator(".mapDock [data-status]").inner_text()
-        prereq_zoom = page.evaluate("new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.surface')).transform).a")
-        assert abs(prereq_zoom - after_zoom) < 0.02, (after_zoom, prereq_zoom)
+        original = stable_viewport(page, "n2")
+        assert abs(original["scale"] - after_zoom) < 0.02, (after_anchor, original)
 
         # A version first observed by an explicit action must refresh in place.
-        original = page.evaluate("mapCaptureViewport()")
-        assert page.evaluate("mapMode === 'all'") and original["scale"] > 1.5
+        assert page.evaluate("mapMode === 'all'") and original["scale"] > 1.5, original
         mutate_state("map12", lambda state: next(
             item for item in state["plan"]["nodes"] if item["id"] == "n2"
         ).update(title="操作时改名"))
         page.get_by_label("就此节点提问", exact=True).click()
         page.locator(".mapDock h3").filter(has_text="操作时改名").wait_for()
-        refreshed = page.evaluate("mapCaptureViewport()")
-        assert page.evaluate("mapMode === 'all' && mapFocus === 'n2' && s.current === 'n1'")
-        assert refreshed["node"] == "n2" and abs(refreshed["scale"] - original["scale"]) < .02
+        refreshed = stable_viewport(page, "n2")
+        assert page.evaluate("mapMode === 'all' && mapFocus === 'n2' && s.current === 'n1'"), refreshed
+        assert refreshed["node"] == "n2" and abs(refreshed["scale"] - original["scale"]) < .02, (original, refreshed)
         for axis in ("screenX", "screenY"):
             assert abs(refreshed[axis] - original[axis]) <= 2, (original, refreshed)
         assert not page.locator("#text").count() and not writes and not MODEL_CALLS
@@ -295,6 +313,7 @@ def run(base, evidence, capture_stale=False, capture_version=False):
         # authorize the old selection, even when it was also the trace goal.
         page.get_by_label("搜索节点", exact=True).fill("节点11")
         page.locator('.mapMatches button[data-node="x11"]').click()
+        stable_viewport(page, "x11")
         page.get_by_label("追踪先修", exact=True).click()
         assert page.evaluate("mapMode === 'trace' && mapFocus === 'x11'")
         ask_and_return_after(page, lambda: mutate_state(
@@ -304,7 +323,8 @@ def run(base, evidence, capture_stale=False, capture_version=False):
         assert page.evaluate("mapFocus === 'x1' && s.current === 'x1' && mapMode === 'near'")
         assert page.locator(".orbit.selected").get_attribute("data-node") == "x1"
         assert page.evaluate("new URLSearchParams(location.hash.slice(5)).get('node')") == "x1"
-        assert page.evaluate("mapCaptureViewport().node") == "x1"
+        recovered = stable_viewport(page, "x1")
+        assert recovered["node"] == "x1", recovered
         assert not page.locator(".nodeDetailSheet").count() and not writes and not MODEL_CALLS
         page.goto(base + "/")
         page.locator(".inbox").wait_for()
