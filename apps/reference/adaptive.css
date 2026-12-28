@@ -576,14 +576,6 @@
 #app .roundLog li { border-color: #d5d9df; }
 #app .roundLog li:before { background: #747b85; }
 #app .roundLog li div { color: #454b54; }
-#app .skillRecordNote {
-  color: #454b54;
-  line-height: 1.55;
-  border-bottom: 1px solid #e5e7eb;
-  padding-bottom: 10px;
-  overflow-wrap: anywhere;
-}
-
 .paintStyles .paintWait {
   flex-direction: column;
   gap: 14px;

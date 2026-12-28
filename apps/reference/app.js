@@ -1136,8 +1136,8 @@ async function openPreferenceScopes() {
   }
 }
 function editGlobalPreference(profile, coach) {
-  closeSheet(); sheet("全局偏好", `<form id="globalPrefForm"><label>仅影响未单独设置的私教
-    <textarea maxlength="100" class="answer">${esc(profile.preference || "")}</textarea></label>
+  closeSheet(); sheet("全局偏好", `<form id="globalPrefForm">
+    <textarea aria-label="全局偏好" maxlength="100" class="answer">${esc(profile.preference || "")}</textarea>
     <p role="alert"></p><button class="primary">保存</button></form>`);
   const form = $("#globalPrefForm"), owner = token, v = view;
   form.onsubmit = async event => {

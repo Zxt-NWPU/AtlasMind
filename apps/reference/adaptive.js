@@ -238,7 +238,7 @@ function openAdjustments(notice = "", source = null) {
   const offers = adjustmentOffers(s).filter(o => !source || adjustmentSource(o.id) === source);
   const confirmLabels = { minutes: "确认限时", focus: "确认重点", reminder: "确认来信" };
   const labels = { confirmable: "待确认", confirmed: "已生效", expired: "已过期", revoked: "已撤销" };
-  sheet("学习调整", '<div class="adjustmentSheet"><details class="moreInfo"><summary>调整范围</summary><p>限时影响账号今日安排，重点和来信仅影响' + esc(s.name) + '。</p></details>' +
+  sheet("学习调整", '<div class="adjustmentSheet">' +
     (notice ? '<p role="status">' + esc(notice) + '</p>' : "") +
     (offers.length ? offers.map((o, i) => '<section class="adjustmentEntry">' +
       adjustmentDescription(o) + '<span class="adjustmentStatus">' + esc(labels[o.status] || "状态未知") + '</span>' +

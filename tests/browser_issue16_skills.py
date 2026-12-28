@@ -194,10 +194,9 @@ def rhythm_journey(browser, base):
         assert "左手提前" in row["reply"]
         button(page, "练习记录").click()
         page.get_by_role("button", name=re.compile("隔离动作与节拍停顿")).first.click()
-        note = page.get_by_text("本次记录来自你的描述，未验证演奏。")
-        assert not note.is_visible()
-        page.get_by_text("记录范围", exact=True).click()
-        assert note.is_visible()
+        page.locator(".practiceDetail").wait_for()
+        assert page.get_by_text("记录范围", exact=True).count() == 0
+        assert "左手提前" in page.locator(".practiceDetail").inner_text()
         assert_case(read(), "rhythm", "pass")
         assert not errors, errors
     finally:

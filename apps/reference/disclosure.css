@@ -40,7 +40,6 @@
   border-left: 2px solid var(--fine);
 }
 #app .moreInfo > ul { padding-left: 24px; }
-#app .historyFixedActions .moreInfo { flex: 1 0 100%; }
 #app .readingProof { color: var(--char); overflow-wrap: anywhere; padding: 4px 0 10px; }
 #app .readingProof strong { display:block; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 #app .readingProof + .readingProof { border-top: 1px solid var(--fine); padding-top: 12px; }

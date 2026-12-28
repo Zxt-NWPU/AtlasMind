@@ -19,9 +19,8 @@ function skillRecordLabel(row) {
   return attemptVerdict(row);
 }
 function skillRecordNote(row) {
-  if (row.skill_result?.scope !== "case_only") return "";
-  return `<details class="moreInfo"><summary>记录范围</summary><p class="skillRecordNote">${row.skill_result.case === "rhythm"
-    ? "本次记录来自你的描述，未验证演奏。" : "仅记录本题，不改变路线进度。"}</p></details>`;
+  if (row.skill_result?.scope !== "case_only" || row.skill_result.case === "rhythm") return "";
+  return '<details class="moreInfo"><summary>记录范围</summary><p>仅记录本题，不改变路线进度。</p></details>';
 }
 function practiceId(x) {
   return x?.practice_id || x?.id;

@@ -64,14 +64,36 @@
   background:linear-gradient(145deg,#75a6ff 1%,#325fe2 48%,#273eae);border:1px solid #638eff;
   box-shadow:inset 1px 2px 2px #e8f2ff57,0 2px 0 #244098,0 8px 17px #2147bf40}
 .navOrb:before{content:"";position:absolute;inset:2px;border-top:1px solid #e6f3ff99;border-radius:50%;rotate:-27deg}
-#app:has(.atlasNav){background:#f4f6fb}
-#app:has(.atlasNav) header.main{background:#fff}
-#app .inbox,#app .discovery,#app .dashboard{border-radius:0 0 26px 26px;background:white}
+/* Only the islands float. Put end clearance inside the list, never behind the bar. */
+#app:has(> .atlasNav) {
+  --island-bottom:max(12px,env(safe-area-inset-bottom));
+  --island-clearance:calc(84px + var(--island-bottom));
+  padding-bottom:0;
+}
+#app:has(> .atlasNav) > main {
+  padding-bottom:var(--island-clearance);
+  scroll-padding-bottom:var(--island-clearance);
+}
+#app:has(> .atlasNav) > .atlasNav {
+  position:absolute;inset:auto 0 var(--island-bottom);z-index:10;
+  margin:0 auto;pointer-events:none;
+}
+#app .atlasNav button {
+  pointer-events:auto;height:var(--orb);align-self:center;border-radius:0;
+}
+#app .atlasNav button:first-child,
+#app .atlasNav button.on+button {border-radius:100px 0 0 100px}
+#app .atlasNav button:last-of-type,
+#app .atlasNav button:has(+button.on) {border-top-right-radius:100px;border-bottom-right-radius:100px}
+#app .atlasNav button.on {
+  justify-self:center;width:var(--orb);border-radius:50%;top:-3px
+}
+#app .inbox,#app .discovery,#app .dashboard{background:white}
 #app .ribbon{position:relative;display:flex;align-items:center;justify-content:space-between;gap:0;overflow:visible;border-bottom:1px solid var(--line)}
 #app :is(.mapShelf,.discovery) .ribbon button{border:0;min-width:0;flex:1;padding:0;height:50px;background:none;color:var(--dim);font-size:1rem}
 #app :is(.mapShelf,.discovery) .ribbon button[aria-pressed=true]{color:var(--iris);background:none;font-weight:700}
 #app .ribbon .ut-line{pointer-events:none;bottom:-1px}
-#app .mapShelf{background:#fff;border-radius:0 0 26px 26px;padding:0 18px 18px}
+#app .mapShelf{background:#fff;padding:0 18px 18px}
 .mapFind{display:flex;align-items:center;background:var(--mist);gap:9px;border-radius:28px;padding:0 16px;color:var(--dim)}
 #app .mapFind input{background:none;border:none;outline:none;color:var(--ink);font:inherit;min-width:0;width:100%;padding:0;height:48px}
 #app .rubber:focus-within{box-shadow:inset 0 0 0 2px #7290f5;background:#f2f6ff}

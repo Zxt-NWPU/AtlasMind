@@ -88,9 +88,22 @@ def exercise(page, base, width):
     for tab in [2, 3, 4, 0, 1]:
         page.locator(f'nav [data-tab="{tab}"]').click()
         expect(page.locator(".atlasNav .on")).to_have_attribute("data-tab", str(tab))
+        # Content scrolls behind the islands. Outside the painted controls the
+        # list must remain reachable, including the last row on a short phone.
+        page.wait_for_function("""()=> {
+            const nav=document.querySelector('.atlasNav'), main=document.querySelector('main');
+            const bar=nav.getBoundingClientRect(), bounds=main.getBoundingClientRect();
+            const hit=document.elementFromPoint(bounds.left+3,bar.top+bar.height/2);
+            return bounds.bottom>=bar.bottom && main.contains(hit) &&
+                   parseFloat(getComputedStyle(main).paddingBottom)>=bounds.bottom-bar.top;
+        }""")
         overflow = page.evaluate("""[...document.querySelectorAll('#app,main,nav')].map(
             el=>[el.tagName, el.scrollWidth-el.clientWidth]).filter(item=>item[1]>1)""")
         assert not overflow, (width, tab, overflow)
+    page.locator("main").evaluate("main=>main.scrollTop=main.scrollHeight")
+    last=page.locator(".guideTile").last.bounding_box()
+    assert last["y"]+last["height"] <= page.locator(".atlasNav").bounding_box()["y"]
+    page.locator("main").evaluate("main=>main.scrollTop=0")
     caption = page.locator(".arcOpen")
     first = caption.text_content()
     drag(page, ".arcRail", dx=-97)

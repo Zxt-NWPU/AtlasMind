@@ -557,7 +557,7 @@ function historyFixedActions(row) {
   if (!historyFixedAllowed(row) || repeatable(row) || !s.plan || s.pending) return "";
   const id = esc(row.id);
   const compare = s.history.some(r => r.id !== row.id && historyFixedPair(row, r));
-  return '<div class="actions rehearsalActions historyFixedActions"><details class="moreInfo"><summary>进度规则</summary><p>固定练习不计入地图进度。</p></details><button data-fixed="' + id +
+  return '<div class="actions rehearsalActions historyFixedActions"><button data-fixed="' + id +
     '" onclick="historyRepeatFixed(this.dataset.fixed)">' + icon("target", 16) + '再练这段</button>' +
     (compare ? '<button data-fixed="' + id + '" onclick="historyCompareFixed(this.dataset.fixed)">' +
       icon("book", 16) + '前后对照</button>' : "") + '</div>';
