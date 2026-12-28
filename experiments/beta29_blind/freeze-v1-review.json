@@ -1,0 +1,15 @@
+{
+  "freeze_label": "beta29-blind-v1-quality-review-draft",
+  "schema_version": 1,
+  "case_count": 36,
+  "pair_count": 18,
+  "sha256": {
+    "cases.jsonl": "737918e1c370cecc664f48541f1055c80d8a815f497b2c3b5cfd8e9cbd84ec1a",
+    "rubric.json": "903c1551bc2f5805565a8e236ea55bec31477aaee4b2deb03696c7cb80106de8"
+  },
+  "frozen_before_evaluation": true,
+  "case_fingerprints": "sha256 of canonical source files; run CLI validate before generating any submissions",
+  "formal_evaluation": false,
+  "superseded_by": "beta29-blind-v2",
+  "review_note": "Paired final prompts contained multiple text edits in several cases; v1 was only a structural review draft and was never used for formal evaluation."
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import difflib
 import hashlib
 import json
 import math
@@ -119,6 +120,16 @@ def load_frozen(data_dir: Path = HERE) -> tuple[dict[str, dict], dict[str, dict]
         right = next(case for case in matched if case["variant"] == "changed")
         if left["messages"][:-1] != right["messages"][:-1] or left["messages"][-1] == right["messages"][-1]:
             raise ValueError(f"{pair_id}: common dialogue must match and final request must differ")
+        if not all(isinstance(pair.get(field), str) and pair[field] for field in ("change_axis", "base_value", "changed_value", "changed_fact", "pair_requirement")) or pair["base_value"] == pair["changed_value"]:
+            raise ValueError(f"{pair_id}: missing explicit one-variable pair manifest")
+        base_text = left["messages"][-1]["content"]
+        changed_text = right["messages"][-1]["content"]
+        edits = [(i1, i2, j1, j2) for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, base_text, changed_text, autojunk=False).get_opcodes() if tag != "equal"]
+        if len(edits) != 1:
+            raise ValueError(f"{pair_id}: paired final messages must have exactly one changed text span")
+        i1, i2, j1, j2 = edits[0]
+        if base_text[i1:i2] != pair["base_value"] or changed_text[j1:j2] != pair["changed_value"]:
+            raise ValueError(f"{pair_id}: changed span does not match the declared single variable")
         if left.get("case_id") == right.get("case_id"):
             raise ValueError(f"{pair_id}: duplicate case id")
     if by_scene != Counter({"答辩": 6, "论文读图": 6, "节拍": 6}):

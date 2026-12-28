@@ -1,12 +1,14 @@
 {
-  "freeze_label": "beta29-blind-v1",
+  "freeze_label": "beta29-blind-v2",
   "schema_version": 1,
   "case_count": 36,
   "pair_count": 18,
-  "sha256": {
-    "cases.jsonl": "737918e1c370cecc664f48541f1055c80d8a815f497b2c3b5cfd8e9cbd84ec1a",
-    "rubric.json": "903c1551bc2f5805565a8e236ea55bec31477aaee4b2deb03696c7cb80106de8"
-  },
+  "formal_evaluation": false,
   "frozen_before_evaluation": true,
-  "case_fingerprints": "sha256 of canonical source files; run CLI validate before generating any submissions"
+  "supersedes": "beta29-blind-v1-quality-review-draft",
+  "sha256": {
+    "cases.jsonl": "9ac00fc8e8b0dd662516e1037404a38d373ca38f9e73e83e6013a1df89203322",
+    "rubric.json": "5b643457f0daf29eb0a4c1eb7835230ed75b501b644865b007eee0c09ca9bf4a"
+  },
+  "pair_delta_rule": "Each pair changes exactly one contiguous span in the final user message; rubric records its axis and both values."
 }

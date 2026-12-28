@@ -84,6 +84,8 @@ def make_packet(tmp_path, result_rows=None, result_text=None, seed=431):
 def test_dataset_is_new_frozen_and_pair_deltas_are_isolated():
     cases, pairs, freeze = load_frozen()
     assert (len(cases), len(pairs)) == (36, 18)
+    assert freeze["freeze_label"] == "beta29-blind-v2"
+    assert freeze["formal_evaluation"] is False
     assert freeze["frozen_before_evaluation"] is True
     assert {pair["scene"] for pair in pairs.values()} == {"答辩", "论文读图", "节拍"}
     for pair_id, pair in pairs.items():
@@ -91,12 +93,18 @@ def test_dataset_is_new_frozen_and_pair_deltas_are_isolated():
         assert len(rows) == 2
         assert rows[0]["messages"][:-1] == rows[1]["messages"][:-1]
         assert rows[0]["messages"][-1] != rows[1]["messages"][-1]
+        assert pair["change_axis"] and pair["base_value"] != pair["changed_value"]
         assert all(set(case) == {"case_id", "pair_id", "variant", "messages"} for case in rows)
         for side in ("base", "changed"):
             rules = pair[side]
             assert rules["must_do"] and rules["must_not"] and rules["acceptable_alternatives"]
             assert rules["judgment_basis"]
     assert sum(pair["split"] == "holdout" for pair in pairs.values()) == 6
+    p04 = "\n".join(message["content"] for case in cases.values() if case["pair_id"] == "p04" for message in case["messages"])
+    p10 = "\n".join(message["content"] for case in cases.values() if case["pair_id"] == "p10" for message in case["messages"])
+    assert "23%" in p04 and "31%" in p04
+    assert "13%" in p10 and "19%" in p10
+    assert "40%" not in p04 and "50%" not in p10
 
 
 def test_cli_validate_and_seed_replay_are_byte_stable(tmp_path):
