@@ -75,3 +75,9 @@ python tests/browser_beta29_map.py --capture-stale --capture-version
 ## 未测与限制
 
 测试在 Windows 桌面 Chrome 的手机视口运行，使用合成数据。没有 OPPO 真机、MuMu、真实 Android WebView 返回栈、系统输入法或真实用户账号验证。浏览器 125% CSS 字体不是系统级大字测试。未改后端，未引入接口字段，也未进行真实模型调用。
+
+## 补验两个核验请求的返回顺序
+
+运行 `python tests/browser_beta29_map.py`。原用例在 n1 → n2 → n1 后，让新请求先返回，再释放旧请求，确认旧动作不会提交。补充用例同时挂起两次读取，先释放旧请求，检查新请求仍持有核验标记。此时再点一次应被拒绝。最后释放新请求，确认只有这次核验成功，标记清除，在学节点和选中节点都仍为 n1，写入和模型调用均为 0。
+
+用临时检出目录验证了这个断言能识别回归。将 `finally` 改成无条件清除标记后，出现了 `retained=false`、`duplicate=true` 和 `current=false`。恢复请求对象校验后通过。没有修改生产逻辑。

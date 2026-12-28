@@ -205,6 +205,42 @@ def run(base, evidence, capture_stale=False, capture_version=False):
         assert not writes, writes
         assert not MODEL_CALLS, MODEL_CALLS
 
+        # Also release the old check FIRST. Its finally must not clear a newer
+        # request, or a double tap can bypass the in-flight guard.
+        overlap = page.evaluate("""async () => {
+          const original = window.api;
+          const reads = [];
+          window.api = async (path, ...args) => {
+            if (path !== 'coaches/map12') return original(path, ...args);
+            const response = original(path, ...args);
+            if (reads.length < 2) await new Promise(resolve => reads.push(resolve));
+            return response;
+          };
+          try {
+            const old = mapActionReady('n1');
+            document.querySelector('.orbit[data-node="n2"]').click();
+            document.querySelector('.orbit[data-node="n1"]').click();
+            const fresh = mapActionReady('n1');
+            const owner = mapOrigin.checking;
+            if (reads.length !== 2) throw new Error('Both map reads must be in flight');
+            reads[0]();
+            const stale = await old;
+            const retained = !!owner && mapOrigin.checking === owner;
+            const duplicate = await mapActionReady('n1');
+            reads[1]();
+            const current = await fresh;
+            return {stale, retained, duplicate, current, cleared: mapOrigin.checking === null};
+          } finally {
+            window.api = original;
+            reads.forEach(release => release());
+          }
+        }""")
+        assert overlap == {
+            "stale": False, "retained": True, "duplicate": False, "current": True, "cleared": True,
+        }, overlap
+        assert page.evaluate("mapFocus === 'n1' && s.current === 'n1'")
+        assert not writes and not MODEL_CALLS
+
         # Changing title and prerequisites keeps the selected ID and zoom.
         page.locator('.orbit[data-node="n2"]').click()
         stable_viewport(page, "n2")
