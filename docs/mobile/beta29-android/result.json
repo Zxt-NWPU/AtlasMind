@@ -1,0 +1,83 @@
+{
+  "permission": {
+    "deny_current": {
+      "denied": true,
+      "notice_absent": true
+    },
+    "allow_current": {
+      "granted": true,
+      "notice_present": true
+    },
+    "revoked_current": {
+      "permission_revoked": true,
+      "notice_absent": true
+    }
+  },
+  "lifecycle": {
+    "system_back": true,
+    "app_switch": true,
+    "lock_unlock": {
+      "awake_before": true,
+      "asleep_seen": false,
+      "awake_after": true
+    },
+    "rotation_css_px": {
+      "portrait": [
+        360,
+        616
+      ],
+      "landscape": [
+        640,
+        336
+      ]
+    },
+    "rotation_observed": true,
+    "process_kill_relaunch": true,
+    "process_auto_resumed": false,
+    "manual_reopened_same_exercise": true,
+    "draft_before_recycle": true,
+    "draft_after_recycle": false,
+    "answer_posts": 0,
+    "ime_visible": true,
+    "long_list_last_row": {
+      "row_count": 12,
+      "bottom_px": 520,
+      "nav_top_px": 536,
+      "left_px": 13,
+      "right_px": 347,
+      "viewport_width_px": 360,
+      "within_viewport": true
+    }
+  },
+  "notifications": {
+    "repeat_current": {
+      "result": "second tap did not submit or change exercise",
+      "turn_posts": 0
+    },
+    "expired": {
+      "server_state": "end",
+      "old_notice_cleared": true
+    },
+    "deleted_coach": {
+      "trash_status": 200,
+      "old_notice_cleared": true,
+      "old_exercise_opened": false
+    },
+    "cross_account": {
+      "opened_account_b": true,
+      "cold_process_restarted": true,
+      "account_a_exercise_visible": false,
+      "old_notice_cleared": true
+    },
+    "normal_account_switch": {
+      "logout_login_ui": true,
+      "account_a_loaded": true,
+      "account_b_exercise_visible": false
+    },
+    "ordinary_fallback": {
+      "scheduled": true,
+      "delivered": true,
+      "lesson_notice_cleared": true
+    }
+  }
+}
