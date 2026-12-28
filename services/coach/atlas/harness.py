@@ -236,6 +236,8 @@ def plan(c, model, agent, data, activity):
         routing += dialogue.ROUTING
         if agent.focused:
             routing += "\n若仅凭最近一轮和本次原话或复算就能解答，输出 self_contained=true。需要查询资料、以前记录、讲授新课或调用其他功能时省略。直接核对作答时不要以反问代替答案。"
+    if data.get("transfer_item"):
+        brief["transfer_item"] = data["transfer_item"]
     if data.get("checked_example"):
         brief["checked_example"] = data["checked_example"]
     requested = [

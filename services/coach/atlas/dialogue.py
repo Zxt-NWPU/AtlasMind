@@ -14,6 +14,14 @@ PRINCIPLES = """先核对学员这次到底改变了什么，再决定教法。�
 能直接回答就先说结论。需要练习时只留一个可观察动作，下一次根据反馈再决定。不要借机要求额外作业或索取无关数字。"""
 
 SPECIALTIES = {
+    "pulse": (
+        r"拍间隔|每拍|节拍|抢拍|扫弦|拍点",
+        "先区分设定速度、触屏间隔和实际演奏。已知同速不再问速度。只有感受不能判改善，说明缺少哪种可比记录，旧记录不存在就重做两轮。触屏只能评间隔稳定，不能证明换弦落点或听过演奏。",
+    ),
+    "independence": (
+        r"照着.{0,8}(?:答案|提示)|复述答案|遮住答案|独立算",
+        "区分照读与自己给出依据。照读后撤掉提示，只换数值，给一道同类题让学员重做原操作，不给答案。切勿把计算改成找缺失条件。已经独立解释的，改一个关键条件，请预测什么仍成立。只据本次表现反馈。",
+    ),
     "pitch": (
         r"调音|琴弦|音分|频率|[0-9]\s*hz\b",
         "调弦时先核准本次目标。换基准不并列偏差，抄错只用更正值。偏差很小先停手复拨检验稳定性，明显偏离才小幅往目标调。用调音器读数判断方向时，提示比较实测与目标的大小或比值，不能凭拍音快慢、音色、松紧判断方向。不要推断听过声音。",
@@ -59,6 +67,11 @@ GUIDE = """
 coaching_pass.change 是经原话核对的本轮教学线索，用户原话优先。correction、condition 与 comparison_issue 出现时，不按原进度串联旧读数。核对两次数据只用工具已验证的 pair。checked_example 为程序对原始输入的局部核对，不验证外站或执行代码。"""
 
 
+def requests_verdict(message):
+    """Keep an explicit request for judgment from turning into an interview."""
+    return bool(re.search(r"请判断|是否(?:改善|进步|更稳|成立|好转)|有没有进步", message))
+
+
 def focused(message):
     """Narrow follow-up feedback; explicit transactions and research keep the full agent."""
     if len(message) > 600 or re.search(
@@ -72,7 +85,9 @@ def focused(message):
         message,
     ):
         return False
-    return bool(
+    if re.search("怎么(?:检验|验证|确认)我(?:会不会|是否掌握)|换题自测", message):
+        return True
+    return requests_verdict(message) or bool(
         re.search(
             r"核对|对不对|是否正确|对吗|我猜|我算|一致吗|能否|能.{0,10}吗|怎么填|只给提示|别说答案|直接.{0,6}(?:说|报|告诉)|更正|说错|抄错|可比|还要.{0,8}吗|多少|几行",
             message,
@@ -101,6 +116,9 @@ def feedback(prior, current, context, plan):
     }
     if plan.get("plan"):
         evidence["method"] = plan["plan"]["steps"][0]["action"]
+    if context.get("transfer_item"):
+        evidence = {"transfer_item": context["transfer_item"]}
+        system += "\n针对这次自测只出一道口头题。明确写出给定的两个百分数，问百分点差和相对变化率。不要要求填表，不预设结果与原题相同或不同。"
     if context.get("checked_example"):
         evidence["checked_example"] = context["checked_example"]
     if context.get("comparison_issue"):
@@ -160,9 +178,91 @@ def no_comparison(text):
     )
 
 
+def rate_transfer(prior, current):
+    """A parallel rate item. No student answer or mastery claim is inferred."""
+    if not re.search(r"怎么(?:检验|验证|确认)我(?:会不会|是否掌握)|换题自测", current):
+        return None
+    if "百分点" not in prior + current or not focused(current):
+        return None
+    if correction(current) or re.search(r"别出|不要出|不用换|不想练|提示|别换|不要换|原题|换话题", current):
+        return None
+    body = normalize("NFKC", prior)
+    if body.count("%") != 2:
+        return None
+    match = re.search(
+        r"(?:通过率|合格率|正确率|完成率|比例)\s*(?:是|为|从|由)?\s*"
+        r"(\d{1,3})\s*%\s*(?:和|与|到|变为|升至|降至)\s*(\d{1,3})\s*%", body
+    )
+    if not match:
+        return None
+    a, b = map(int, match.groups())
+    if not 0 < a <= 100 or not 0 <= b <= 100 or a == b:
+        return None
+    # Equal nonzero shifts keep b-a fixed but change (b-a)/a. Preserve
+    # nonnegative rates and a nonzero baseline in both the original and new task.
+    for shift in (10, -10, 5, -5, 1, -1):
+        if 0 < a + shift <= 100 and 0 <= b + shift <= 100:
+            return dict(
+                kind="rate_transfer",
+                baseline_pct=a + shift,
+                later_pct=b + shift,
+                task="只用这组新数，从基期到后期。让学员分别判断百分点差和相对变化率，不替他算，不暗示哪一项变了。照读后请独立重算，已给出依据时请解释与原例的异同。",
+            )
+    return None
+
+
+def ensure_rate_question(reply, item):
+    """A parallel item needs both operands. Avoid asking for non-existent form fields."""
+    rates = re.findall(r"(?<![\d.])(\d{1,3})\s*%", normalize("NFKC", reply))
+    a, b = str(item["baseline_pct"]), str(item["later_pct"])
+    if (
+        rates == [a, b]
+        and "百分点" in reply
+        and "相对" in reply
+        and not re.search("一栏|记录单|表格|填表|时间窗|对照表", reply)
+    ):
+        return reply
+    return (
+        f"先遮住原答案。通过率从 {a}% 变为 {b}%，相差多少个百分点？"
+        "相对变化率是多少？写出你选择的分母。"
+    )
+
+
+def tap_intervals(body):
+    """Check two equal-length, explicitly labelled samples at one target."""
+    if body.count("[") != 2 or body.count("]") != 2 or correction(body) or re.search(
+        r"假设|不是|未设|换速|变速|不同速度|例如|举例|BPM", body, re.I
+    ):
+        return None
+    seq = r"\[\s*([1-9]\d{1,3}(?:\s*,\s*[1-9]\d{1,3}){2,31})\s*\]"
+    match = re.search(
+        r"(?:两轮|两次)(?:都|均)(?:设为|设置为|是|为)?每拍\s*([1-9]\d{1,3})\s*(?:毫秒|ms)"
+        r"[。,;、\s]*触屏拍间隔分别为\s*" + seq + r"\s*(?:和|与)\s*" + seq
+        + r"\s*(?:毫秒|ms)(?=$|[。,;!?\s])",
+        body,
+        re.I,
+    )
+    if not match or len(re.findall(r"\d+\s*(?:毫秒|ms)", body, re.I)) != 1:
+        return None
+    target = int(match[1])
+    a, b = ([int(v) for v in group.split(",")] for group in match.groups()[1:])
+    if len(a) != len(b) or not 100 <= target <= 3000:
+        return None
+    errors = [sum(abs(v - target) for v in row) for row in (a, b)]
+    return dict(
+        kind="tap_intervals",
+        target_ms=target,
+        intervals_per_round=len(a),
+        mean_absolute_error_ms=[round(value / len(a), 2) for value in errors],
+        limit="只比较这两组触屏间隔相对设定拍长的平均绝对误差，不能据此判断实弹或相位。",
+    )
+
+
 def inspect(text):
     """Conservative grammar. No code execution, network or model-supplied values."""
     body = normalize("NFKC", text)
+    if "触屏拍间隔" in body:
+        return tap_intervals(body)
     dois = re.findall(r"(?<![\w.])10\.\d{4,9}/[-a-z0-9._;()/:+]+", body, re.I)
     if len(dois) == 2 and re.search("标识|相同|相等|一致|重复|一样|核对|对比", body):
         if all(len(d) < 160 and d[-1].isalnum() for d in dois):

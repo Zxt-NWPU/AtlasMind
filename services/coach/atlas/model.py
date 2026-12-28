@@ -1061,6 +1061,15 @@ def decide(s, t, profile, attachment=None):
     ):
         agent.probing = False
         agent.focused = True
+    if (
+        agent.probing
+        and s.get("plan")
+        and dialogue.requests_verdict(t.text)
+        and dialogue.focused(t.text)
+    ):
+        # Even with search enabled, the probe tool would replace the entire
+        # verdict with one closed question. Leave the other tools available.
+        agent.probing = False
     if agent.probing:
         system += probes.GUIDE
         if question := probes.pending(s, agent.history, agent.target):
@@ -1236,10 +1245,18 @@ def decide(s, t, profile, attachment=None):
                 data["responding"] = True
             system += "\n" + dialogue.instructions(prior, t.text) + dialogue.GUIDE
             if not agent.flow.get("hint_only") and not (attachment or t.uploads):
+                if (
+                    prior
+                    and not (t.quote_id or agent.flow.get("combine_requested"))
+                    and (item := dialogue.rate_transfer(prior, t.text))
+                ):
+                    data["transfer_item"] = item
+                    system += "\n若给学员换题自测，按 transfer_item 的数值和任务出题，不透露新题答案。"
                 if checked := dialogue.inspect(t.text):
                     data["checked_example"] = checked
                     agent.steps.append(
-                        "已核对标识符" if checked["kind"] == "doi" else "已复核分组键"
+                        {"doi": "已核对标识符", "tap_intervals": "已复核两轮拍间隔"}
+                        .get(checked["kind"], "已复核分组键")
                     )
             system += skill_flow.CONTINUATION
             if agent.flow.get("combine_requested"):
@@ -1390,6 +1407,7 @@ def decide(s, t, profile, attachment=None):
                 and (
                     plan.get("self_contained")
                     or agent.readings
+                    or data.get("transfer_item")
                     or data.get("checked_example")
                     or agent.teaching_flow.get("hint_only")
                 )
@@ -1452,7 +1470,17 @@ def decide(s, t, profile, attachment=None):
                             "请给出本次反馈",
                         )
                         obj = dict(action="teach", reply=obj["reply"])
-                    return agent.finish(obj, s, t)
+                    decision, refs = agent.finish(obj, s, t)
+                    if (
+                        data.get("transfer_item")
+                        and decision.action == "teach"
+                        and not (decision.artifact or decision.project or decision._probe)
+                        and not (agent.teaching_flow or {}).get("hint_only")
+                    ):
+                        decision.reply = dialogue.ensure_rate_question(
+                            decision.reply, data["transfer_item"]
+                        )
+                    return decision, refs
                 except ValueError as error:
                     if step >= 5 or agent.failed:
                         raise
