@@ -126,6 +126,7 @@ async function api(path, data, blob = false) {
   }
 }
 function clearSession(preserveRequests = false) {
+  window.AtlasReading?.clear();
   clearTimeout(timer);
   $("#notice").hidden = true;
   mapClearNavigation(true);
@@ -236,6 +237,7 @@ async function home() {
     `<header class="main"><h1>私教</h1>${ic("search", "搜索私教", "findCoach()")}${ic("add", "创建私教", "newCoach()")}</header><main class="inbox">${inboxBody(rows)}</main>`,
     nav(0),
   );
+  window.AtlasReading?.present();
   const samples = $(".inbox .guideSamples");
   if (samples && !samples.childElementCount) catalog.then(() => {
     if (samples.isConnected && view === id) samples.innerHTML = inboxSamples();
@@ -350,7 +352,10 @@ async function newCoach() {
     const opening = view + 1;
     try {
       await enter(result.id, true);
-      if (owner === token && cid === result.id) forget();
+      if (owner === token && cid === result.id) {
+        forget();
+        return result.id;
+      }
     } catch (error) {
       if (owner !== token || opening !== view) return;
       if (error.status === 404) forget();
@@ -1287,6 +1292,7 @@ async function boot() {
 boot();
 
 function backInAtlas() {
+  if (window.AtlasReading?.back()) return true;
   const field = $("#text");
   if (field && document.activeElement === field && (field.dataset.composing ||
       (window.visualViewport && window.innerHeight - window.visualViewport.height > 100))) {

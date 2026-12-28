@@ -274,3 +274,31 @@ body {background:#e9edf4}
   #app .startup [role=status] svg {animation:startupSpin 1.2s linear infinite}
 }
 @keyframes startupSpin {to{rotate:1turn}}
+
+/* The source application can stay visible beside this draft picker. */
+.readingImport {
+  width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+  margin:auto;padding:16px;border:0;border-radius:24px;
+  color:#1a2030;background:white;box-shadow:0 14px 48px #12183524
+}
+.readingImport[open]{display:flex;flex-direction:column;gap:12px}
+.readingImport::backdrop{background:rgb(15 23 42 / 32%)}
+.readingImport header{display:flex;align-items:center;justify-content:space-between;padding:0;flex:none}
+.readingImport h2{margin:0;font-size:1.2rem}
+.readingImport blockquote{margin:0;border:0;background:#f2f5fa;padding:14px;border-radius:16px;
+  font-size:1rem;line-height:1.55;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:25dvh;flex:none}
+.readingImport .importChoices{overflow:auto;min-height:54px;overscroll-behavior:contain}
+.readingImport .choice{display:flex;gap:14px;align-items:center;min-height:56px;width:100%;font-size:1rem}
+.readingImport .choice span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.readingImport output:empty{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .readingImport[open]{animation:importEnter .26s ease-out}
+  @keyframes importEnter{from{opacity:0;transform:translateY(12px)}}
+}
+@media (max-height:480px), (max-width:340px){
+  #app .conversation{min-height:0;overflow-y:auto}
+  #app .chatComposer textarea#text{max-height:min(88px,22dvh)}
+  #app .livePage{min-height:0;overflow-y:auto}
+  .readingImport[open]{padding:10px 14px;gap:6px}
+  .readingImport blockquote{max-height:20dvh;padding:8px 12px}
+}

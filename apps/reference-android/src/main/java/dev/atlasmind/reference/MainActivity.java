@@ -29,6 +29,9 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "http://127.0.0.1:18762/";
     private WebView page;
+    private String reading;
+    private boolean pageReady;
+    private boolean deliveringReading;
     private LessonNotice lessonNotice;
     private ValueCallback<Uri[]> files;
     private PermissionRequest recording;
@@ -60,6 +63,8 @@ public class MainActivity extends Activity {
         PracticeReminder.createChannel(this);
         page.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
+                pageReady = HOME.equals(url);
+                deliverReading();
                 refreshReminders();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -68,7 +73,11 @@ public class MainActivity extends Activity {
                 if (HOME.equals(url.toString())) return false;
                 if (req.hasGesture() && ("https".equals(url.getScheme()) || "http".equals(url.getScheme()))) {
                     Intent browser = new Intent(Intent.ACTION_VIEW, url);
-                    if (browser.resolveActivity(getPackageManager()) != null) startActivity(browser);
+                    try {
+                        startActivity(browser);
+                    } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                        Toast.makeText(MainActivity.this, "无法打开链接", Toast.LENGTH_SHORT).show();
+                    }
                 }
                 return true;
             }
@@ -120,7 +129,7 @@ public class MainActivity extends Activity {
             }
         });
         page.loadUrl(HOME);
-        processReminderIntent(getIntent());
+        if (!receiveReading(getIntent(), saved == null)) processReminderIntent(getIntent());
     }
 
     private void refreshReminders() {
@@ -264,9 +273,49 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Text stays in memory until the local document accepts it. No clipboard or URI grants.
+    private boolean receiveReading(Intent intent, boolean fresh) {
+        if (intent == null) return false;
+        String action = intent.getAction();
+        boolean selected = Intent.ACTION_PROCESS_TEXT.equals(action);
+        if (!selected && !Intent.ACTION_SEND.equals(action)) return false;
+        if (selected) setResult(RESULT_CANCELED);
+        setIntent(new Intent(this, getClass()));
+        if (!fresh || !"text/plain".equals(intent.getType())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return true;
+        CharSequence raw;
+        try {
+            raw = intent.getCharSequenceExtra(selected ? Intent.EXTRA_PROCESS_TEXT : Intent.EXTRA_TEXT);
+        } catch (RuntimeException invalid) {
+            return true;
+        }
+        if (raw == null || raw.length() > 7600 || raw.toString().trim().isEmpty()) {
+            Toast.makeText(this, "请选择 1 至 7600 个字符", Toast.LENGTH_SHORT).show();
+        } else if (reading != null) {
+            Toast.makeText(this, "请先处理上次选文", Toast.LENGTH_SHORT).show();
+        } else {
+            reading = raw.toString();
+            deliverReading();
+        }
+        return true;
+    }
+
+    private void deliverReading() {
+        if (reading == null || deliveringReading || !pageReady || page == null) return;
+        String url = page.getUrl();
+        if (url == null || !(HOME.equals(url) || url.startsWith(HOME + "#"))) return;
+        deliveringReading = true;
+        page.evaluateJavascript("window.AtlasReading?.receive(" + JSONObject.quote(reading) + ")", result -> {
+            deliveringReading = false;
+            reading = null;
+            if ("false".equals(result) && !isFinishing())
+                Toast.makeText(this, "请先处理上次选文", Toast.LENGTH_SHORT).show();
+        });
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        processReminderIntent(intent);
+        if (!receiveReading(intent, true)) processReminderIntent(intent);
     }
 
     @Override protected void onResume() {
