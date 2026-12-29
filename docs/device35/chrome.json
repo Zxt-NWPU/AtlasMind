@@ -1,0 +1,250 @@
+{
+  "browser": "Chrome 159.0.8154.113",
+  "platform": "desktop mobile viewport",
+  "simulated_video": true,
+  "setup_turns": 3,
+  "observed_turns": 0,
+  "passed": [
+    {
+      "case": "logged-out-queued-then-cancelled",
+      "turns": 0
+    },
+    {
+      "case": "attachment-cancel-and-pending-lock",
+      "turns": 0,
+      "files": 1
+    },
+    {
+      "case": "attachment-accepted-once",
+      "turns": 0,
+      "files": 1,
+      "quote_chars": 23,
+      "caret": 34
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 1,
+      "css": [
+        640,
+        336
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 1,
+      "css": [
+        320,
+        380
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 1,
+      "css": [
+        360,
+        616
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 2,
+      "css": [
+        640,
+        336
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 2,
+      "css": [
+        320,
+        380
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 2,
+      "css": [
+        360,
+        616
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 3,
+      "css": [
+        640,
+        336
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 3,
+      "css": [
+        320,
+        380
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "resize-cancel",
+      "turns": 0,
+      "iteration": 3,
+      "css": [
+        360,
+        616
+      ],
+      "escape": 1,
+      "selection": [
+        2,
+        5
+      ],
+      "focus": false,
+      "files": 1
+    },
+    {
+      "case": "7601-utf16-rejected",
+      "turns": 0,
+      "files": 1
+    },
+    {
+      "case": "8005-combined-rejected",
+      "turns": 0,
+      "files": 1
+    },
+    {
+      "case": "7600-accepted-exactly-8000",
+      "turns": 0,
+      "files": 1
+    },
+    {
+      "case": "A-B-A-isolated",
+      "turns": 0,
+      "A_draft_after_logout": "cleared",
+      "A_files_after_logout": 0
+    },
+    {
+      "case": "active-answer-refuses-import",
+      "turns": 0
+    },
+    {
+      "case": "mock-video-200",
+      "turns": 0,
+      "same_coach_node_exercise_message": true,
+      "same_answer": true,
+      "link_top_before_after": [
+        281,
+        281
+      ],
+      "scroll_top_before_after": [
+        800,
+        800
+      ]
+    },
+    {
+      "case": "mock-video-410",
+      "turns": 0,
+      "same_coach_node_exercise_message": true,
+      "same_answer": true,
+      "link_top_before_after": [
+        281,
+        281
+      ],
+      "scroll_top_before_after": [
+        800,
+        800
+      ]
+    },
+    {
+      "case": "mock-video-disconnected",
+      "turns": 0,
+      "same_coach_node_exercise_message": true,
+      "same_answer": true,
+      "link_top_before_after": [
+        281,
+        281
+      ],
+      "scroll_top_before_after": [
+        800,
+        800
+      ]
+    },
+    {
+      "case": "mock-video-415",
+      "turns": 0,
+      "same_coach_node_exercise_message": true,
+      "same_answer": true,
+      "link_top_before_after": [
+        281,
+        281
+      ],
+      "scroll_top_before_after": [
+        800,
+        800
+      ]
+    }
+  ]
+}
