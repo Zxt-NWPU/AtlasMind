@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from typing import NamedTuple
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
@@ -21,29 +22,72 @@ SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") 
            Path.home() / "AppData/Local/Android/Sdk")
 ADB = Path(os.environ.get("DEVICE35_ADB") or SDK / "platform-tools/adb.exe")
 MUMU_MANAGER = Path(os.environ.get("DEVICE35_MUMU_MANAGER") or shutil.which("MuMuManager.exe") or "MuMuManager.exe")
-SERIAL = os.environ.get("DEVICE35_SERIAL")
+
+
+class Target(NamedTuple):
+    instance: str
+    serial: str
+
+
+BOUND: Target | None = None
+
+
+def manager_target(instance):
+    """Resolve only the requested instance, never the first item in a device list."""
+    try:
+        result = subprocess.run([str(MUMU_MANAGER), "info", "-v", instance], check=True,
+                                capture_output=True, text=True, encoding="utf-8-sig", timeout=8)
+        info = json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Cannot verify the MuMu instance") from exc
+    # Some manager versions wrap a single record in a map keyed by index.
+    if isinstance(info, dict) and set(info) == {instance}:
+        info = info[instance]
+    if not isinstance(info, dict) or str(info.get("index")) != instance:
+        raise RuntimeError("Missing or mismatched MuMu instance index")
+    if info.get("is_process_started") is not True or info.get("is_android_started") is not True:
+        raise RuntimeError("MuMu instance is not running Android")
+    if info.get("adb_host") != "127.0.0.1":
+        raise RuntimeError("MuMu ADB host is not loopback")
+    port = str(info.get("adb_port"))
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:
+        raise RuntimeError("MuMu ADB port is invalid")
+    return Target(instance, "127.0.0.1:" + port)
 
 
 def select_device():
-    global SERIAL
+    global BOUND
+    BOUND = None
     if not __debug__:
         raise SystemExit("Assertions must be enabled")
     if not MUMU_MANAGER.is_file():
-        raise SystemExit("Set DEVICE35_MUMU_MANAGER to MuMuManager.exe for instance 0 cleanup")
+        raise SystemExit("Set DEVICE35_MUMU_MANAGER to MuMuManager.exe")
     if not os.environ.get("JAVA_HOME") and not shutil.which("javac"):
         raise SystemExit("Set JAVA_HOME to the JDK directory")
-    if SERIAL and not re.fullmatch(r"127\.0\.0\.1:\d+", SERIAL):
-        raise SystemExit("Only a local MuMu TCP endpoint is allowed")
     if not ADB.is_file():
         raise SystemExit("Set DEVICE35_ADB or ANDROID_HOME to the local Android SDK")
-    if SERIAL is None:
-        devices = subprocess.run([str(ADB), "devices"], capture_output=True, text=True,
+    instance = os.environ.get("DEVICE35_INSTANCE", "0")
+    if not re.fullmatch(r"0|[1-9][0-9]*", instance):
+        raise SystemExit("DEVICE35_INSTANCE must be one numeric instance index")
+    try:
+        target = manager_target(instance)
+        if os.environ.get("DEVICE35_SERIAL", target.serial) != target.serial:
+            raise SystemExit("DEVICE35_SERIAL does not match the requested MuMu instance")
+        devices = subprocess.run([str(ADB), "devices"], check=True, capture_output=True, text=True,
                                  encoding="utf-8", errors="replace", timeout=10)
-        local = [line.split()[0] for line in devices.stdout.splitlines()
-                 if re.fullmatch(r"127\.0\.0\.1:\d+\s+device", line.strip())]
-        if len(local) != 1:
-            raise SystemExit("Set DEVICE35_SERIAL when adb has zero or multiple local TCP devices")
-        SERIAL = local[0]
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        raise SystemExit("Unable to verify local MuMu and ADB binding") from exc
+    matches = [line.split() for line in devices.stdout.splitlines() if line.split()[:1] == [target.serial]]
+    if matches != [[target.serial, "device"]]:
+        raise SystemExit("Expected one online ADB entry for the requested MuMu instance")
+    BOUND = target
+
+
+def checked_target():
+    # Do not follow a reassigned TCP port, including during best-effort cleanup.
+    if BOUND is None or manager_target(BOUND.instance) != BOUND:
+        raise RuntimeError("Unverified or changed MuMu device binding")
+    return BOUND
 
 
 EVIDENCE = ROOT / "docs/device35/runs" / uuid.uuid4().hex[:12]
@@ -58,60 +102,32 @@ def command(args, **kwargs):
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"{Path(str(args[0])).name} timed out") from exc
     if p.returncode:
-        details = (p.stderr + " " + p.stdout).replace(SERIAL, "[local-mumu]").strip()
+        details = (p.stderr + " " + p.stdout).strip()
+        if BOUND:
+            details = details.replace(BOUND.serial, "[local-mumu]")
         raise RuntimeError(f"{Path(str(args[0])).name} exit={p.returncode}: {details[-500:]}")
     return p.stdout.strip()
 
 
+def adb_args(*args):
+    return [str(ADB), "-s", checked_target().serial, *args]
+
+
 def adb(*args):
-    return command([ADB, "-s", SERIAL, *args], timeout=12)
+    return command(adb_args(*args), timeout=12)
+
+
+def manager_command(action, line):
+    target = checked_target()
+    return command([MUMU_MANAGER, action, "-v", target.instance, "--cmd", line], timeout=15)
 
 
 def manager_shell(line):
-    if not MUMU_MANAGER.is_file():
-        raise RuntimeError("MuMuManager is unavailable for safe device cleanup")
-    p = subprocess.run([str(MUMU_MANAGER), "sh", "-v", "0", "--cmd", line], capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", timeout=15)
-    if p.returncode:
-        raise RuntimeError("MuMuManager shell command failed: " + (p.stderr or p.stdout)[-300:])
-    return p.stdout.strip()
+    return manager_command("sh", line)
 
 
 def manager_adb(line):
-    if not MUMU_MANAGER.is_file():
-        raise RuntimeError("MuMuManager is unavailable for ADB cleanup")
-    p = subprocess.run([str(MUMU_MANAGER), "adb", "-v", "0", "--cmd", line], capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", timeout=15)
-    if p.returncode:
-        raise RuntimeError("MuMuManager ADB command failed: " + (p.stderr or p.stdout)[-300:])
-    return p.stdout.strip()
-
-
-def ensure_device():
-    if MUMU_MANAGER.is_file():
-        try:
-            p = subprocess.run([str(MUMU_MANAGER), "adb", "-v", "0", "--cmd", "devices -l"],
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=8)
-            try:
-                info = json.loads(p.stdout or "{}")
-                listed = info.get("cmd_output", "") if isinstance(info, dict) else p.stdout
-            except json.JSONDecodeError:
-                listed = p.stdout
-            if not re.search(r"(?m)^" + re.escape(SERIAL) + r"\s+device(?:\s|$)", listed):
-                raise SystemExit("local MuMu ADB is not online; no app or system settings were changed")
-            return
-        except subprocess.TimeoutExpired as exc:
-            raise SystemExit("MuMuManager ADB status timed out; no app or system settings were changed") from exc
-    try:
-        # Do not capture pipes here: adb may spawn its daemon on first use, and
-        # the daemon can inherit captured handles on Windows even if the client
-        # is terminated on timeout.
-        p = subprocess.run([str(ADB), "-s", SERIAL, "get-state"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
-    except subprocess.TimeoutExpired as exc:
-        raise SystemExit("local MuMu ADB did not answer within 8 seconds") from exc
-    if p.returncode:
-        raise SystemExit("local MuMu ADB is not online; no app or system settings were changed")
+    return manager_command("adb", line)
 
 
 def save_results(results):
@@ -152,7 +168,7 @@ def top_package():
 
 
 def process_pid(pkg):
-    p = subprocess.run([str(ADB), "-s", SERIAL, "shell", "pidof", pkg], capture_output=True,
+    p = subprocess.run(adb_args("shell", "pidof", pkg), capture_output=True,
                        text=True, encoding="utf-8", errors="replace", timeout=8)
     return p.stdout.strip() if p.returncode == 0 else None
 
@@ -176,7 +192,7 @@ def ui():
     try:
         # MuMu 6.8.23 can emit the completed dump and then exit uiautomator with
         # 139. Trust the actual XML file, not the shell process exit code.
-        p = subprocess.run([str(ADB), "-s", SERIAL, "shell", "uiautomator", "dump", remote],
+        p = subprocess.run(adb_args("shell", "uiautomator", "dump", remote),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
         xml = adb("shell", "cat", remote)
         if "<hierarchy" not in xml:
@@ -332,7 +348,6 @@ def build(work, pkg, port):
 
 def main():
     select_device()
-    ensure_device()
     print("Device evidence:", EVIDENCE.relative_to(ROOT))
     # The server and database are always created after the isolated environment is set.
     expected = (ROOT / "services/coach").resolve()
@@ -423,19 +438,22 @@ def main():
                     wait(lambda: not foreground(reader_pkg), 3)
                 except Exception:
                     try: manager_shell("am start -n " + reader_pkg + "/dev.atlasmind.reader35.Reader --ez cleanup true")
-                    except Exception: pass
+                    except Exception:
+                        results.append(dict(case="reader-cleanup", status="blocked_or_failed", turns=0))
             if reverse:
                 try:
                     adb("reverse", "--remove", "tcp:" + str(port))
                 except Exception:
                     try: manager_adb("reverse --remove tcp:" + str(port))
-                    except Exception: pass
+                    except Exception:
+                        results.append(dict(case="reverse-cleanup", status="blocked_or_failed", turns=0))
             for name in reversed(installed):
                 try:
                     adb("uninstall", name)
                 except Exception:
                     try: manager_shell("pm uninstall " + name)
-                    except Exception: pass
+                    except Exception:
+                        results.append(dict(case="uninstall-cleanup", status="blocked_or_failed", turns=0))
             server.should_exit = True; thread.join(timeout=5)
             save_results(results)
 
@@ -529,7 +547,7 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
                 # Some MuMu/Android builds omit Select all from the floating toolbar.
                 # Ctrl+A still changes selection in the real native TextView; it does
                 # not call the production bridge or fabricate an imported value.
-                command([ADB, "-s", SERIAL, "shell", "input", "keycombination", "113", "29"])
+                adb("shell", "input", "keycombination", "113", "29")
                 method = "Android native TextView Ctrl+A fallback"
         selected = wait(lambda: reader_selection() if reader_selection() and
                          (not whole or reader_selection()[2] == reader_selection()[1] - reader_selection()[0]) else None, 8)
@@ -547,8 +565,8 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
                            str(process_text_registered()) + "; selection=" + str(reader_selection()))
 
     def process_text_registered():
-        p = subprocess.run([str(ADB), "-s", SERIAL, "shell", "cmd", "package", "query-activities",
-                            "--brief", "-a", "android.intent.action.PROCESS_TEXT", "-t", "text/plain"],
+        p = subprocess.run(adb_args("shell", "cmd", "package", "query-activities",
+                                     "--brief", "-a", "android.intent.action.PROCESS_TEXT", "-t", "text/plain"),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=12)
         return p.returncode == 0 and pkg in p.stdout
 

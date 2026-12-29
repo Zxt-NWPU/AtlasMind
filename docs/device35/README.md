@@ -21,7 +21,7 @@
 - 输入框选中第 2 至 5 位之间的文字，打开选文后改变视口，按 Esc。此时选区仍在，继续输入需重新聚焦。建议在 `reading-bridge.js` 的 `clear()` 移除弹窗时核对焦点恢复。
 - 带文字和文件退出 A，再登录 B 写草稿，退出后回 A。两边均显示空草稿。`app.js` 的 `clearSession()` 和 `conversation.js` 的 `conversationClear()` 主动清理会话草稿，需分开看账号隔离和退出后恢复。
 - 初次合成视频页遗漏 UTF-8 导致乱码。另一次入场动画期间读到 285→281 的偏移。补齐响应编码并等待有限动画完成后，连续两轮严格比对通过。Android 壳对 `ACTION_VIEW` 抛出 ActivityNotFoundException 或 SecurityException 时有提示分支，仅做源码检查。仍需在无处理应用的隔离设备上实际点击，核对提示、消息、题号和续答。
-- 旧 MuMu 外链指向 example.invalid，按服务规则归类为阅读链接，旧截图不能证明视频卡片或断网通过。设备脚本现用稳定 ID 与滚动位置断言，Wi-Fi 关闭和点击分屏入口最多记部分覆盖。修正了 Reader 清理组件名、带内嵌引号的正文断言和无需提交时的 /turn 断言。脚本仅静态检查，未复跑设备，也未核实旧合成下载文件清理情况。
+- 旧 MuMu 外链指向 example.invalid，按服务规则归类为阅读链接，旧截图不能证明视频卡片或断网通过。设备脚本现用稳定 ID 与滚动位置断言，Wi-Fi 关闭和点击分屏入口最多记部分覆盖。修正了 Reader 清理组件名、带内嵌引号的正文断言和无需提交时的 /turn 断言。本轮做了脚本静态检查和设备绑定替身测试，未复跑设备，也未核实旧合成下载文件清理情况。
 
 ## 不接设备的复跑
 
@@ -30,12 +30,13 @@
 ```powershell
 $env:PYTHONPATH = (Resolve-Path .\services\coach).Path
 $env:PYTHONUTF8 = '1'
+python -B -m pytest -q -p no:cacheprovider tests/device35/test_device_binding.py
 python -B tests/device35/browser.py
 python -B tests/browser_reading_bridge.py
 python -B -m pytest -q -p no:cacheprovider tests/test_learning_links.py
 ```
 
-本次复跑结果为 21 条 Chrome 检查通过、原桥接回归通过、链接测试 9 passed，另有一条 Starlette/httpx 弃用提示。
+本次复跑结果为 21 条 Chrome 检查通过、原桥接回归通过、链接测试 9 passed，另有一条 Starlette/httpx 弃用提示。设备绑定另有 18 个替身用例通过，覆盖非零实例、端口不匹配、离线、重复记录、配置异常和清理前端口重分配。这些用例替换了子进程调用，未运行 MuMu 或 ADB。
 
 ## 历史 MuMu 结论
 
@@ -101,7 +102,7 @@ MuMu 上复现两项客户端集成问题：系统选中文字后，长按菜单
 
 ## 设备复跑（需另行准备隔离实例）
 
-只在无用户资料的专用 MuMu 实例 0 上运行，确认只有该实例的本机 TCP 设备在线。需 Android SDK 36 平台及 Build Tools、JDK 21、MuMuManager.exe。用 ANDROID_HOME、JAVA_HOME、DEVICE35_MUMU_MANAGER 指定 SDK、JDK 目录和管理器可执行文件路径。Python 依次取 DEVICE35_PYTHON 指定的可执行文件、已激活的虚拟环境、仓库 .venv、PATH。
+只在无用户资料的专用 MuMu 实例上运行。默认选择实例 0，其他专用实例用 `DEVICE35_INSTANCE` 指定单个数字索引。需 Android SDK 36 平台及 Build Tools、JDK 21、MuMuManager.exe。用 ANDROID_HOME、JAVA_HOME、DEVICE35_MUMU_MANAGER 指定 SDK、JDK 目录和管理器可执行文件路径。Python 依次取 DEVICE35_PYTHON 指定的可执行文件、已激活的虚拟环境、仓库 .venv、PATH。
 
 ```powershell
 $env:PYTHONPATH='services/coach'
@@ -117,7 +118,9 @@ $env:DEVICE35_PHASE='send'
 Remove-Item Env:DEVICE35_PHASE
 ```
 
-脚本在操作前检查指定本地 MuMu ADB 为 `device`，不接远程设备。不要把逻辑窄屏写成分屏；真实 split-screen 要在系统 Recents 中进入并核对分屏窗口。
+脚本先读取 `MuMuManager info -v <索引>`，要求返回同一 index、已启动的进程和 Android、adb_host 为 127.0.0.1 及有效 adb_port。若设置了 `DEVICE35_SERIAL`，它必须与该实例的本地端点完全一致。还需在 ADB 列表中唯一匹配在线设备。每次定向 ADB 调用和管理器清理前均复核实例及端口，无法匹配时拒绝操作，清理失败需人工核查。管理器响应格式仅用合成样例验证，真实版本字段缺失会停止执行。
+
+不要把逻辑窄屏写成分屏；真实 split-screen 要在系统 Recents 中进入并核对分屏窗口。
 
 ## 历史设备编译记录
 
