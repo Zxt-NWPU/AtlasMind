@@ -1,0 +1,13 @@
+[
+  {
+    "case": "cold-shell-startup",
+    "status": "passed",
+    "turns": 0
+  },
+  {
+    "case": "login-A-through-real-form",
+    "status": "blocked_or_failed",
+    "reason": "condition timed out",
+    "turns": 0
+  }
+]

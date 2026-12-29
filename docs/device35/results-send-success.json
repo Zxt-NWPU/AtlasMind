@@ -1,0 +1,5 @@
+[
+  {"case":"ACTION_SEND-accept-once","status":"pass","turns":0,"source_chars":23,"quotes_and_newline_preserved":true,"append_count":1,"draft_preserved":true,"attachment_count_before":0,"attachment_count_after":0},
+  {"case":"ACTION_SEND-cancel-import-sheet","status":"pass","turns":0,"draft_unchanged":true,"attachment_count_unchanged":true},
+  {"case":"ACTION_SEND-cancel-system-chooser","status":"pass","turns":0,"no_import_sheet":true}
+]
