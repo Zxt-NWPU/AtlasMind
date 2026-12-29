@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
     private WebView page;
     private String reading;
     private boolean pageReady;
+    private boolean freshLaunch;
     private boolean deliveringReading;
     private LessonNotice lessonNotice;
     private ValueCallback<Uri[]> files;
@@ -133,6 +134,7 @@ public class MainActivity extends Activity {
     };
 
     @Override public void onCreate(Bundle saved) {
+        freshLaunch = saved == null;
         super.onCreate(saved);
         getWindow().setStatusBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -218,7 +220,7 @@ public class MainActivity extends Activity {
             }
         });
         page.loadUrl(HOME);
-        if (!receiveReading(getIntent(), saved == null)) processReminderIntent(getIntent());
+        if (!receiveReading(getIntent(), freshLaunch)) processReminderIntent(getIntent());
     }
 
     private void cancelPendingReminder() {

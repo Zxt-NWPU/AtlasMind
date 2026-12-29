@@ -133,6 +133,16 @@ def paper(page, frames):
     assert page.locator(".practiceRecordRow em").all_text_contents() == ["本题独立完成", "本题受助完成"]
 
 
+    page.locator(".sheet").get_by_role("button", name="关闭", exact=True).first.click()
+    transfer = turn_click(page, "独立复验")["exercise"]
+    assert transfer["transfer"] and not transfer.get("hint")
+    follow = submit(page, "7个百分点")["exercise"]
+    assert not follow.get("input_options") and "不变" in follow["prompt"]
+    result = submit(page, "不变")
+    assert assert_case(result, "points", "pass")["skill_result"]["transfer"]
+    assert not result.get("independent_check")
+
+
 def rhythm(page, frames):
     original = start(page, "节拍诊断")["exercise"]
     for choice, question, advice, name in [
@@ -205,7 +215,7 @@ def rehearse(browser, api, base, guide, journey, width, height, frames):
         assert not state.get("exercise") and not state["done"] and not state["mastery"]
         rows = [r for r in state["history"] if r.get("outcome")]
         assert [r["outcome"] for r in rows] == {
-            "pitch": ["pass"], "paper": ["assisted", "pass"], "uke": ["pass", "pass"]
+            "pitch": ["pass"], "paper": ["assisted", "pass", "pass"], "uke": ["pass", "pass"]
         }[guide]
         assert not errors, errors
         elapsed = time.perf_counter() - started
