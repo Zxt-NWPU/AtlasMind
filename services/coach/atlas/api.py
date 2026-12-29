@@ -209,6 +209,12 @@ def coach_view(state):
     public["exercise"] = public_exercise(state["exercise"])
     if entries := drills.menu(state):
         public["practice_shortcuts"] = entries
+        if (prior := drills.transfer_source(state)) and any(
+            x["case"] == prior["skill_result"]["case"] for x in entries
+        ):
+            detail = prior["skill_result"]
+            if not detail.get("transfer") or prior["outcome"] != "pass" or detail.get("helped"):
+                public["independent_check"] = dict(source=prior["id"], case=detail["case"])
     public["learning"] = continuity.observations(state)
     public["mastery"] = evidence.mastery(state)
     public["reviews"] = continuity.reviews(state, now, public["learning"])

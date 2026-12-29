@@ -661,9 +661,7 @@ function chat(restoredPosition = null) {
     const replay = s.practice_shortcuts?.findIndex(x => x.case === last?.skill_result?.case);
     if (replay >= 0 && !ex && last?.reference?.status === "active")
       extra += `<button class="lite" onclick="startSkill(${replay})">${icon("target", 17)} ${last.skill_result.case === "rhythm" ? "再试一次" : "换一题"}</button>`;
-    if (!ex && last?.reference?.status === "active" && last.node === s.current &&
-        ["relative","points"].includes(last.skill_result?.case) &&
-        (last.helped || last.outcome !== "pass" || !last.skill_result.transfer))
+    if (!ex && s.independent_check)
       extra += `<button class="lite" onclick="act('talk','换题独立复验')">${icon("target",17)} 独立复验</button>`;
     if (ex?.kind === "dialogue") extra += continueCard(ex);
     else if (ex)
