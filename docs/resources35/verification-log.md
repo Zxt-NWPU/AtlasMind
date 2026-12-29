@@ -1,6 +1,6 @@
 # 逐项人工核验记录
 
-日期：2026-12-28（本机时区 UTC+08:00）。这份日志说明实际打开到什么程度，不将搜索结果、网络状态码或产品介绍当成视频播放证据。
+本机时区 UTC+08:00。网页和 PDF 于 2026-12-28 查阅。2026-12-29 更换 6 条视频候选并核对平台详情，四条用视频文字稿，两条用原生分集。没有播放视频。表内的备选 ID 均指同场景已读取正文的非视频条目。
 
 ## 答辩改稿
 
@@ -10,8 +10,8 @@
 | `def-fudan-predefense` | 网页读取工具实际打开 | 页面作者/来源、研究不足与难点反馈、线上预答辩报道段 | 可读的是文字报道，不是预答辩视频 | `def-nankai-conclusion`, `def-hhstu-review` |
 | `def-nju-question-example` | 网页读取工具实际打开 | 南京大学化学化工学院案例页及博士答辩追问描述 | 可读到产业量产与创新问题；仅作问题结构案例，不是通用答题范本 | `def-fudan-predefense`, `def-nankai-conclusion` |
 | `def-hhstu-review` | 网页读取工具实际打开 | 黄河科技学院教学督导简报标题及答辩流程/质量检查内容 | 可读公开文字；2020案例不代表当前统一政策 | `def-nankai-conclusion`, `def-nju-question-example` |
-| `def-video-kx-write` | 仅搜索索引元数据 | 索引返回标题“论文答辩PPT及答辩技巧”、账号“开心写论文”；简介自述职称未经独立核实 | 未打开视频播放页、未看画面或章节；片段留空。Chrome MCP约10秒超时，落到 `chrome-error://chromewebdata/` | `def-nankai-conclusion`, `def-fudan-predefense` |
-| `def-video-network-mentor` | 仅搜索索引元数据 | 索引返回“15分钟教你制作毕业答辩PPT”、账号“网络硕导”和简介片段 | 未打开播放页、未看视频/字幕；不得从标题长度估时间码。Chrome MCP超时 | `def-nju-question-example`, `def-hhstu-review` |
+| [`def-video-ab-metrics`](https://cloud.tencent.com/developer/video/22992) | 播放详情与视频文本。开发者社区直播小编（发布账号），腾讯云机器学习应用工程师培训，页面未列讲师姓名，页面日期 明确用时只描述任务耗时。另行记录学生选择哪版或对两版的偏好评分，并说明固定顺序可能影响判断。 | 17:15–19:18，中间还有 18:05 标记 | 课堂先区分实验组和对照组，再以电商下单率说明指标选择。把这一步用来检查答辩中的偏好判断，原题没有随机分组。 | `def-nankai-conclusion`、`def-fudan-predefense` |
+| [`def-video-outline`](https://cloud.tencent.com/developer/video/78569) | 播放详情与视频文本。廖雪梅（主讲），腾讯云开发者社区（发布账号），页面日期 2023-09-21 | 36:09–37:12，终点为下一段的时间标记 | 主讲人用自上而下的大纲梳理观点和理由。将写作方法迁移到答辩，逐句找依据，删除没有数据支持的推断。 | `def-nju-question-example`、`def-hhstu-review` |
 
 ## 论文读图
 
@@ -21,8 +21,8 @@
 | `graph-cau-figure-units` | 网页读取工具实际打开PDF文本 | 中国农业大学研究生院2025版规范第5页图表文字 | 读到术语/符号/单位一致、表格参数注明单位要求；模板附件未下载或检查 | `graph-shiep-axis-units`, `graph-stats-percent-point` |
 | `graph-shiep-axis-units` | 网页读取工具实际打开PDF文本 | 上海电力大学规范第5页坐标轴、图的自明性文字 | 文本可读；规范标记为2019年修订，不能替代最新学科规范 | `graph-cau-figure-units`, `graph-nuc-chart-labels` |
 | `graph-nuc-chart-labels` | 网页读取工具实际打开 | 中北大学学报格式规范，检索到图表坐标量/符号/单位条款 | 页面正文可读；属于期刊投稿格式，不直接规定合成题的变量含义 | `graph-cau-figure-units`, `graph-stats-percent-point` |
-| `graph-video-matplotlib-axis` | 仅搜索索引元数据 | 索引标题涉及论文绘图折线图时间轴标签；账号名索引为“五连单排一班” | 未核实播放页、画面、字幕或具体章节；片段留空，不能把绘图软件操作等同单位判断 | `graph-shiep-axis-units`, `graph-nuc-chart-labels` |
-| `graph-video-histogram` | 仅搜索索引元数据 | 索引标题和账号“数学老师恩哲kaka” | 仅候选统计直方图基础；没看到图示、具体教学内容或片段，播放页未打开 | `graph-stats-percent-point`, `graph-cau-figure-units` |
+| [`graph-video-line-labels`](https://cloud.tencent.com/developer/video/52684) | 播放详情与视频文本。尚硅谷（课程来源），腾讯云开发者课程（发布账号），页面未列个人讲师，页面日期 2022-12-02 | 20:03–21:07，终点为下一段的时间标记 | 课堂以 12 个月为横坐标，切换各数据点的数值显示。迁移时先辨清组别和指标，不能把两图里的 50% 视为同一次观测。 | `graph-shiep-axis-units`、`graph-nuc-chart-labels` |
+| [`graph-video-percent-format`](https://cloud.tencent.com/developer/video/52686) | 播放详情与视频文本。尚硅谷（课程来源），腾讯云开发者课程（发布账号），页面未列个人讲师，页面日期 2022-12-02 | 06:02–08:03，中间还有 07:00 标记 | 课程演示四块饼图都带百分号时，显示格式与各部分按总量归一化仍可不同。用反例检查是否应把两个率相加。 | `graph-stats-percent-point`、`graph-cau-figure-units` |
 
 ## 节拍练习
 
@@ -32,17 +32,12 @@
 | `rhythm-pep-note-values` | 网页读取工具实际打开PDF文本 | 人教教学设计的音符、休止符、均拍及节奏朗读目标/过程 | 页面内容可读，主要面向小学唱游音乐；迁移仅限基础拍点/时值，不是尤克里里教程 | `rhythm-swu-metronome`, `rhythm-tissimo-counting` |
 | `rhythm-tissimo-counting` | 网页读取工具实际打开 | Tissimo中文文章标题、作者、开篇计数法；公开页面列出节奏练习说明 | 正文可读；来源为商业音乐产品团队，练习纸下载和演奏演示未独立检查 | `rhythm-pep-note-values`, `rhythm-ujn-syllabus` |
 | `rhythm-ujn-syllabus` | 网页读取工具实际打开 | 济南大学音乐学院大纲中的基本节奏型、节拍转换、连音转换 | 公开文字可读；是打击乐大纲，无完整练习谱，也非尤克里里专项 | `rhythm-swu-metronome`, `rhythm-tissimo-counting` |
-| `rhythm-video-qutan` | 网页读取工具打开了B站文本页元数据；未播放 | 标题、账号“趣弹音乐尤克里里”和简介“干货分享：刘峰” | 播放器/章节/谱例未核验；Chrome MCP导航超时，片段留空 | `rhythm-swu-metronome`, `rhythm-pep-note-values` |
-| `rhythm-video-taozi` | 仅搜索索引元数据 | 索引标题、账号名和部分选集介绍 | 未在播放页确认章次或时间；没有从索引摘要抄用时间码，片段留空 | `rhythm-ujn-syllabus`, `rhythm-tissimo-counting` |
+| [`rhythm-video-meter`](https://www.bilibili.com/video/av19160407?p=4) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 两小节共 8 拍。只记录口数，未做下扫，不记录演奏达标。 | 详情当前选中 4/38，原生目录“04.拍号 小节”，时长 04:46 | 平台第 4 集单独讲拍号与小节。先定位每小节的第一拍，便于分清两轮练习各从哪里开始。 | `rhythm-swu-metronome`、`rhythm-pep-note-values` |
+| [`rhythm-video-reinforce`](https://www.bilibili.com/video/av19160407?p=7) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 先退回只数拍或减速，稳定后再加下扫。可写自述尝试下扫及节拍不稳，没有外部证据不能写已达标。 | 详情当前选中 7/38，原生目录“07.节奏强化1”，时长 11:10 | 第 7 集是独立的节奏强化练习。右手下扫是本项目追加的迁移动作，章节目录没有标明尤克里里演示。 | `rhythm-ujn-syllabus`、`rhythm-tissimo-counting` |
 
-## 浏览器与访问尝试
+## 复核路径和证据边界
 
-1. 优先使用 Google Chrome MCP。导航到 B 站 `BV1RJ411Y76Q`、`BV1J3411K7Bd` 和 YouTube `NFRaIHJ3hgE` 时均未加载内容；工具返回导航超时，YouTube控制台有 `net::ERR_CONNECTION_CLOSED`，B站显示 Chrome 错误页。没有使用登录账号，也没有尝试绕过平台访问控制。
-2. Google搜索页的Chrome尝试曾出现限流错误页。本轮不将搜索结果页面当作候选来源。
-3. 为继续完成独立资料项，使用了网页读取工具打开并核对上面记为 `reader_text_opened` 的院校/机构页面与PDF文本。网页读取工具得到正文不等于桌面Chrome视觉渲染、移动端适配或视频播放验证。
-4. 未用 HTTP 200 判定内容。没有下载视频、保存视频文件、登录私人账号、使用付费服务或将外部材料复制进清单。
-5. 额外核对了[中央音乐学院网络视频平台的“拿谱就唱——视唱练耳轻松学”视频详情](https://video.ccom.edu.cn/c/a/content_298.shtml)。详情页清楚写出“仅限登录用户观看”，并显示“应版权要求，本内容需要付费观看（3元）”（正文第25–45行）；因此它不是可免费公开播放的候选，也没有放进清单。国家高等教育智慧教育平台清华答辩视频课程搜索结果虽然有课程简介，但页面读取被重定向到无正文的课程门户，没有验证具体视频/片段，故未纳入。
-
-## 需要补做的人工步骤
-
-每个视频候选都需要一位能直接访问对应平台的复核者：打开播放详情页，核实标题与上传者、实际播放/公开限制；实际观看目标片段或逐字稿，或者确认平台原生章节名称；据此填写 `recommended_fragment` 与 `verification.video_content_checked` / `verification.video_content_basis`。核验日期更新为实际操作当天。若无法播放，不把该视频计入正式条目，保留原因并换成另一条有可核实详情的公开资料。
+- **腾讯云开发者社区**。从每个播放详情页核对标题、作者栏和“视频文本”。在 22992 中按 17:15、18:05、19:18 依次找分组、下单率、实验单元。78569 的 36:09 段说明先写一句话观点，再列分论点。52684 的 20:03 段先切换数据点值，后提到横轴十二个月。52686 的 06:02 与 07:00 两段比较百分比格式和四块数据的总和。平台说明文字由机器转译，故不据此转录代码、逐字引用或断言画面内容。
+- **哔哩哔哩**。分别打开带 `?p=4`、`?p=7` 的播放地址，核对页面分集标题、视频选集当前项、时长和上传账号。两页母课同为《基础乐理入门（共38集）》，第 4 集位于切分节奏与强弱拍之间，第 7 集位于反复记号与倚音之间。保留查询参数才能直达对应视频。来源栏的授权说明仅为上传者自述。没有核实节拍口令、速度或乐器指法。
+- **获取范围**。网页读取工具可读上述六页的公开文本，可能来自不同日期的缓存。复核日指本次阅读日期。未登录，未取得实际播放、跨地区或移动端播放器证据。Chrome MCP 因配置目录正被占用而无法新建隔离页，未关闭既有浏览器。另用独立 Chrome 尝试加载四个腾讯云地址及两条 B 站分集跳转后的地址，均在页面导航阶段返回 `ERR_CONNECTION_CLOSED`。未下载视频、未调用付费服务。
+- **筛选**。上轮 6 个 B 站候选无可靠片段，已更换并赋新 ID。另查[乌克岛刷奏与拨弦](https://www.ukuleleislands.com/online_teaching/info.php?id=35)，只见版本说明和嵌入播放器，未见分段或文稿。[罗老师吉他课](https://www.bilibili.com/cheese/play/ss185043757) 标价 99 元，节奏训练课未标完整试看。[中央音乐学院课程](https://video.ccom.edu.cn/c/a/content_298.shtml) 上轮核到登录与付费要求。这些均未列入清单。
