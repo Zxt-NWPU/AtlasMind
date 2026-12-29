@@ -42,18 +42,21 @@ function nav(current) {
       ${icon(key,25)}<span>${label}</span></button>`).join("");
   return `<nav class="atlasNav" aria-label="主导航">${buttons}<i class="navBank left" aria-hidden="true"></i><i class="navBank right" aria-hidden="true"></i><i class="navOrb" aria-hidden="true"></i></nav>`;
 }
-function mount(previous) {
+function mount(previous, position) {
   const bar=app.querySelector(".atlasNav");
-  if(!bar)return;
+  if(!bar)return 0;
   const buttons=[...bar.querySelectorAll("button")];
   const end=buttons.findIndex(b=>b.classList.contains("on"));
   const start=buttons.findIndex(b=>b.dataset.tab===previous);
   const orb=bar.querySelector(".navOrb"),banks=bar.querySelectorAll(".navBank");
   const {min,max,abs,cos,PI}=Math;
   const sm=(a,b,t)=>{const u=min(1,max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
-  let last=-1,v=start<0?end:start,frame,drag;
+  let last=-1,v=Number.isFinite(position)?position:start<0?end:start,frame,drag;
+  // ui-0322 manual travel, seconds converted to ms. Preserve the visible pose on a retap.
+  const duration=distance=>194+32*Math.abs(distance);
   function paint(position,flow=0,turn=1) {
     v=position;
+    bar.dataset.position=String(v);
     const xx=j=>(j-2)*246;
     const left=-600,right=600,cx=xx(v),width=126+12*flow;
     const id=Math.round(v);
@@ -74,18 +77,19 @@ function mount(previous) {
   }
   function settle(target) {
     cancelAnimationFrame(frame);
-    if(quiet.matches || v===target)return paint(target);
-    const from=v,t0=performance.now();
+    if(quiet.matches || v===target){paint(target);return 0;}
+    const from=v,t0=performance.now(),ms=duration(target-from);
     const move=now=>{
       if(!bar.isConnected)return;
-      const t=min(1,max(0,(now-t0)/660)),u=sm(0,1,t);
+      const t=min(1,max(0,(now-t0)/ms)),u=sm(0,1,t);
       const turn=abs(cos(PI*sm(.249,.745,u)));
       paint(from+(target-from)*u,Math.sin(t*PI),turn);
       if(t<1)frame=requestAnimationFrame(move);
     };
     move(t0);
+    return ms;
   }
-  settle(end);
+  const travel=settle(end);
   function release(e,cancel=false){
     if(!drag || drag.id!==e.pointerId)return;
     const moved=drag.moved;
@@ -121,6 +125,7 @@ function mount(previous) {
     const dir=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;
     if(dir){e.preventDefault();buttons[(end+dir+5)%5].click();}
   });
+  return travel;
 }
 function underline(container) {
   let line=container.querySelector(".ut-line");

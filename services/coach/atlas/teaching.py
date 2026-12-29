@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from . import evidence, skill_flow, handbook
+from . import skill_flow, handbook
 from .domain import Decision, Mark
 
 METHODS = {
@@ -231,22 +231,15 @@ def build(state, turn, target, data):
     if drill:
         policy.update(case=drill["case"], material=drill["material"])
     elif target:
-        hidden = evidence.unavailable_sources(state)
-        prior = next(
-            (
-                r
-                for r in reversed(state["history"])
-                if r.get("skill_result")
-                and r.get("node") == target
-                and r.get("scope") == state.get("scopes", {}).get(target)
-                and r.get("id") not in hidden
-                and r["skill_result"]["skill"] in policy["methods"]
-            ),
-            None,
-        )
-        if prior:
+        prior = next(skill_flow.recent_results(state, target), None)
+        if prior and (prior.get("skill_result") or {}).get("skill") in policy["methods"]:
             policy["previous_case"] = prior["skill_result"]
-            if prior["skill_result"].get("helped") or prior["outcome"] == "assisted":
+            if prior["outcome"] == "retry" and prior["skill_result"].get("transfer"):
+                missing = [m["title"] for m in prior.get("marks", []) if m.get("result") != "met"]
+                policy["next_check"] = "repair_then_retry"
+                policy["check_gaps"] = missing
+                extra += "\n复验还没过。只处理 check_gaps 里的缺口。先让学员解释卡住的那一步，再用新题撤掉提示复验。"
+            elif prior["skill_result"].get("helped") or prior["outcome"] == "assisted":
                 extra += "\n上次借助过帮助。先回应本轮请求。需要复验时撤掉示例和解法，改变数据，保留原考点；学生要求提示则继续帮助，不据此判独立达标。"
                 policy["next_check"] = "unassisted_variant"
             elif prior["skill_result"].get("transfer") and prior["outcome"] == "pass":

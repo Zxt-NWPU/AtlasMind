@@ -106,8 +106,9 @@ function page(body, nav = "") {
   if (app.querySelector(".mapScreen")) mapCommit();
   const lastTab = app.querySelector(".atlasNav .on");
   const previous = lastTab?.dataset.tab;
+  const position = Number(lastTab?.parentElement?.dataset.position);
   app.innerHTML = body + nav;
-  atlasMotion.enter(previous);
+  atlasMotion.enter(previous, position);
 }
 const head = (t, go = "home()", end = "") =>
   "<header>" + ic("back", "返回", go) + "<b>" + t + "</b>" + end + "</header>";

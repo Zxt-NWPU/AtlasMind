@@ -234,13 +234,12 @@ def validate_comparison(flow, reply):
         )
 
 
-def recent_pattern(state, target):
+def recent_results(state, target):
     """Order cases and assessments by actual turn order, ignoring stale/withdrawn work."""
     scope = state.get("scopes", {}).get(target)
     if not scope:
         return []
     hidden = evidence.unavailable_sources(state)
-    rows = []
     for r in reversed(state["history"]):
         if (
             r.get("node") != target
@@ -252,6 +251,12 @@ def recent_pattern(state, target):
             and not r.get("skill_result")
         ):
             continue
+        yield r
+
+
+def recent_pattern(state, target):
+    rows = []
+    for r in recent_results(state, target):
         result = (
             "assisted" if r["outcome"] == "pass" and r.get("helped") else r["outcome"]
         )
