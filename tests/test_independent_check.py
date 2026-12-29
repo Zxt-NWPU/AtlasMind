@@ -41,3 +41,24 @@ def test_check_requires_both_relative_and_basis(core, first, base, outcome):
     s = submit(c, path, s, base)
     assert s["history"][-1]["outcome"] == outcome
     assert not s["done"]
+
+
+def test_retry_survives_intervening_teaching_and_routes_weak_step(core, monkeypatch):
+    from test_adaptive import stream, data
+    c, _ = core
+    path, s = start(c, "paper", "来一道增长率题")
+    s = submit(c, path, s, "25%", helped=True)
+    source = s["history"][-1]["id"]
+    calls = stream(monkeypatch, *[dict(action="teach", reply="只看两组数据。")] * 2)
+    s = turn(c, path, s["revision"], "talk", text="解释一下基数")
+    assert s["independent_check"]["source"] == source
+    assert data(calls[0])["teaching_skill"]["next_check"] == "unassisted_variant"
+    s = turn(c, path, s["revision"], "talk", text="换题独立复验")
+    s = submit(c, path, s, "28%")
+    s = submit(c, path, s, "32%")
+    s = turn(c, path, s["revision"], "talk", text="哪里错了")
+    plan = data(calls[1])["teaching_skill"]
+    assert plan["next_check"] == "repair_then_retry" and len(plan["check_gaps"]) == 1
+    response = c.post(path + "/evidence/" + source, json=dict(action="withdraw", revision=s["revision"]))
+    assert response.is_success
+    assert not c.get(path).json().get("independent_check")

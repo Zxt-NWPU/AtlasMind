@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from unicodedata import normalize
 
-from . import evidence, teaching
+from . import evidence, skill_flow, teaching
 from .domain import Adjustment, Challenge, Decision, Mark, check
 
 METRICS = (
@@ -92,24 +92,26 @@ def menu(state):
     ]
 
 
+def transfer_source(state):
+    if not state.get("current") or state.get("pending") or state.get("exercise"):
+        return None
+    prior = next(skill_flow.recent_results(state, state["current"]), None)
+    if prior and (prior.get("skill_result") or {}).get("case") in ("points", "relative"):
+        return prior
+
+
 def shortcut(state, turn):
     if turn.command == "talk" and turn.text.strip() == "换题独立复验":
-        previous = state["history"][-1] if state["history"] else {}
-        case = previous.get("skill_result", {}).get("case")
-        check(
-            case in ("points", "relative")
-            and previous.get("node") == state.get("current")
-            and previous.get("scope") == state.get("scopes", {}).get(state["current"])
-            and previous.get("id") not in evidence.unavailable_sources(state),
-            "请从当前读图练习重新开始",
-        )
-        return issue(state, turn, case, transfer=True)
+        previous = transfer_source(state)
+        check(previous is not None, "请从当前读图练习重新开始")
+        return issue(state, turn, previous["skill_result"]["case"], source=previous["id"])
     case = SHORTCUTS.get(turn.text.strip().rstrip("。！!"))
     if case and case in teaching.choices(state, turn):
         return issue(state, turn, case)
 
 
-def issue(state, turn, case, *, transfer=False):
+def issue(state, turn, case, *, source=None):
+    transfer = source is not None
     check(case in teaching.choices(state, turn), "当前不能替换原题，或练习与目标不符")
     node = state["current"]
     scope = state["scopes"][node]
@@ -141,7 +143,7 @@ def issue(state, turn, case, *, transfer=False):
             pair = next((v for v in variants if v not in used), None)
             check(pair, "这组独立练习已完成，请换个任务")
             a, b = pair
-            card.update(transfer=True, source=state["history"][-1]["id"])
+            card.update(transfer=True, source=source)
         material = f"模拟数据 · 同一批次的{metric}，甲组 {a}%，乙组 {b}%。"
         ask = (
             "乙组比甲组高几个百分点？"
