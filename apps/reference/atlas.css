@@ -315,3 +315,12 @@ body {background:#e9edf4}
 .studyLink span span{color:#415472;font-size:1rem}
 #app .reply .studyLink:active{background:#e7ecf7;transform:scale(.985)}
 @media(prefers-reduced-motion:reduce){#app .reply .studyLink:active{transition:none;transform:none}}
+
+/* One entry clock per layer, including its backdrop and controls. */
+#app .sheet.atlasSheet, #app .sheet.atlasSheet > .panel {animation:none!important}
+#app .sheet.atlasSheet .panel>.ic:first-of-type svg {animation-duration:280ms}
+#app .atlasSheet details>summary::after {transition-duration:240ms}
+#app .atlasSheet details[open]>:not(summary),
+#app .atlasSheet details[open] .chatMenuGrid {animation-duration:240ms}
+#app .login .mentorPortraits>i {animation-delay:0s;animation-duration:340ms}
+#app .dashboard .agendaTask,#app .weekArc circle:nth-child(2) {animation-duration:320ms}
