@@ -120,10 +120,10 @@
       "exercise_example": "把“8 名学生用时缩短，说明大家更喜欢新版”改成能经受追问的两句话。",
       "recommended_fragment": {"kind": "time_range", "start": "36:09", "end": "37:12"},
       "segment_reason": "主讲人用自上而下的大纲梳理观点和理由。将写作方法迁移到答辩，逐句找依据，删除没有数据支持的推断。",
-      "self_test": {"question": "哪句话可以直接保留为结果？第二句如何回答偏好追问？", "criterion": "2023-09-21"},
+      "self_test": {"question": "哪句话可以直接保留为结果？第二句如何回答偏好追问？", "criterion": "8 名学生按固定顺序试用时，任务用时中位数从 12 分钟降到 8 分钟。没有测量偏好，不能据此判断更喜欢哪版。"},
       "checked_date": "2026-12-29",
       "access": {"page_access": "reader_text_opened", "login": "未登录可读取详情和视频文本，播放登录要求未测", "region": "未测地域限制", "playback": "未实看，本机独立 Chrome 连接关闭"},
-      "verification": {"method": "web_reader_open", "published": "2023-09-未定", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。36:09 至 37:12 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
+      "verification": {"method": "web_reader_open", "published": "2023-09-21", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。36:09 至 37:12 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
       "alternative_ids": ["def-nju-question-example", "def-hhstu-review"]
     },
     {
@@ -215,10 +215,10 @@
       "exercise_example": "原图比较第七天留存率，甲组 40%、乙组 50%。换题后比较第三十天回访率，甲组 50%、乙组 65%。",
       "recommended_fragment": {"kind": "time_range", "start": "20:03", "end": "21:07"},
       "segment_reason": "课堂以 12 个月为横坐标，切换各数据点的数值显示。迁移时先辨清组别和指标，不能把两图里的 50% 视为同一次观测。",
-      "self_test": {"question": "两图中 50% 各指谁的什么指标？第二图相差多少？", "criterion": "2022-12-02"},
+      "self_test": {"question": "两图中 50% 各指谁的什么指标？第二图相差多少？", "criterion": "原图的 50% 是乙组第七天留存率，换题后的 50% 是甲组第三十天回访率。第二图乙组比甲组高 15 个百分点。"},
       "checked_date": "2026-12-29",
       "access": {"page_access": "reader_text_opened", "login": "未登录可读取详情和视频文本，播放登录要求未测", "region": "未测地域限制", "playback": "未实看，本机独立 Chrome 连接关闭"},
-      "verification": {"method": "web_reader_open", "published": "", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。20:03 至 21:07 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
+      "verification": {"method": "web_reader_open", "published": "2022-12-02", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。20:03 至 21:07 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
       "alternative_ids": ["graph-shiep-axis-units", "graph-nuc-chart-labels"]
     },
     {
@@ -234,10 +234,10 @@
       "exercise_example": "甲、乙两组留存率分别为 40% 与 50%，每个率以本组人数为分母。",
       "recommended_fragment": {"kind": "time_range", "start": "06:02", "end": "08:03"},
       "segment_reason": "课程演示四块饼图都带百分号时，显示格式与各部分按总量归一化仍可不同。用反例检查是否应把两个率相加。",
-      "self_test": {"question": "40% 和 50% 合计只有 90%，能否补一块 10% 当成未留存者？两组相差多少？", "criterion": "2022-12-02"},
+      "self_test": {"question": "40% 和 50% 合计只有 90%，能否补一块 10% 当成未留存者？两组相差多少？", "criterion": "不能。两组的分母不同，两个留存率无需相加成 100%。乙组比甲组高 10 个百分点。"},
       "checked_date": "2026-12-29",
       "access": {"page_access": "reader_text_opened", "login": "未登录可读取详情和视频文本，播放登录要求未测", "region": "未测地域限制", "playback": "未实看，本机独立 Chrome 连接关闭"},
-      "verification": {"method": "web_reader_open", "published": "", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。06:02 至 08:03 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
+      "verification": {"method": "web_reader_open", "published": "2022-12-02", "video_content_checked": true, "video_content_basis": "transcript_checked", "claim_scope": "核对官方详情页的作者栏与视频文本。06:02 至 08:03 为平台机器转写分段边界，可能有识别误差。", "playback_checked": false},
       "alternative_ids": ["graph-stats-percent-point", "graph-cau-figure-units"]
     },
     {

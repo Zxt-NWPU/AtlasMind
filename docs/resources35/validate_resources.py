@@ -112,10 +112,18 @@ def validate(data: dict, strict_targets: bool = False) -> tuple[list[str], list[
             for field in ("question", "criterion")
         ):
             errors.append(f"{label}: self_test needs question and criterion")
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["self_test"]["criterion"].strip()):
+            errors.append(f"{label}: a publication date is not a grading criterion")
 
         fragment = row.get("recommended_fragment")
         if row["type"] == "video":
             video_candidates[row["scene"]] += 1
+            try:
+                published = date.fromisoformat(row["verification"]["published"])
+                if published > date.fromisoformat(row["checked_date"]):
+                    errors.append(f"{label}: video publication is later than the check")
+            except (KeyError, TypeError, ValueError):
+                errors.append(f"{label}: expected the verified publication date")
             if fragment is None:
                 if not isinstance(row.get("segment_reason"), str) or not row["segment_reason"].strip():
                     errors.append(f"{label}: a blank video fragment needs a reason")

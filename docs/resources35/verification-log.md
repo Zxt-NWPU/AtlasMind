@@ -10,7 +10,7 @@
 | `def-fudan-predefense` | 网页读取工具实际打开 | 页面作者/来源、研究不足与难点反馈、线上预答辩报道段 | 可读的是文字报道，不是预答辩视频 | `def-nankai-conclusion`, `def-hhstu-review` |
 | `def-nju-question-example` | 网页读取工具实际打开 | 南京大学化学化工学院案例页及博士答辩追问描述 | 可读到产业量产与创新问题；仅作问题结构案例，不是通用答题范本 | `def-fudan-predefense`, `def-nankai-conclusion` |
 | `def-hhstu-review` | 网页读取工具实际打开 | 黄河科技学院教学督导简报标题及答辩流程/质量检查内容 | 可读公开文字；2020案例不代表当前统一政策 | `def-nankai-conclusion`, `def-nju-question-example` |
-| [`def-video-ab-metrics`](https://cloud.tencent.com/developer/video/22992) | 播放详情与视频文本。开发者社区直播小编（发布账号），腾讯云机器学习应用工程师培训，页面未列讲师姓名，页面日期 明确用时只描述任务耗时。另行记录学生选择哪版或对两版的偏好评分，并说明固定顺序可能影响判断。 | 17:15–19:18，中间还有 18:05 标记 | 课堂先区分实验组和对照组，再以电商下单率说明指标选择。把这一步用来检查答辩中的偏好判断，原题没有随机分组。 | `def-nankai-conclusion`、`def-fudan-predefense` |
+| [`def-video-ab-metrics`](https://cloud.tencent.com/developer/video/22992) | 播放详情与视频文本。开发者社区直播小编（发布账号），腾讯云机器学习应用工程师培训，页面未列讲师姓名，页面日期 2021-04-30 | 17:15–19:18，中间还有 18:05 标记 | 课堂先区分实验组和对照组，再以电商下单率说明指标选择。把这一步用来检查答辩中的偏好判断，原题没有随机分组。 | `def-nankai-conclusion`、`def-fudan-predefense` |
 | [`def-video-outline`](https://cloud.tencent.com/developer/video/78569) | 播放详情与视频文本。廖雪梅（主讲），腾讯云开发者社区（发布账号），页面日期 2023-09-21 | 36:09–37:12，终点为下一段的时间标记 | 主讲人用自上而下的大纲梳理观点和理由。将写作方法迁移到答辩，逐句找依据，删除没有数据支持的推断。 | `def-nju-question-example`、`def-hhstu-review` |
 
 ## 论文读图
@@ -32,8 +32,8 @@
 | `rhythm-pep-note-values` | 网页读取工具实际打开PDF文本 | 人教教学设计的音符、休止符、均拍及节奏朗读目标/过程 | 页面内容可读，主要面向小学唱游音乐；迁移仅限基础拍点/时值，不是尤克里里教程 | `rhythm-swu-metronome`, `rhythm-tissimo-counting` |
 | `rhythm-tissimo-counting` | 网页读取工具实际打开 | Tissimo中文文章标题、作者、开篇计数法；公开页面列出节奏练习说明 | 正文可读；来源为商业音乐产品团队，练习纸下载和演奏演示未独立检查 | `rhythm-pep-note-values`, `rhythm-ujn-syllabus` |
 | `rhythm-ujn-syllabus` | 网页读取工具实际打开 | 济南大学音乐学院大纲中的基本节奏型、节拍转换、连音转换 | 公开文字可读；是打击乐大纲，无完整练习谱，也非尤克里里专项 | `rhythm-swu-metronome`, `rhythm-tissimo-counting` |
-| [`rhythm-video-meter`](https://www.bilibili.com/video/av19160407?p=4) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 两小节共 8 拍。只记录口数，未做下扫，不记录演奏达标。 | 详情当前选中 4/38，原生目录“04.拍号 小节”，时长 04:46 | 平台第 4 集单独讲拍号与小节。先定位每小节的第一拍，便于分清两轮练习各从哪里开始。 | `rhythm-swu-metronome`、`rhythm-pep-note-values` |
-| [`rhythm-video-reinforce`](https://www.bilibili.com/video/av19160407?p=7) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 先退回只数拍或减速，稳定后再加下扫。可写自述尝试下扫及节拍不稳，没有外部证据不能写已达标。 | 详情当前选中 7/38，原生目录“07.节奏强化1”，时长 11:10 | 第 7 集是独立的节奏强化练习。右手下扫是本项目追加的迁移动作，章节目录没有标明尤克里里演示。 | `rhythm-ujn-syllabus`、`rhythm-tissimo-counting` |
+| [`rhythm-video-meter`](https://www.bilibili.com/video/av19160407?p=4) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 2018-02-05 | 详情当前选中 4/38，原生目录“04.拍号 小节”，时长 04:46 | 平台第 4 集单独讲拍号与小节。先定位每小节的第一拍，便于分清两轮练习各从哪里开始。 | `rhythm-swu-metronome`、`rhythm-pep-note-values` |
+| [`rhythm-video-reinforce`](https://www.bilibili.com/video/av19160407?p=7) | 播放详情与视频选集。假如我是个瘦子（上传者），来源栏标注薛利飞音乐人，未独立核实授权，页面日期 2018-02-05 | 详情当前选中 7/38，原生目录“07.节奏强化1”，时长 11:10 | 第 7 集是独立的节奏强化练习。右手下扫是本项目追加的迁移动作，章节目录没有标明尤克里里演示。 | `rhythm-ujn-syllabus`、`rhythm-tissimo-counting` |
 
 ## 复核路径和证据边界
 
