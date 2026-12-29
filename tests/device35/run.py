@@ -47,7 +47,9 @@ def manager_target(instance):
         raise RuntimeError("Missing or mismatched MuMu instance index")
     if info.get("is_process_started") is not True or info.get("is_android_started") is not True:
         raise RuntimeError("MuMu instance is not running Android")
-    if info.get("adb_host") != "127.0.0.1":
+    # MuMu 6.8.23 returns adb_host_ip. Older manager records may use adb_host.
+    hosts = [info[key] for key in ("adb_host_ip", "adb_host") if key in info]
+    if not hosts or any(host != "127.0.0.1" for host in hosts):
         raise RuntimeError("MuMu ADB host is not loopback")
     port = str(info.get("adb_port"))
     if not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:

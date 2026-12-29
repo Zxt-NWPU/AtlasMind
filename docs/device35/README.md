@@ -36,7 +36,7 @@ python -B tests/browser_reading_bridge.py
 python -B -m pytest -q -p no:cacheprovider tests/test_learning_links.py
 ```
 
-本次复跑结果为 21 条 Chrome 检查通过、原桥接回归通过、链接测试 9 passed，另有一条 Starlette/httpx 弃用提示。设备绑定另有 18 个替身用例通过，覆盖非零实例、端口不匹配、离线、重复记录、配置异常和清理前端口重分配。这些用例替换了子进程调用，未运行 MuMu 或 ADB。
+本次复跑结果为 21 条 Chrome 检查通过、原桥接回归通过、链接测试 9 passed，另有一条 Starlette/httpx 弃用提示。设备绑定另有 20 个替身用例通过，覆盖非零实例、端口不匹配、离线、重复记录、配置异常和清理前端口重分配。这些用例替换了子进程调用，未运行 MuMu 或 ADB。
 
 ## 历史 MuMu 结论
 
@@ -118,7 +118,7 @@ $env:DEVICE35_PHASE='send'
 Remove-Item Env:DEVICE35_PHASE
 ```
 
-脚本先读取 `MuMuManager info -v <索引>`，要求返回同一 index、已启动的进程和 Android、adb_host 为 127.0.0.1 及有效 adb_port。若设置了 `DEVICE35_SERIAL`，它必须与该实例的本地端点完全一致。还需在 ADB 列表中唯一匹配在线设备。每次定向 ADB 调用和管理器清理前均复核实例及端口，无法匹配时拒绝操作，清理失败需人工核查。管理器响应格式仅用合成样例验证，真实版本字段缺失会停止执行。
+脚本先读取 `MuMuManager info -v <索引>`，要求返回同一 index、已启动的进程和 Android、adb_host_ip 或 adb_host 为 127.0.0.1 及有效 adb_port。若设置了 `DEVICE35_SERIAL`，它必须与该实例的本地端点完全一致。还需在 ADB 列表中唯一匹配在线设备。每次定向 ADB 调用和管理器清理前均复核实例及端口，无法匹配时拒绝操作，清理失败需人工核查。收尾时对独立 MuMu 实例做了绑定实测。6.8.23 的字段为 adb_host_ip，现可识别并执行只读连通性检查。两个地址字段不一致时拒绝操作。此检查不计为设备全流程复跑。
 
 不要把逻辑窄屏写成分屏；真实 split-screen 要在系统 Recents 中进入并核对分屏窗口。
 

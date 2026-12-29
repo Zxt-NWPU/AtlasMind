@@ -113,3 +113,16 @@ def test_reassigned_port_blocks_both_cleanup_routes(fake):
         with pytest.raises(RuntimeError):
             action("cleanup")
     assert fake.calls == [["info", "-v", "3"]] * 3
+
+
+def test_mumu_6823_host_ip(fake):
+    fake.info["adb_host_ip"] = fake.info.pop("adb_host")
+    fake.runner.select_device()
+    assert fake.runner.BOUND == ("3", "127.0.0.1:17000")
+
+
+def test_refuse_conflicting_host_keys(fake):
+    fake.info["adb_host_ip"] = "192.0.2.42"
+    with pytest.raises(SystemExit):
+        fake.runner.select_device()
+    assert fake.calls == [["info", "-v", "3"]]
