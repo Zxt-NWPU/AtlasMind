@@ -1,0 +1,69 @@
+[
+  {
+    "case": "cold-shell-startup",
+    "status": "passed",
+    "turns": 0
+  },
+  {
+    "case": "login-A-through-real-form",
+    "status": "passed",
+    "turns": 0,
+    "actual_login_form": true
+  },
+  {
+    "case": "open-composer-coach",
+    "status": "passed",
+    "turns": 0,
+    "coach": "synthetic A2"
+  },
+  {
+    "case": "create-synthetic-download",
+    "status": "prepared",
+    "turns": 0,
+    "attachment_source": "Reader-created synthetic MediaStore Downloads document"
+  },
+  {
+    "case": "type-existing-draft",
+    "status": "passed",
+    "turns": 0,
+    "draft_setup": "typed through Android soft keyboard"
+  },
+  {
+    "case": "pick-existing-synthetic-attachment",
+    "status": "passed",
+    "turns": 0,
+    "picker_resumed": "Android document picker",
+    "attachment_selected": true
+  },
+  {
+    "case": "ACTION_SEND-accept-once",
+    "status": "passed",
+    "turns": 0,
+    "route": "Android ACTION_SEND direct → app import sheet",
+    "receiver_resumed": "test-shell",
+    "source_chars": 23,
+    "quote_and_newline_preserved": true,
+    "append_count": 1,
+    "draft_preserved": true,
+    "attachment_count_before_after": [
+      1,
+      1
+    ],
+    "no_turn_submitted": true
+  },
+  {
+    "case": "ACTION_SEND-cancel-import-sheet",
+    "status": "passed",
+    "turns": 0,
+    "route": "Android ACTION_SEND direct → app import sheet",
+    "receiver_resumed": "test-shell",
+    "action": "cancel",
+    "draft_and_attachment_unchanged": true,
+    "no_turn_submitted": true
+  },
+  {
+    "case": "test-download-cleanup",
+    "status": "passed",
+    "turns": 0
+  }
+]

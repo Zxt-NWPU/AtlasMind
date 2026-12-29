@@ -11,6 +11,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import traceback
 import time
 from typing import NamedTuple
 import uuid
@@ -348,6 +349,34 @@ def build(work, pkg, port):
     return shell, reader, reader_pkg
 
 
+def remove_test_download(pkg):
+    """Some emulator shared folders retain a file after MediaStore delete."""
+    if not re.fullmatch(r"dev\.atlasmind\.device35\.t[0-9a-f]{10}", pkg):
+        raise ValueError("unexpected test package")
+    directory = "/sdcard/Download/AtlasMindDevice35"
+    filename = "Atlas35-" + pkg.rsplit(".", 1)[-1] + ".txt"
+    path = directory + "/" + filename
+    if filename not in adb("shell", "ls", "-1", directory).splitlines():
+        return
+    if adb("shell", "cat", path) != "Synthetic AtlasMind device35 attachment.":
+        raise RuntimeError("unexpected document content")
+    adb("shell", "rm", path)
+    if filename in adb("shell", "ls", "-1", directory).splitlines():
+        raise RuntimeError("test file still present")
+
+
+def result_code(results):
+    """0 complete, 1 failure, 2 no completed run or incomplete evidence."""
+    states = {row.get("status") for row in results}
+    if states - {"passed", "prepared", "partial", "not_run"} or any(row.get("turns") for row in results):
+        return 1
+    if not any(r.get("status") == "passed" and r.get("case") != "test-download-cleanup" for r in results):
+        return 2
+    if states & {"partial", "not_run"}:
+        return 2
+    return 0
+
+
 def main():
     select_device()
     print("Device evidence:", EVIDENCE.relative_to(ROOT))
@@ -436,12 +465,19 @@ def main():
                                     reason="could not restore all captured emulator settings", turns=0))
             if reader_pkg and reader_pkg in installed:
                 try:
-                    adb("shell", "am", "start", "-n", reader_pkg + "/dev.atlasmind.reader35.Reader", "--ez", "cleanup", "true")
+                    adb("shell", "am", "start", "-W", "-n", reader_pkg + "/dev.atlasmind.reader35.Reader", "--ez", "cleanup", "true")
                     wait(lambda: not foreground(reader_pkg), 3)
                 except Exception:
                     try: manager_shell("am start -n " + reader_pkg + "/dev.atlasmind.reader35.Reader --ez cleanup true")
                     except Exception:
                         results.append(dict(case="reader-cleanup", status="blocked_or_failed", turns=0))
+            if any(row.get("attachment_source") for row in results):
+                try:
+                    remove_test_download(pkg)
+                    results.append(dict(case="test-download-cleanup", status="passed", turns=0))
+                except Exception:
+                    results.append(dict(case="test-download-cleanup", status="blocked_or_failed", turns=0,
+                                        reason="could not confirm removal of this run's synthetic document"))
             if reverse:
                 try:
                     adb("reverse", "--remove", "tcp:" + str(port))
@@ -458,6 +494,7 @@ def main():
                         results.append(dict(case="uninstall-cleanup", status="blocked_or_failed", turns=0))
             server.should_exit = True; thread.join(timeout=5)
             save_results(results)
+    return result_code(results)
 
 
 def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
@@ -481,6 +518,9 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
             return detail
         except Exception as exc:
             message = str(exc)
+            if message == "condition timed out":
+                frames = traceback.extract_tb(exc.__traceback__)
+                message += " at " + " > ".join(f"{f.name}:{f.lineno}" for f in frames[-4:])
             if re.search(r"device offline|error: closed|adb\.exe timed out|local MuMu ADB", message, re.I):
                 device_unavailable = True
             results.append(dict(case=name, status="blocked_or_failed", reason=message[:300], turns=len(turns)-before))
@@ -594,13 +634,22 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         open_reader()
         if not tap_label("分享合成文本", reader):
             raise RuntimeError("synthetic Reader share control is not exposed")
-        wait(lambda: top_package() not in (pkg, reader), 12)
-        chooser_package = top_package()
-        if not tap_label("Atlas35 Test"):
-            raise RuntimeError("Android SEND chooser did not expose the disposable shell")
+        # Android may dispatch straight to its only receiver. An actual
+        # import dialog is mandatory with either system routing decision.
+        def share_target():
+            current = top_package()
+            return current if current != reader else None
+
+        first = wait(share_target, 12)
+        route = "direct"
+        if first != pkg:
+            if tap_label("Atlas35 Test"):
+                route = "chooser"
+            elif not foreground(pkg):
+                raise RuntimeError("Android SEND chooser did not expose the disposable shell")
         wait(lambda: foreground(pkg))
         ready("Boolean(document.querySelector('dialog.readingImport'))")
-        return {"route": "Android ACTION_SEND chooser", "chooser_resumed": chooser_package,
+        return {"route": f"Android ACTION_SEND {route} → app import sheet",
                 "receiver_resumed": "test-shell"}
 
     def cancel_share_chooser():
@@ -637,20 +686,22 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
             wait(lambda: top_package() not in (pkg, reader), 12)
         except RuntimeError as exc:
             raise RuntimeError("file picker not visible; resumed_role=" + foreground_role()) from exc
-        before = top_package()
-        if not tap_label("Downloads") and not tap_label("下载"):
-            for label in ("Show roots", "显示根目录", "打开导航抽屉"):
-                if tap_label(label):
-                    if tap_label("Downloads") or tap_label("下载"):
+        # Match this run only. Downloads may contain several older test files.
+        filename = "Atlas35-" + pkg.rsplit(".", 1)[-1] + ".txt"
+        if not tap_label(filename):
+            if not tap_label("Downloads") and not tap_label("下载"):
+                for label in ("Show roots", "显示根目录", "打开导航抽屉"):
+                    if tap_label(label) and (tap_label("Downloads") or tap_label("下载")):
                         break
-        if not wait(lambda: tap_label("Atlas35-attachment.txt") or tap_label("Atlas35-attachment.txt.txt"), 8):
-            raise RuntimeError("Android document picker did not expose only the synthetic download")
-        for label in ("Open", "打开"):
-            if tap_label(label):
-                break
-        ready("basket().length===1")
+            tap_label("AtlasMindDevice35")
+            wait(lambda: tap_label(filename), 10)
+        if not foreground(pkg):
+            for label in ("Open", "打开"):
+                if tap_label(label):
+                    break
+        ready("basket().length===1 && basket()[0].name===" + json.dumps(filename))
         shot(pkg, "before-selection-with-draft-attachment")
-        return {"picker_resumed": before, "attachment_selected": True}
+        return {"picker_resumed": "Android document picker", "attachment_selected": True}
 
     def seed_draft():
         if not tap_selector(pkg, "#text"):
@@ -830,14 +881,21 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         if record("create-synthetic-download", prepare_attachment) is None: return
         if record("type-existing-draft", seed_draft) is None: return
 
+        if record("pick-existing-synthetic-attachment", choose_attachment) is None:
+            return
+        expected_text = "existing unsent draft" + "\n\n「" + SAMPLE + "」\n"
+
         def draft_signature():
+            name = "Atlas35-" + pkg.rsplit(".", 1)[-1] + ".txt"
+            if state("basket().length===1 && basket()[0].name===" + json.dumps(name)) != "true":
+                raise RuntimeError("SEND did not preserve the selected synthetic document")
             raw = state("(() => {const t=document.querySelector('#text')?.value||'';return [t.length,[...t].reduce((a,c)=>a+c.charCodeAt(0),0),basket().length]})()")
             try: return json.loads(raw)
             except (TypeError, json.JSONDecodeError) as exc: raise RuntimeError("draft probe did not return a numeric signature") from exc
 
         def accept_send_once():
             before = draft_signature()
-            share()
+            path = share()
             imported = state("document.querySelector('dialog.readingImport blockquote')?.textContent === " + json.dumps(SAMPLE))
             if imported != "true":
                 raise RuntimeError("ACTION_SEND did not present the exact multiline synthetic quote")
@@ -845,13 +903,13 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
                 raise RuntimeError("current synthetic coach was not selectable in the actual SEND import sheet")
             ready("!document.querySelector('dialog.readingImport') && document.querySelector('#text')?.value.includes('existing unsent draft')")
             after = draft_signature()
-            suffix = "\n\n「" + SAMPLE + "」\n"
-            expected_text = "existing unsent draft" + suffix
             expected = [len(expected_text), sum(map(ord, expected_text)), before[2]]
+            if state("document.querySelector('#text')?.value === " + json.dumps(expected_text)) != "true":
+                raise RuntimeError("SEND import changed the exact draft text")
             if after != expected:
                 raise RuntimeError("SEND import did not append exactly once while preserving draft/attachment state")
             shot(pkg, "send-accepted-to-unsent-draft")
-            return {"route": "real Android ACTION_SEND chooser → app import sheet", "source_chars": len(SAMPLE),
+            return {**path, "source_chars": len(SAMPLE),
                     "quote_and_newline_preserved": True, "append_count": 1, "draft_preserved": True,
                     "attachment_count_before_after": [before[2], after[2]], "no_turn_submitted": True}
         send_result = record("ACTION_SEND-accept-once", accept_send_once)
@@ -859,18 +917,19 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
 
         def cancel_send_sheet():
             snapshot = draft_signature()
-            share()
+            path = share()
             cancel_import()
             if state("Boolean(document.querySelector('#text'))") != "true":
                 to_home()
                 open_coach(draft_name)
             after = draft_signature()
+            if state("document.querySelector('#text')?.value === " + json.dumps(expected_text)) != "true":
+                raise RuntimeError("cancelling SEND changed the exact draft text")
             if after != snapshot:
                 raise RuntimeError(f"cancelling imported SEND changed draft signature from {snapshot} to {after}")
-            return {"route": "real Android ACTION_SEND chooser → import sheet → cancel", "draft_and_attachment_unchanged": True,
+            return {**path, "action": "cancel", "draft_and_attachment_unchanged": True,
                     "no_turn_submitted": True}
         if record("ACTION_SEND-cancel-import-sheet", cancel_send_sheet) is None: return
-        record("pick-existing-synthetic-attachment", choose_attachment)
         return
 
     if record("cold-shell-startup", start_shell) is None:
@@ -1175,4 +1234,4 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
     record("wifi-off-synthetic-link-return", offline_video)
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

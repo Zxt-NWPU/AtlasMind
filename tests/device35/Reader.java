@@ -74,7 +74,9 @@ public class Reader extends Activity {
             Uri uri = existing == null ? null : Uri.parse(existing);
             if (uri == null) {
                 ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, "Atlas35-attachment.txt");
+                String name = getPackageName();
+                String run = name.substring(name.lastIndexOf(".t") + 1, name.lastIndexOf("."));
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, "Atlas35-" + run + ".txt");
                 values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
                 values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AtlasMindDevice35");
                 uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);

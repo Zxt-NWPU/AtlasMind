@@ -126,3 +126,46 @@ def test_refuse_conflicting_host_keys(fake):
     with pytest.raises(SystemExit):
         fake.runner.select_device()
     assert fake.calls == [["info", "-v", "3"]]
+
+
+@pytest.mark.parametrize("states, exit_code", [
+    (["passed", "prepared", "passed"], 0),
+    (["passed", "blocked_or_failed"], 1),
+    (["passed", "not_run"], 2),
+    (["passed", "partial"], 2),
+    (["prepared"], 2),
+    ([], 2),
+    (["unrecognized"], 1),
+])
+def test_result_code(fake, states, exit_code):
+    assert fake.runner.result_code([dict(status=s, turns=0) for s in states]) == exit_code
+
+
+def test_turn_prevents_success(fake):
+    assert fake.runner.result_code([dict(status="passed", turns=1)]) == 1
+
+
+def test_cleanup_only_current_document(fake, monkeypatch):
+    files = {"Atlas35-t0123456789.txt", "Atlas35-other.txt"}
+    def command(*args):
+        if args[1] == "ls":
+            return "\n".join(files)
+        assert args[2] == "/sdcard/Download/AtlasMindDevice35/Atlas35-t0123456789.txt"
+        if args[1] == "cat":
+            return "Synthetic AtlasMind device35 attachment."
+        assert args[1] == "rm"
+        files.remove("Atlas35-t0123456789.txt")
+    monkeypatch.setattr(fake.runner, "adb", command)
+    fake.runner.remove_test_download("dev.atlasmind.device35.t0123456789")
+    assert files == {"Atlas35-other.txt"}
+
+
+def test_cleanup_rejects_unrelated_content(fake, monkeypatch):
+    def command(*args):
+        assert args[1] in ("ls", "cat")
+        return "Atlas35-t0123456789.txt" if args[1] == "ls" else "unrelated content"
+    monkeypatch.setattr(fake.runner, "adb", command)
+    with pytest.raises(RuntimeError):
+        fake.runner.remove_test_download("dev.atlasmind.device35.t0123456789")
+    with pytest.raises(ValueError):
+        fake.runner.remove_test_download("../unsafe")
