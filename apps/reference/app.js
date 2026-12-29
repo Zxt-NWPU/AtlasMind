@@ -137,10 +137,12 @@ function clearSession(preserveRequests = false) {
   if (!preserveRequests) conversationClear();
   conversationOperation = null;
   for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith(PRACTICE_DRAFT_PREFIX)) continue;
     if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("mapTopic:") || key.startsWith("lab:") ||
       (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
+  clearPracticeDraftsForOwner(account?.name);
   online = deep = true;
   inboxSearch = { owner: null, open: false, query: "", top: 0, original: 0 };
   events = [];
@@ -882,6 +884,7 @@ async function act(
   }
   const submit = command === "submit",
     v = view, owner = token,
+    practiceOwner = account?.name, previousExercise = s.exercise?.id,
     old = cid,
     readingPosition = command === "talk" ? conversationPosition() : null;
   const input =
@@ -984,7 +987,8 @@ async function act(
     anchor: readingPosition,
     exercise: submit ? { id: s.exercise?.id, title: s.exercise?.title,
       prompt: s.exercise?.prompt, items: s.exercise?.items } : null,
-    attempt: submit ? { ...attempt } : null
+    closingExercise: ["end_dialogue", "end_review", "skip"].includes(command) ? previousExercise : null,
+    attempt: submit ? attemptDraftSnapshot(s.exercise) : null
   };
   try {
     if (pendingFiles.length) {
@@ -998,12 +1002,9 @@ async function act(
       completedTurn.steps = [...new Set([...(completedTurn.steps || []), ...completedStages])];
     }
     if (token === owner && typing && account) conversationComplete(old, input, data.quote_id, pendingFiles.length > 0);
-    if (
-      command !== "hint" &&
-      (data.exercise_id ||
-        (old === cid && view === v && s.exercise?.id !== result.exercise?.id))
-    )
-      sessionStorage.removeItem("practice:" + old);
+    if (previousExercise && command !== "hint" && command !== "interview" &&
+        previousExercise !== result.exercise?.id)
+      clearAttemptDraft(previousExercise, old, practiceOwner);
     if (v !== view || cid !== old) {
       if (typing && sessionStorage.getItem("draft:" + old) === input)
         sessionStorage.removeItem("draft:" + old);
@@ -1026,7 +1027,8 @@ async function act(
     }
     if (data.files && !submit) attachment = [];
 
-    if (attempt.id !== s.exercise?.id) attempt = {};
+    if (attempt.id !== s.exercise?.id ||
+        (s.exercise && attempt.scope !== practiceAttemptScope(s.exercise))) attempt = {};
     if (s.exercise && ((command === "hint" && s.exercise.id === data.exercise_id) ||
         (command === "rehearse" && s.revision === data.revision + 1))) {
       exercise();
@@ -1079,7 +1081,7 @@ async function act(
 }
 function exercise() {
   const x = s.exercise;
-  if (attempt.id !== x.id) attempt = resumeAttempt(x);
+  if (attempt.id !== x.id || attempt.scope !== practiceAttemptScope(x)) attempt = resumeAttempt(x);
   if (x.kind === "scenario") return caseChallenge(x);
   if (x.kind === "dialogue") {
     livePractice(x);
@@ -1333,46 +1335,97 @@ function backInAtlas() {
   }
   return false;
 }
-function saveAttempt() {
-  const { id, picks, text, helped, responses, round } = attempt;
-  if (!cid || !id || s?.exercise?.id !== id) return;
+// Each issued question has a server UUID. A temporary interview suspends its
+// parent, so neither its writes nor its completion may overwrite the parent.
+const PRACTICE_DRAFT_PREFIX = "practice:v2:";
+function practiceDraftKey(id, coach = cid, owner = account?.name) {
+  return owner && coach && id ? PRACTICE_DRAFT_PREFIX + JSON.stringify([owner, coach, id]) : null;
+}
+function practiceAttemptScope(x) {
+  return JSON.stringify([x.kind, x.node, x.case_kind, x.path?.length || 0, x.path?.at(-1)?.turn]);
+}
+function attemptDraftSnapshot(x, value = attempt) {
+  const { picks, text, helped, responses, round } = value;
+  return {
+    id: x.id, scope: practiceAttemptScope(x), picks: [...(picks || [])],
+    text: text ?? "", helped: !!helped,
+    ...(Array.isArray(responses) ? { responses: [...responses], round } : {}),
+  };
+}
+function readAttemptDraft(store, key) {
+  try { return JSON.parse(store.getItem(key)); } catch { return null; }
+}
+function clearAttemptDraft(id, coach = cid, owner = account?.name) {
+  const key = practiceDraftKey(id, coach, owner);
+  if (!key) return;
+  try { localStorage.removeItem(key); } catch {}
   try {
-    sessionStorage.setItem(
-      "practice:" + cid,
-      JSON.stringify({ id, picks, text, helped, responses, round }),
-    );
-  } catch {
-    toast("当前标签页无法暂存答案");
+    sessionStorage.removeItem(key);
+    const legacy = "practice:" + coach;
+    if (readAttemptDraft(sessionStorage, legacy)?.id === id) sessionStorage.removeItem(legacy);
+  } catch {}
+}
+function clearPracticeDraftsForOwner(owner, coach = null) {
+  if (!owner) return;
+  for (const store of [localStorage, sessionStorage]) {
+    for (const key of Object.keys(store)) {
+      if (!key.startsWith(PRACTICE_DRAFT_PREFIX)) continue;
+      try {
+        const [user, tutor] = JSON.parse(key.slice(PRACTICE_DRAFT_PREFIX.length));
+        if (user === owner && (!coach || tutor === coach)) store.removeItem(key);
+      } catch {}
+    }
   }
 }
-function resumeAttempt(x) {
-  const empty = { id: x.id, picks: [], text: "", helped: false };
-  try {
-    const cached = JSON.parse(sessionStorage.getItem("practice:" + cid));
-    if (cached?.id !== x.id) return empty;
-    const { picks, text, helped, responses, round } = cached;
-    if (
-      typeof text !== "string" ||
-      !Array.isArray(picks) ||
+function practiceAttemptFrom(x, cached, legacy = false) {
+  if (!x?.id || cached?.id !== x.id) return null;
+  const scope = practiceAttemptScope(x);
+  if (cached.scope !== scope && !(legacy && cached.scope === undefined)) return null;
+  const items = x.items || [], { picks, text, helped, responses, round } = cached;
+  if (typeof text !== "string" || !Array.isArray(picks) ||
       new Set(picks).size !== picks.length ||
-      !picks.every((n) => Number.isInteger(n) && n >= 0 && n < x.items.length)
-    )
-      return empty;
-    const result = { id: x.id, picks, text, helped: helped === true };
-    if (
-      x.kind === "scenario" &&
-      Array.isArray(responses) &&
-      responses.length === x.items.length &&
-      responses.every((a) => typeof a === "string") &&
-      Number.isInteger(round) &&
-      round >= 0 &&
-      round < responses.length
-    ) {
-      result.responses = responses;
-      result.round = round;
-    }
-    return result;
-  } catch {
-    return empty;
+      !picks.every(n => Number.isInteger(n) && n >= 0 && n < items.length)) return null;
+  const result = { id: x.id, scope, picks: [...picks], text, helped: helped === true };
+  if (x.kind === "scenario") {
+    if (!Array.isArray(responses) || responses.length !== items.length ||
+        !responses.every(answer => typeof answer === "string") ||
+        !Number.isInteger(round) || round < 0 || round >= items.length) return null;
+    result.responses = [...responses];
+    result.round = round;
   }
+  return result;
+}
+function saveAttempt() {
+  const x = s?.exercise, key = practiceDraftKey(x?.id);
+  if (!key || attempt.id !== x.id || attempt.scope !== practiceAttemptScope(x)) return;
+  const json = JSON.stringify(attemptDraftSnapshot(x));
+  try {
+    localStorage.setItem(key, json);
+  } catch {
+    // Do not resurrect a previous persistent answer after a failed edit or clear.
+    try { localStorage.removeItem(key); } catch {}
+    try { sessionStorage.setItem(key, json); }
+    catch { toast("当前页面无法暂存答案"); return; }
+    if (!attempt.storageWarning) toast("答案仅保留在当前页面，退出应用可能丢失");
+    attempt.storageWarning = true;
+    return;
+  }
+  try { sessionStorage.removeItem(key); } catch {}
+  delete attempt.storageWarning;
+}
+function resumeAttempt(x) {
+  const empty = { id: x.id, scope: practiceAttemptScope(x), picks: [], text: "", helped: false };
+  const key = practiceDraftKey(x.id);
+  if (!key) return empty;
+  const cached = readAttemptDraft(sessionStorage, key) ?? readAttemptDraft(localStorage, key);
+  if (cached) return practiceAttemptFrom(x, cached) || empty;
+  // Upgrade the old tab-only draft only for the signed-in coach and exact question.
+  const oldKey = "practice:" + cid;
+  const legacy = practiceAttemptFrom(x, readAttemptDraft(sessionStorage, oldKey), true);
+  if (legacy) {
+    attempt = legacy;
+    saveAttempt();
+    try { sessionStorage.removeItem(oldKey); } catch {}
+  }
+  return legacy || empty;
 }

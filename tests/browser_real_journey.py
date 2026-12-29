@@ -76,7 +76,14 @@ def run(page, base):
     page.route(path + "/reading", lost, times=1)
     click("提交回答")
     click("重新查看")
+    excerpt = page.locator("details.readingExcerpt")
+    assert not excerpt.evaluate("el => el.open")
+    excerpt.get_by_text("查看原文片段", exact=True).click()
+    assert excerpt.evaluate("el => el.open")
     page.locator("blockquote mark").get_by_text("四位迷路", exact=True).wait_for()
+    passage = excerpt.locator("blockquote").inner_text()
+    assert "第 2 段" in passage
+    assert "现场共有六位新生，四位迷路。" in passage
     assert attempts == ["POST"]
     assert not request.get(path, headers=headers).json()["done"]
     shot("feedback")
@@ -84,9 +91,21 @@ def run(page, base):
     click("成长")
     click("阶段回看")
     page.locator("#reflectReading").wait_for()
+    reflection = page.locator("#reflectReading").inner_text()
+    assert "现场有多少位新生遇到困难？" in reflection
     shot("reflection")
     page.locator("#reflectReading").click()
-    page.locator("blockquote mark").wait_for()
+    page.locator(".readingPage article h3").get_by_text("现场有多少位新生遇到困难？", exact=True).wait_for()
+    assert "人数正确，还缺具体经历。" in page.locator(".readingPage").inner_text()
+    excerpt = page.locator("details.readingExcerpt")
+    assert not excerpt.evaluate("el => el.open")
+    excerpt.get_by_text("查看原文片段", exact=True).click()
+    assert excerpt.evaluate("el => el.open")
+    page.locator("blockquote mark").get_by_text("四位迷路", exact=True).wait_for()
+    passage = excerpt.locator("blockquote").inner_text()
+    assert "第 2 段" in passage
+    assert "现场共有六位新生，四位迷路。" in passage
+    shot("reflection-expanded")
     assert not errors, errors
 
 

@@ -828,7 +828,7 @@ def run(page):
     page.locator(".bookList .myNote").click()
     hit("资料与笔记")
     hit("学习资料 · 1")
-    page.locator(".nodeDetailSheet").get_by_text("慢速跟拍", exact=True).click()
+    page.locator(".nodeDetailBody .nodePast").get_by_role("button", name="慢速跟拍", exact=True).click()
     page.locator(".refList a.highlight").wait_for()
     label("关闭")
     page.set_viewport_size({"width": 390, "height": 820})
