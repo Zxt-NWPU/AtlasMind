@@ -53,9 +53,7 @@ function inboxBody(rows) {
     has && ready
       ? `<button class="resumeBox" onclick="enter('${ready.id}')"><span><b>${esc(title)}</b><em>${icon("play",20)}继续练习</em></span>${Island.faces(account.coaches.filter(c=>c.total))}</button>`
       : "";
-  if (!has) return `<section class="emptyInbox"><h2>想学点什么？</h2>
-    <button class="primary" aria-label="创建我的第一位私教" onclick="newCoach()">${icon("add",20)}自建私教</button>
-    <button class="lite" onclick="discover()">${icon("compass",20)}选择已有场景</button></section>`;
+  if (!has) return Yearbook.welcome();
   return `${rows}
  <div class="homeExtra">${heading}
  ${toolRail()}
@@ -123,7 +121,7 @@ async function discover(category = "全部", restore = false) {
  <div class="filters ribbon">${["全部", "表达", "兴趣", "学术", "喜欢"].map((x) => `<button onclick="chooseCategory('${x}')">${x}</button>`).join("")}</div>
  <section class="coachStage" aria-label="选一位教练"></section>
  <button id="spotlight" class="dailyTrial" onclick="dailyTrial()">${icon("flag",19)}今日挑战${icon("next",17)}</button>
- <div class="guideGrid" aria-live="polite"></div></main>`,
+ ${Club.event()}<div class="guideGrid" aria-live="polite"></div>${Club.ad()}</main>`,
     nav(1),
   );
   const q = $("#guideQuery");
@@ -133,6 +131,7 @@ async function discover(category = "全部", restore = false) {
     renderGuides();
   };
   renderGuides();
+  Club.observe();
   atlasMotion.gallery($(".coachStage"),guides,restore);
   $("main").scrollTop = guideScroll;
 }
@@ -156,6 +155,7 @@ function renderGuides() {
   const q = guideSearch.toLocaleLowerCase().trim();
   $("#spotlight").hidden = !!q || filterGuide !== "全部" || !!guideTasks.size;
   $(".coachStage").hidden=!guides.length || $("#spotlight").hidden;
+  for(const item of document.querySelectorAll(".discovery .quest,.discovery .pilotAd")) item.hidden=$("#spotlight").hidden;
   const selection=guides.filter(g=>guideTasks.has(g.id));
   $(".chosenTopics").innerHTML=selection.map(g=>
     `<button data-key="${esc(g.id)}" aria-label="移除${esc(g.topic)}" onclick="chooseGuideTask(this.dataset.key)">${esc(g.topic)}${icon("close",18)}</button>`).join("");

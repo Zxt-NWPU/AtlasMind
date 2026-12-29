@@ -139,12 +139,17 @@ function week() {
     };
   });
 }
-async function dashboard() {
+async function dashboard(period = "") {
   const v = ++view;
   $("#notice").hidden = true;
   stopAudio();
-  const [data, log] = await Promise.all([api("coaches"), api("journal")]);
+  const [data, log] = await Promise.all([api("coaches"), api(period ? "journal?period=" + encodeURIComponent(period) : "journal")]);
   if (v !== view) return false;
+  if(!period && archiveMode === "month"){
+    archiveMode="all";
+    archiveOrigin="growth";
+    archiveMonth=null;
+  }
   account = data;
   events = log.map((row, index) => ({ ...row, index }));
   cid = null;
@@ -199,7 +204,7 @@ async function growth() {
     )
     .join("");
   page(
-    `<header class="main"><h1>成长</h1>${ic("calendar", "全部足迹", "archive('all')")}</header><main class="dashboard">${activityWeek()}${dayPlan()}
+    `<header class="main"><h1>成长</h1>${ic("calendar", "全部足迹", "archive('all')")}</header><main class="dashboard">${activityWeek()}${Yearbook.shortcut("growth")}${dayPlan()}
  <div class="shortcuts">${[
    ["folder", "作品", events.filter((x) => x.work).length, "work"],
    ["target", "挑战", events.filter((x) => x.outcome).length, "practice"],
@@ -224,17 +229,21 @@ const archives = {
   practice: "挑战记录",
   saved: "我的收藏",
   day: "当天足迹",
+  month: "当月足迹",
 };
 let archiveOrigin = "growth";
 let archiveSnapshot = null;
-async function archive(mode, origin = "growth", restore = false) {
+let archiveMonth=null;
+async function archive(mode, origin = "growth", restore = false, month = null) {
+  const period=mode==="month" ? month.year+"-"+String(month.index+1).padStart(2,"0") : "";
+  if (!(await dashboard(period))) return;
+  archiveMonth=month;
   if (!restore) archiveSnapshot = null;
   archiveMode = mode;
   archiveOrigin = origin;
-  if (!(await dashboard())) return;
   const subset = events.filter(
     (e) =>
-      mode === "all" ||
+      mode === "all" || mode === "month" ||
       (mode === "work" && e.work) ||
       (mode === "practice" && e.outcome) ||
       (mode === "saved" && e.saved) ||
@@ -249,9 +258,9 @@ async function archive(mode, origin = "growth", restore = false) {
           month: "long",
           day: "numeric",
         }) + "的足迹"
-      : archives[mode];
+      : period ? month.year+" 年 "+(month.index+1)+" 月" : archives[mode];
   page(
-    head(title, origin + "()") +
+    head(title, period ? `Yearbook.open('${origin}',${month.year},${month.index})` : origin + "()") +
       `<main class="dashboard archive"><input class="field" type="search" placeholder="搜索记录" aria-label="搜索记录"><section id="results"></section></main>`,
   );
   const input = $(".archive input");
@@ -269,7 +278,7 @@ async function archive(mode, origin = "growth", restore = false) {
   if (restore && archiveSnapshot) $(".archive").scrollTop = archiveSnapshot.top;
 }
 function returnArchive() {
-  return archive(archiveMode, archiveOrigin, true);
+  return archive(archiveMode, archiveOrigin, true, archiveMonth);
 }
 async function openEntry(i) {
   const list = $(".archive");
@@ -296,6 +305,7 @@ async function openEntry(i) {
       `<main class="chat journalPost">
         ${row.reference && row.reference.status !== "active" ? '<p role="status">依据已变化，原作仅供历史回看。</p>' : ""}
         ${lesson(row, idx)}
+        ${Yearbook.entryButton(row,i)}
         ${row.outcome && !row.skill_result && row.reference?.status === "active" && row.reference?.quotable === true ? `<button class="lite" onclick="openEvidence(cid,'${row.id}',()=>openEntry(${i}))">查看作答依据</button>` : ""}
         ${row.project_offer ? `<button class="lite" onclick="openProjectOffer('${row.id}',()=>openEntry(${i}))">查看实战提议</button>` : ""}
         ${row.scope ? mapLink(cid, row.node, null, row.scope) :
@@ -363,12 +373,16 @@ function achievements(origin = "me") {
 async function me() {
   if (!(await dashboard())) return;
   const [coaches, done, works] = counts();
-  const menu = (k, title, sub, action) =>
-    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}">${icon(k, 21)}<span>${title}</span>${sub ? `<span class="prefValue"${k === "calendar" ? " data-weekly" : ""}>${esc(sub)}</span>` : ""}${icon("next", 16)}</button>`;
+  const menu = (k, title, sub, action, label="") =>
+    `<button class="prefRow ${k==="bell" && account.coaches.some(c=>c.letter?.unread)?"hasMail":""}" onclick="${action}"
+      ${label ? `aria-label="${esc(label)}" aria-description="${esc(sub||"")}"` : ""}>
+      ${icon(k, 21)}<span>${title}</span>${sub ? `<span class="prefValue"${k === "calendar" ? " data-weekly" : ""}>${esc(sub)}</span>` : ""}${icon("next", 16)}</button>`;
+  const activity = account.club;
+  const reward = activity?.joined && !activity.claimed && activity.count===3 ? "待领取" : activity?.badges.length;
   page(
-    `<main class="profile"><div class="identity"><div class="portrait">${esc(Array.from(account.name)[0].toUpperCase())}</div><h1>${esc(account.name)}</h1>${Island.faces(account.coaches)}</div>
+    `<main class="profile">${Yearbook.identity()}
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
- <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
+ ${Yearbook.shortcut("me")}${Club.plus()}<div class="personal"><section>${account.service_unread!=null ? menu("plane", "消息中心"+Care.badge(account.service_unread), "", "Care.inbox()", "消息中心") : ""}${account.club ? menu("flag", "活动与勋章", reward || "", "Club.activity()", "活动与勋章") : ""}${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
  ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "账号安全", "", "accountAccess()")}${menu("chat", "反馈问题", "", "pilotFeedback()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),

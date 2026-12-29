@@ -169,13 +169,13 @@ window.onunhandledrejection = (e) => {
 function privacy() {
   sheet(
     "隐私说明",
-    `<p>发送的消息由 DeepSeek 处理。${cfg.omni ? "录音、视频和问题的前 500 字会交给阿里云千问分析，观察结果会随消息发送给私教。" : "录音将转写成文字。"}联网开启时，私教可用公开关键词查找资料。笔记只存入你的账户，不随对话发送。${cfg.portrait_model ? "绘制头像时，DeepSeek 根据任务、性格、教法和形象偏好设计角色，魔搭接收绘图描述。" : ""}对话、学习进度与作品保存在你的账户中。</p>`,
+    `<p>发送的消息由 DeepSeek 处理。${cfg.omni ? "录音、视频和问题的前 500 字会交给阿里云千问分析，观察结果会随消息发送给私教。" : "录音将转写成文字。"}联网开启时，私教可用公开关键词查找资料。笔记只存入你的账户，不随对话发送。${cfg.portrait_model ? "绘制头像时，DeepSeek 根据任务、性格、教法和形象偏好设计角色，魔搭接收绘图描述。" : ""}对话、学习进度与作品保存在你的账户中。提交反馈时，运营人员能查看问题类型、时间和你填写的文字。</p>`,
   );
 }
 function login(register = false) {
   if (!cfg) return boot();
   page(`<main class="login"><div class="welcome">
-  <h1><svg viewBox="0 0 38 36" width="36" height="34" aria-hidden="true"><path fill="#5064e9" d="M1 30 15 4l8 15-6 11z"/><path fill="#24357f" d="m16 30 7-13 7 13z"/><path fill="#839bff" d="m19 25 8-15 10 20H22z"/></svg>AtlasMind</h1>
+  <h1><img src="atlas-mark.svg" alt="" width="40" height="40">AtlasMind</h1>
   <div class="mentorPortraits" aria-hidden="true">
     ${av(7,90)}${av(4,104)}<i class="portraitCrop"><img src="/mentors-3d.png" alt=""></i>${av(5,104)}${av(9,90)}</div></div>
  <form class="stack flex" onsubmit="authenticate(event,${register})">
@@ -238,6 +238,10 @@ async function home() {
     nav(0),
   );
   window.AtlasReading?.present();
+  const first=$(".inbox .firstTrial");
+  if(first && !first.childElementCount)catalog.then(()=>{
+    if(first.isConnected && view===id)first.innerHTML=Yearbook.samples();
+  });
   const samples = $(".inbox .guideSamples");
   if (samples && !samples.childElementCount) catalog.then(() => {
     if (samples.isConnected && view === id) samples.innerHTML = inboxSamples();

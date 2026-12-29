@@ -22,6 +22,9 @@ from pydantic import Field, SecretStr, ValidationError
 
 from . import (
     account_access,
+    club,
+    service,
+    yearbook,
     node_readings,
     node_library,
     review_kit,
@@ -93,6 +96,9 @@ def db():
             CREATE INDEX IF NOT EXISTS owner_idx ON coaches(owner,updated);
             """)
             con.executescript(account_access.SCHEMA)
+            con.executescript(club.SCHEMA)
+            con.executescript(service.SCHEMA)
+            con.executescript(yearbook.SCHEMA)
             con.executescript(appointments.SCHEMA)
             con.executescript(receipts.SCHEMA)
             yield con
@@ -121,6 +127,9 @@ def owner(authorization: str = Header(default="")):
 
 
 account_access.install(app, db, owner, digest)
+club.install(app, db, owner)
+service.install(app, db, owner)
+yearbook.install(app, db, owner)
 
 
 @app.post("/api/auth/{mode}")
@@ -280,6 +289,8 @@ def history_view(state, rows, now):
         if isinstance(row.get("materials"), list):
             item["materials"] = [files.public_info(info) for info in row["materials"]]
         old = row.get("artifact") or {}
+        if old and row.get("id") in hidden:
+            item["share_blocked"] = True
         if (
             old.get("kind") == "html"
             and "<small>" in old["content"]
@@ -336,8 +347,10 @@ def coaches(user=Depends(owner)):
                 (user,),
             )
         ]
+        states = []
         for r in rows:
             s = json.loads(r["state"])
+            states.append(s)
             letter = appointments.latest(con, r["id"], s)
             recent = letter and (letter["unread"] or letter["at"] > r["updated"])
             result.append(
@@ -378,8 +391,13 @@ def coaches(user=Depends(owner)):
                     overview=route_overview(s),
                 )
             )
+        now = time.time()
+        benefits = club.view(con, user, states, now)
         return dict(
             name=user,
+            club=benefits,
+            learner_card=yearbook.identity(con, user),
+            service_unread=service.count(con, user, now, benefits["plus"]),
             coaches=sorted(
                 result, key=lambda item: (not item["pinned"], -item["updated"])
             ),
@@ -689,7 +707,11 @@ def device_reminders(user=Depends(owner)):
 
 
 @app.get("/api/journal")
-def journal(user=Depends(owner)):
+def journal(
+    user=Depends(owner),
+    period: str | None = Query(default=None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"),
+):
+    now = time.time()
     with db() as con:
         events = []
         saved = {
@@ -702,9 +724,14 @@ def journal(user=Depends(owner)):
             "SELECT id,state FROM coaches WHERE owner=? ORDER BY updated DESC", (user,)
         ):
             state = json.loads(raw)
+            hidden = evidence.unavailable_sources(state) if period else set()
             for row in reversed(state["history"]):
                 star = saved.get((cid, row["id"]))
-                if row["command"] not in ("talk", "submit", "interview") and not star:
+                if period:
+                    day = yearbook.study_day(state, row, hidden, now)
+                    if day is None or day.isoformat()[:7] != period:
+                        continue
+                elif row["command"] not in ("talk", "submit", "interview") and not star:
                     continue
                 events.append(
                     dict(

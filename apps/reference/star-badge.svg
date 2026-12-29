@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 120">
+  <title>星径勋章</title>
+  <defs>
+    <linearGradient id="rim" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#ffd779"/><stop offset=".37" stop-color="#fff6bf"/>
+      <stop offset=".72" stop-color="#dd9334"/><stop offset="1" stop-color="#fad786"/>
+    </linearGradient>
+    <linearGradient id="night" x2=".5" y2="1"><stop stop-color="#657eea"/><stop offset="1" stop-color="#16287d"/></linearGradient>
+  </defs>
+  <path fill="#2139a7" d="M25 56L9 114l20-9 15 14 11-39 10 39 15-14 19 9-18-59Z"/>
+  <path fill="#9bb2ff" d="M27 76l-8 33 4-2 8-29zm54 0 9 33-5-2-8-29z"/>
+  <circle cx="54" cy="50" r="47" fill="url(#rim)"/>
+  <circle cx="54" cy="50" r="39" fill="url(#night)" stroke="#d09136" stroke-width="2"/>
+  <path d="M28 72 47 30Q50 24 53 29L76 72H62L50 46 37 72Z" fill="white"/>
+  <path d="M31 73Q62 62 72 37" stroke="#3147ae" fill="none" stroke-width="10"/>
+  <path d="M31 73Q62 62 72 37" stroke="#ffdb82" fill="none" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="51" cy="62" r="5" fill="#fff"/>
+  <path d="M72 18Q74 30 84 31Q74 33 72 44Q70 33 60 31Q70 30 72 18" fill="#ffdd87"/>
+</svg>

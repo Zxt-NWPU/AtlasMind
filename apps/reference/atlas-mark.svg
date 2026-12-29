@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" fill="none">
+  <title>AtlasMind · 星径</title>
+  <rect width="108" height="108" rx="25" fill="#263FBC"/>
+  <path d="M16 78L43 25Q48 16 54 26L82 79L62 79L46 46L30 79Q23 86 16 78Z" fill="#FFF"/>
+  <path d="M46 46L54 29L75 70L62 79Z" fill="#A1D8FF"/>
+  <path d="M28 80Q43 74 59 60Q72 49 79 35" stroke="#263FBC" stroke-width="15" stroke-linecap="round"/>
+  <path d="M25 80Q48 72 63 57Q72 48 79 35" stroke="#FFF" stroke-width="7" stroke-linecap="round"/>
+  <path d="M80 15Q82 29 95 31Q82 33 80 47Q77 33 64 31Q77 29 80 15Z" fill="#FFCD69"/>
+  <circle cx="53" cy="65" r="7" fill="#FFF"/>
+</svg>

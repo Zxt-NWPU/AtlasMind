@@ -239,7 +239,8 @@ def run(page):
         label("发送")
         page.locator(".wait").wait_for(state="detached")
 
-    page.locator(".welcome img").wait_for()
+    page.locator(".welcome .portraitCrop img").wait_for()
+    page.wait_for_function("document.querySelector('.welcome h1 img')?.naturalWidth > 0")
     assert page.locator(".portraitCrop img").evaluate(
         """async img => {
           await img.decode();
@@ -827,7 +828,7 @@ def run(page):
     page.locator(".bookList .myNote").click()
     hit("资料与笔记")
     hit("学习资料 · 1")
-    hit("慢速跟拍")
+    page.locator(".nodeDetailSheet").get_by_text("慢速跟拍", exact=True).click()
     page.locator(".refList a.highlight").wait_for()
     label("关闭")
     page.set_viewport_size({"width": 390, "height": 820})

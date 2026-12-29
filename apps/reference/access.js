@@ -68,23 +68,3 @@ function credentialForm(action) {
     finally { button.disabled = false; }
   };
 }
-
-function pilotFeedback() {
-  sheet("反馈问题", `<form class="accessForm">
-    <select aria-label="问题类型" name="topic">
-      ${["登录与账号","私教回复","学习资料","复验判分","知识地图","界面卡顿","其他"].map(x=>"<option>"+x+"</option>").join("")}
-    </select>
-    <textarea name="note" aria-label="问题描述" placeholder="哪里出了问题？" required maxlength="500"></textarea>
-    <output role="status"></output>
-    <button class="primary">${icon("copy",20)} 复制反馈</button>
-  </form>`);
-  const form = $(".accessForm");
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const text = "AtlasMind · " + form.elements.topic.value + "\n" + form.elements.note.value.trim();
-    try {
-      await navigator.clipboard.writeText(text);
-      form.querySelector("output").textContent = "已复制，可发给内测负责人";
-    } catch { form.querySelector("output").textContent = "请手动复制问题描述"; }
-  };
-}

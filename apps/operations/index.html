@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AtlasMind · 运营工作台</title><link rel="stylesheet" href="console.css"></head>
+<body>
+<header><div><b>AtlasMind</b> 运营工作台</div><button id="reload">刷新</button></header>
+<main>
+<section id="stats"></section>
+<nav><button data-tab="news">站内公告</button><button data-tab="help">反馈处理</button><button data-tab="ads">广场投放</button></nav>
+<article id="news">
+<form id="publish">
+<h2>新公告</h2>
+<input aria-label="标题" name="title" placeholder="公告标题" maxlength="40" required>
+<textarea aria-label="公告内容" name="body" placeholder="正文" maxlength="600" required></textarea>
+<div class="pair">
+<label>收件人<select name="audience"><option value="all">所有学员</option><option value="basic">普通学员</option><option value="plus">Plus 会员</option></select></label>
+<label>站内入口<select name="target"><option value="none">无</option><option value="activity">七日集章</option><option value="membership">会员中心</option><option value="feedback">反馈问题</option></select></label>
+<label>延迟发布（小时）<input type="number" name="delay" value="0" min="0" max="720" required></label>
+<label>展示天数<input type="number" name="days" min="1" max="90" value="7" required></label>
+</div>
+<button class="main">预览并发布</button>
+</form>
+<section><h2>发布记录</h2><div id="newsList"></div></section>
+</article>
+<article id="help" hidden>
+<section><h2>反馈列表</h2><select id="filter" aria-label="筛选反馈"><option value="all">全部状态</option><option value="waiting">待回复</option><option value="answered">已回复</option><option value="closed">已解决</option></select><div id="threads"></div></section>
+<section id="reply"><h2>对话</h2>选择一条反馈</section>
+</article>
+<article id="ads" hidden>
+<section><h2>当前素材</h2><form id="placement"><select name="key" aria-label="投放素材"></select><button class="main">保存投放</button></form></section>
+<section><h2>累计表现</h2><div id="adList"></div></section>
+</article>
+<output role="status"></output>
+<dialog><div id="preview"></div><form method="dialog" class="pair"><button value="cancel">取消</button><button class="main" value="ok">确认</button></form></dialog>
+</main>
+<script src="console.js"></script>
+</body></html>

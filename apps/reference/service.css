@@ -1,0 +1,63 @@
+.serviceBadge:not([hidden]){display:inline-block;vertical-align:middle;margin-left:10px;background:#3758d3;color:white;
+  font-size:1rem;min-width:26px;border-radius:22px;text-align:center;padding:1px 6px;line-height:1.4}
+.care{font-size:1rem;line-height:1.65}
+.care article,.care h3{overflow-wrap:anywhere}
+.care h3{font-size:1.17rem;margin:14px 0}
+.care p{white-space:pre-wrap;margin:8px 0 12px}
+.care time{font-size:1rem;color:#58677c}
+.care article{padding:4px 0 16px}
+.careTabs,.careTools,.careReward,.careThread article>div,#app .careRow,#app .careBtn,#app .giftRow{
+  display:flex;align-items:center;gap:9px
+}
+.careTabs{background:#f2f4f8;border-radius:26px;padding:4px;gap:4px;margin-bottom:10px}
+#app .careTabs button{flex:1;padding:0;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:24px;height:43px;line-height:1.3;
+  color:#506077;background:none;font-size:1rem}
+#app .careTabs [aria-pressed=true]{background:white;box-shadow:0 2px 7px #17234911;color:var(--ink);font-weight:650}
+.care .hasUpdates:after{content:"";display:inline-block;vertical-align:top;margin:3px 0 0 4px;width:8px;height:8px;border-radius:50%;background:#e45246}
+#app .careRow{font-size:1rem;background:white;color:var(--ink);border-radius:0;
+  width:100%;padding:15px 0;min-height:64px;text-align:left;border-bottom:1px solid #ecf0f6;line-height:1.45}
+.careRow>i{flex:none;color:#3d5bce;background:#eff3ff;display:grid;place-items:center;width:36px;height:36px;border-radius:13px}
+.careRow>span:first-of-type{flex:1;overflow-wrap:anywhere}
+.careRow>span:last-of-type{flex:none;color:#57677e}
+.careRow>svg{flex:none;color:#8290a4}
+.careTools,.careThread article>div{justify-content:space-between;flex-wrap:wrap}
+.careList .careTools:not(:empty){margin-top:16px}
+#app .careTools .primary{flex:auto;width:auto;min-width:0}
+#app .care textarea{min-height:88px}
+.careTools:empty,#app .careTools button[hidden]{display:none}
+#app .careBtn,#app .careTools .primary,#app .care>.primary{font-size:1rem;margin:0;min-height:46px;
+  border-radius:24px;justify-content:center;padding:10px 16px;display:flex;align-items:center;gap:6px}
+#app .careBtn{color:#2f415a;background:#f2f5fa}
+#app .care>.primary{width:100%}
+#app .careBtn.copyFeedback{width:46px;padding:0}
+.careFaq details{border-bottom:1px solid #ebeff5}
+.careFaq summary{padding:15px 0;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.careFaq summary::after{content:"";flex:none;width:8px;height:8px;margin-right:5px;border-right:2px solid #7887a1;border-bottom:2px solid #7887a1;transform:rotate(45deg)}
+.careFaq details[open] summary::after{transform:rotate(225deg)}
+.careFaq{margin-bottom:18px}
+.careThread{max-height:40vh;overflow:auto;margin:14px 0}
+.careThread article{padding:14px 16px;border-radius:18px;background:#f3f5f9;margin-bottom:8px}
+.careThread p{margin:6px 0 0}
+.careThread .staff{background:#edf2ff}
+.careThread .staff b{color:#3555bf}
+.careEmpty{min-height:165px;display:grid;justify-items:center;align-content:center;gap:12px;color:#647289}
+.careReward{font-size:1.13rem;gap:15px}
+.clubDrills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border-top:1px solid #ebeff5;padding-top:12px}
+#app .clubDrills button{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:8px 0;
+  background:transparent;border-radius:17px;color:var(--ink);font-size:1rem}
+#app .clubDrills button:active{background:#f4f6fb}
+#app .giftRow{background:#f4f6fb;color:#1f2c47;min-height:58px;width:100%;padding:14px;
+  font-size:1rem;text-align:left;border-radius:18px;flex-wrap:wrap}
+.giftRow b{font-weight:500;color:#3657bf;margin-left:auto}
+.giftHistory{border-top:1px solid #ebeff5}
+.giftHistory p{color:#54627c}
+@media(max-width:370px){
+  #app .careTools{gap:5px}
+  #app .careFeedback .careTools .careBtn:first-child svg{display:none}
+  #app .careTools button:not(.copyFeedback){padding-inline:10px}
+  #app .careRow{gap:6px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #app :is(.careBtn,.careRow,.giftRow){transition:transform .18s ease}
+  #app :is(.careBtn,.careRow,.giftRow):active{transform:scale(.98)}
+}
