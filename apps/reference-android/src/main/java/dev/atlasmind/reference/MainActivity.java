@@ -269,12 +269,27 @@ public class MainActivity extends Activity {
         private void saveReviewFile(String ext, String encoded, String filename) {
             runOnUiThread(() -> {
                 if (page == null || !HOME.equals(page.getUrl()) || reviewFile != null ||
-                    ext == null || !ext.matches("apkg|txt|ics") || encoded == null || encoded.length() > 300000) return;
+                    ext == null || !ext.matches("apkg|txt|ics|png") || encoded == null) return;
+                boolean image = ext.equals("png");
+                if (encoded.length() > (image ? 4000000 : 300000)) {
+                    Toast.makeText(MainActivity.this, "文件过大，无法保存", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 try {
-                    reviewFile = Base64.decode(encoded, Base64.NO_WRAP);
+                    byte[] content = Base64.decode(encoded, Base64.NO_WRAP);
+                    if (image) {
+                        android.graphics.BitmapFactory.Options info = new android.graphics.BitmapFactory.Options();
+                        info.inJustDecodeBounds = true;
+                        android.graphics.BitmapFactory.decodeByteArray(content, 0, content.length, info);
+                        if (!"image/png".equals(info.outMimeType) || info.outWidth != 1080 || info.outHeight != 1440) {
+                            Toast.makeText(MainActivity.this, "分享卡格式有误", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                    }
+                    reviewFile = content;
                     Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     save.addCategory(Intent.CATEGORY_OPENABLE);
-                    save.setType(ext.equals("ics") ? "text/calendar" : ext.equals("txt") ? "text/plain" : "application/octet-stream");
+                    save.setType(image ? "image/png" : ext.equals("ics") ? "text/calendar" : ext.equals("txt") ? "text/plain" : "application/octet-stream");
                     save.putExtra(Intent.EXTRA_TITLE, reviewFilename(ext, filename));
                     startActivityForResult(save, 11);
                 } catch (RuntimeException e) {

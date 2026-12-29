@@ -1,5 +1,6 @@
 """Exercise onboarding and PNG export in a disposable, synthetic account."""
 
+import base64
 import json
 import os
 from datetime import datetime
@@ -141,6 +142,13 @@ def run(b, base):
         save.click()
     result = dl.value
     data = result.path().read_bytes()
+    page.evaluate("window.AtlasDevice={saveReviewNamed:(...args)=>window.savedPNG=args}")
+    save.click()
+    page.wait_for_function("!!window.savedPNG")
+    ext, encoded, filename = page.evaluate("window.savedPNG")
+    assert ext == "png" and filename == result.suggested_filename
+    assert base64.b64decode(encoded, validate=True) == data
+    page.evaluate("delete window.AtlasDevice")
     hit("分享")
     assert page.evaluate("window.shared") == [result.suggested_filename, len(data)]
     with Image.open(BytesIO(data)) as png:

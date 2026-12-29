@@ -300,7 +300,26 @@ const Yearbook=(()=>{
       paint();
     });
     root.oninput=paint;
-    save.onclick=()=>{if(file&&owner===token)download(file,name)};
+    save.onclick=()=>{
+      const current=file;
+      if(!current || owner!==token || save.disabled)return;
+      if(typeof window.AtlasDevice?.saveReviewNamed!=="function"){
+        download(current,name);
+        return;
+      }
+      const reader=new FileReader();
+      const active=()=>owner===token && root.isConnected && file===current;
+      save.disabled=true;
+      reader.onload=()=>{
+        if(!active())return;
+        try{
+          window.AtlasDevice.saveReviewNamed("png",reader.result.split(",")[1],name);
+        }catch{output.textContent="无法打开保存窗口，请重试"}
+      };
+      reader.onerror=()=>{if(active())output.textContent="图片读取失败，请重试"};
+      reader.onloadend=()=>{if(active())save.disabled=false};
+      reader.readAsDataURL(current);
+    };
     if(share)share.onclick=async()=>{
       if(!file||owner!==token)return;
       try{await navigator.share({files:[file]})}
