@@ -449,7 +449,11 @@ def build_device_shell(work, package, port):
     text = text.replace("super.onCreate(saved);", "super.onCreate(saved);\n        registerReceiver(testProbe, new android.content.IntentFilter(\"" +
                         package + ".PROBE\"), android.content.Context.RECEIVER_EXPORTED);")
     text = text.replace("@Override protected void onDestroy() {", "@Override protected void onDestroy() {\n        unregisterReceiver(testProbe);")
-    text = text.rstrip()[:-1] + probe + "}\n"
+    # MainActivity.java also contains LessonNotice. Bind the probe to the
+    # activity's WebView instead of appending it to the last class in the file.
+    field = "private WebView page;"
+    assert text.count(field) == 1, "WebView field not found in MainActivity"
+    text = text.replace(field, field + "\n" + probe, 1)
     activity.write_text(text, encoding="utf-8")
     javac = Path(shutil.which("javac"))
     java_home = javac.parent.parent

@@ -103,6 +103,7 @@ function conversationForget(coach) {
   clearTimeout(conversationSaveTimers.get(key)); conversationSaveTimers.delete(key);
   conversationDrafts.delete(key); sessionStorage.removeItem(key);
   for (const prefix of ["draft:", "mapTopic:", "practice:"]) sessionStorage.removeItem(prefix + coach);
+  clearPracticeDraftsForOwner(account?.name, coach);
   recoveryDBOp("delete", key).catch(() => {});
 }
 function conversationBindViewport(position = null) {

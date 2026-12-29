@@ -449,9 +449,6 @@ async function showRequestRecovery(entry, initial = null) {
     }
     if (check.status === "absent" && check.state) {
       button("恢复草稿", () => {
-        if (entry.context.exerciseId && check.state.exercise?.id !== entry.context.exerciseId)
-          return historyDetachedDraft(entry, check.state);
-        recoveryRemove(entry.key);
         closeSheet();
         historyApplyRecovered(entry, check.state, true);
       });
@@ -515,15 +512,25 @@ function historyApplyRecovered(entry, fresh, restore = false) {
   const ctx = entry.context;
   if (restore) {
     if (ctx.input && ctx.typing) sessionStorage.setItem("draft:" + cid, ctx.input);
-    if (ctx.exerciseId && s.exercise?.id === ctx.exerciseId) {
-      attempt = { ...(ctx.attempt || {}) };
-      if (ctx.input) attempt.text = ctx.input;
+    if (ctx.exerciseId) {
+      const x = s.exercise;
+      // A pre-upgrade request has no scope. Match its frozen question before
+      // consuming the receipt, including any files the user may want to keep.
+      const legacy = ctx.exercise?.id === x?.id && ctx.exercise?.prompt === x?.prompt &&
+        JSON.stringify(ctx.exercise?.items) === JSON.stringify(x?.items);
+      const restored = practiceAttemptFrom(x, ctx.attempt, legacy);
+      if (!restored || ctx.exerciseId !== x.id) return historyDetachedDraft(entry, s);
+      attempt = restored;
+      if (ctx.input && x.kind !== "scenario") attempt.text = ctx.input;
       if (entry.payload.files) attempt.uploads = historyFiles(entry.payload.files);
+      saveAttempt();
       exercise();
+      recoveryRemove(entry.key);
       return;
     }
     if (entry.payload.files) attachment = historyFiles(entry.payload.files);
     chat(ctx.anchor || null);
+    recoveryRemove(entry.key);
     return;
   }
   if (ctx.typing && sessionStorage.getItem("draft:" + cid) === ctx.input) {
@@ -531,6 +538,9 @@ function historyApplyRecovered(entry, fresh, restore = false) {
     if (entry.payload.files) attachment = [];
     quoteId = null;
   }
+  const completed = ctx.exerciseId || ctx.closingExercise;
+  if (completed && completed !== s.exercise?.id)
+    clearAttemptDraft(completed, entry.coach, entry.owner);
   if ((s.exercise && ((ctx.command === "hint" && s.exercise.id === entry.payload.exercise_id) ||
       (ctx.command === "rehearse" && s.revision === entry.payload.revision + 1))) ||
     (s.exercise?.kind === "dialogue" && (ctx.command === "interview" || ctx.command === "submit")))
