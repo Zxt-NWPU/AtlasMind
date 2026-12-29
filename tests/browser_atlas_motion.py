@@ -54,6 +54,18 @@ def exercise(page, base, width):
     page.reload()
     page.locator(".thread").first.wait_for()
     expect(page.locator(".atlasNav button")).to_have_count(5)
+    timing = page.evaluate("""() => {
+      return [1,4].map(x => {
+        document.querySelector(".atlasNav").dataset.position = String(x);
+        document.querySelector(".atlasNav .on").dataset.tab = "3";
+        page("<header></header><main></main>", Island.nav(0));
+        return ["header","main"].map(sel => document.querySelector(sel).getAnimations()
+          .find(a=>a instanceof Animation && !(a instanceof CSSAnimation))?.effect.getTiming().duration || 0);
+      });
+    }""")
+    assert timing == ([[0,0],[0,0]] if width == 320 else [[226,226],[322,322]]), timing
+    page.reload()
+    page.locator(".thread").first.wait_for()
     drag(page, ".atlasNav", dx=width * 0.33)
     expect(page.locator(".atlasNav .on")).to_have_attribute("data-tab", "3")
     page.locator('nav [data-tab="4"]').click()

@@ -4,16 +4,20 @@ const atlasMotion = (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const ease = "cubic-bezier(.2,.78,.2,1)";
   let featured = 0;
-  function animate(element, frames, duration=380) {
+  function animate(element, frames, duration=250) {
     if (!reduce.matches && element?.animate)
       element.animate(frames, {duration, easing:ease});
   }
-  function enter(previous) {
-    Island.mount(previous);
+  function enter(previous, position) {
+    const duration=Island.mount(previous, position);
     Island.setup();
     const active=app.querySelector(".atlasNav .on");
-    if(active && previous && previous!==active.dataset.tab)
-      animate(app.querySelector("main"),[{opacity:.76,transform:"scale(.987)"},{opacity:1,transform:"none"}],440);
+    if(active && previous && previous!==active.dataset.tab && duration && !reduce.matches) {
+      for(const el of app.querySelectorAll(":scope > header, :scope > main")) {
+        el.animate([{opacity:.78,translate:"0 4px"},{opacity:1,translate:"0 0"}],
+          {duration, easing:"cubic-bezier(.33333,0,.66667,1)"});
+      }
+    }
     const chat=app.querySelector(".conversation");
     if (chat && !$(".conversationNewReply")) {
       const jump=document.createElement("button");
@@ -35,7 +39,7 @@ const atlasMotion = (() => {
   function password(button) {
     const input=button.previousElementSibling;
     const show=input.type==="password";
-    animate(button.querySelector('svg'),[{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],390);
+    animate(button.querySelector('svg'),[{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],210);
     input.type=show?"text":"password";
     button.setAttribute("aria-pressed",String(show));
     button.ariaLabel=show?"隐藏密码":"显示密码";
@@ -117,7 +121,10 @@ const atlasMotion = (() => {
     panel.prepend(grip);
     layer.classList.add("atlasSheet");
     panel.setAttribute("aria-modal","true");
-    animate(panel,[{transform:"translateY(44%)",opacity:.3},{transform:"none",opacity:1}],510);
+    if(!document.documentElement.classList.contains("stillMap")) {
+      animate(layer,[{opacity:0},{opacity:1}],280);
+      animate(panel,[{transform:"translateY(32px)"},{transform:"none"}],280);
+    }
     pan(grip,"y",dy=>{
       panel.style.transform="translateY("+Math.max(0,dy)+"px)";
       layer.style.backgroundColor="rgba(17,23,42,"+Math.max(.1,.32-dy/1000)+")";
@@ -125,9 +132,9 @@ const atlasMotion = (() => {
       if(dy>Math.min(135,panel.clientHeight*.34) || (dy>42 && dy/ms>.65)){
         if(!reduce.matches && panel.animate){
           const exit=panel.animate([{transform:panel.style.transform},{transform:"translateY(102%)"}],
-            {duration:310,easing:"ease-out",fill:"forwards"});
+            {duration:220,easing:ease,fill:"forwards"});
           layer.inert=true;
-          animate(layer,[{opacity:1},{opacity:0}],310);
+          layer.animate([{opacity:1},{opacity:0}],{duration:220,easing:ease,fill:"forwards"});
           exit.onfinish=()=>{if(layer.isConnected)back.click();};
           return;
         }
@@ -232,9 +239,9 @@ const atlasMotion = (() => {
         fold.setAttribute("aria-label",value?"展开节点面板，"+fold.textContent.trim():"收起节点面板");
         if(transition && !mapStill() && !reduce.matches) {
           const target=panel.getBoundingClientRect().height;
-          animate(panel,[{height:height+"px"},{height:target+"px"}],410);
+          animate(panel,[{height:height+"px"},{height:target+"px"}],280);
           if(!value) animate(panel.querySelector(".mapDockContent"),
-            [{opacity:.25,translate:"0 8px"},{opacity:1,translate:"0 0"}],360);
+            [{opacity:.25,translate:"0 8px"},{opacity:1,translate:"0 0"}],280);
         }
       }
       change(folded());
