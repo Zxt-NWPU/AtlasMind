@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ import pytest
 from experiments.transfer35 import simulate
 from experiments.transfer35.cli import ADJ_FIELDS, ALLOCATION_SEED, BLIND_SEED, compact
 from experiments.transfer35.study import (HERE, PHASES, SCENES, assignments, decisions, event_index,
-    load_frozen, outcome, packet_binding, read_csv, read_events, read_json, report, write_blind, write_csv)
+    load_frozen, outcome, packet_binding, read_csv, read_events, read_json, report, sheet_id, write_blind, write_csv)
 
 
 @pytest.fixture(scope="module")
@@ -25,6 +26,14 @@ def data():
 @pytest.fixture(scope="module")
 def rows(data):
     return simulate.generate(data, ALLOCATION_SEED)[0]
+
+
+def two_reviews(packet, link):
+    reviews = []
+    for role in ("a", "b"):
+        token = sheet_id(link, role)
+        reviews.append([{**row, "sheet_id": token, "correct": "1", "evidence": "1"} for row in packet])
+    return reviews
 
 
 def test_materials_and_order_are_balanced(data):
@@ -133,6 +142,7 @@ def test_review_blinding_binding_disagreement_and_missing(data, rows, tmp_path):
     guide = read_json(tmp_path / "blind/review-guide.json")
     assert all("answer" in item and "key_errors" in item for item in guide.values())
     assert [r["blind_id"] for r in a] != [r["blind_id"] for r in b]
+    assert {r["sheet_id"] for r in a}.isdisjoint(r["sheet_id"] for r in b)
     for row in a + b:
         row.update(correct="1", evidence="1")
     blind = a[0]["blind_id"]
@@ -144,6 +154,12 @@ def test_review_blinding_binding_disagreement_and_missing(data, rows, tmp_path):
     rated, conflicts, _ = decisions(packet, link, a, b, adjud)
     assert rated[slot] == {"state": "adjudicated", "correct": True, "evidence": False}
     assert conflicts[0]["adjudication"]["reason"]
+    for invalid in (adjud * 2, [{**adjud[0], "reason": " "}]):
+        rated, conflicts, _ = decisions(packet, link, a, b, invalid)
+        assert rated[slot] == {"state": "disputed"} and not conflicts[0]["resolved"]
+    for missing in ({"correct": "", "evidence": ""}, {"correct": "", "evidence": "1"}):
+        rated, _, _ = decisions(packet, link, [{**a[0], **missing}, *a[1:]], b, adjud)
+        assert rated[slot] == {"state": "pending"}
     rated, _, issues = decisions(packet, link, a[1:] + [a[1]], b, adjud)
     assert rated[slot]["state"] == "pending" and issues["a_missing"] == issues["a_duplicate"] == 1
     tampered = copy.deepcopy(a)
@@ -172,6 +188,20 @@ def test_missing_assistance_and_empty_evidence_cannot_pass():
     assert outcome({"status": "failed"}, yes) == "failed"
 
 
+def test_changed_answer_does_not_inherit_a_previous_adjudication(data, rows):
+    tasks, meta, keys, _, _ = data
+    row = next(r for r in rows if r["status"] == "submitted" and r["attempt"] == 1 and meta[r["task_id"]]["phase"] == "transfer")
+    args = BLIND_SEED, assignments(ALLOCATION_SEED), tasks, meta, keys
+    old, _, _, _ = packet_binding([row], *args)
+    packet, link, _, _ = packet_binding([{**row, "answer": "另一条合成作答"}], *args)
+    a, b = two_reviews(packet, link)
+    b[0]["correct"] = "0"
+    stale = [{"blind_id": old[0]["blind_id"], "correct": "1", "evidence": "1", "reason": "上一份记录"}]
+    rated, conflicts, issues = decisions(packet, link, a, b, stale)
+    assert issues["adjudication_unknown"] == 1 and conflicts[0]["resolved"] is False
+    assert list(rated.values()) == [{"state": "disputed"}]
+
+
 def test_full_cli_demo_replay_and_fixed_denominators(tmp_path, data, rows):
     root = HERE.parents[1]
     env = os.environ.copy()
@@ -196,6 +226,14 @@ def test_full_cli_demo_replay_and_fixed_denominators(tmp_path, data, rows):
                  "--adjudications", first / "blind/adjudications.csv", "--out", first / "rescored.json")
     assert result.returncode == 0, result.stderr
     scored = read_json(first / "rescored.json")
+    assert full == scored
+    copied = first / "copied.csv"
+    shutil.copyfile(first / "blind/review-a.csv", copied)
+    rejected = cli("score", "--events", first / "events.jsonl", "--link", first / "blind/review-link.json",
+                   "--review-a", first / "blind/review-a.csv", "--review-b", copied,
+                   "--adjudications", first / "blind/adjudications.csv", "--out", first / "rejected.json")
+    assert rejected.returncode == 2 and "wrong review sheet" in rejected.stderr
+    assert not (first / "rejected.json").exists()
     assert len(scored["person_period_phase"]) == 72 and len(scored["person_scene_phase"]) == 216
     assert all(p["assigned"] == 9 for p in scored["person_period_phase"])
     assert all(p["assigned"] == 3 for p in scored["person_scene_phase"])
@@ -226,14 +264,12 @@ def test_redo_and_missing_do_not_raise_rate(data, rows):
     tasks, meta, keys, _, _ = data
     allocation = assignments(ALLOCATION_SEED)
     packet, link, _, _ = packet_binding(rows, BLIND_SEED, allocation, tasks, meta, keys)
-    rated = [{**r, "correct": "1", "evidence": "1"} for r in packet]
-    before = report(rows, ALLOCATION_SEED, BLIND_SEED, link, rated, rated, [], data)
+    before = report(rows, ALLOCATION_SEED, BLIND_SEED, link, *two_reviews(packet, link), [], data)
     original = next(r for r in rows if r["status"] == "submitted" and r["attempt"] == 1 and meta[r["task_id"]]["phase"] == "transfer")
     removed = [r for r in rows if not (r["participant"] == original["participant"] and r["period"] == original["period"]
                                       and r["task_id"] == original["task_id"] and r["attempt"] == 1)]
     packet, link, _, _ = packet_binding(removed, BLIND_SEED, allocation, tasks, meta, keys)
-    rated = [{**r, "correct": "1", "evidence": "1"} for r in packet]
-    after = report(removed, ALLOCATION_SEED, BLIND_SEED, link, rated, rated, [], data)
+    after = report(removed, ALLOCATION_SEED, BLIND_SEED, link, *two_reviews(packet, link), [], data)
     assert sum(x["independent_correct"] for x in after["person_period_phase"]) < sum(x["independent_correct"] for x in before["person_period_phase"])
     assert sum(x["assigned"] for x in after["person_period_phase"]) == 648
 
@@ -242,13 +278,51 @@ def test_redo_and_retry_rows_never_increase_primary_independent_count(data, rows
     tasks, meta, keys, _, _ = data
     allocation = assignments(ALLOCATION_SEED)
     primary_only = [r for r in rows if r["attempt"] == 1 and meta[r["task_id"]]["phase"] in PHASES]
-    _, link_primary, _, _ = packet_binding(primary_only, BLIND_SEED, allocation, tasks, meta, keys)
-    packet, _, _, _ = packet_binding(primary_only, BLIND_SEED, allocation, tasks, meta, keys)
-    reviews = [{**r, "correct": "1", "evidence": "1"} for r in packet]
-    base = report(primary_only, ALLOCATION_SEED, BLIND_SEED, link_primary, reviews, reviews, [], data)
-    _, link_all, _, _ = packet_binding(rows, BLIND_SEED, allocation, tasks, meta, keys)
-    expanded = report(rows, ALLOCATION_SEED, BLIND_SEED, link_all, reviews, reviews, [], data)
+    packet, link_primary, _, _ = packet_binding(primary_only, BLIND_SEED, allocation, tasks, meta, keys)
+    reviews = two_reviews(packet, link_primary)
+    base = report(primary_only, ALLOCATION_SEED, BLIND_SEED, link_primary, *reviews, [], data)
+    packet, link_all, _, _ = packet_binding(rows, BLIND_SEED, allocation, tasks, meta, keys)
+    with pytest.raises(ValueError, match="wrong review sheet"):
+        report(rows, ALLOCATION_SEED, BLIND_SEED, link_all, *reviews, [], data)
+    expanded = report(rows, ALLOCATION_SEED, BLIND_SEED, link_all, *two_reviews(packet, link_all), [], data)
     assert [x["independent_correct"] for x in base["person_period_phase"]] == [x["independent_correct"] for x in expanded["person_period_phase"]]
     assert [x["assigned"] for x in expanded["person_period_phase"]] == [9] * 72
     assert expanded["excluded_redo_or_repeat_rows"] > 0
     assert expanded["redo_summary"]["assigned"] == 216
+
+
+@pytest.mark.parametrize(("phase", "start", "last"), [
+    ("pre", "05T09:00:00", "05T09:57:00"),
+    ("practice", "05T10:00:00", "05T10:57:00"),
+    ("transfer", "06T09:00:00", "06T20:57:00"),
+    ("redo", "06T21:00:00", "07T08:57:00"),
+])
+def test_exact_window_and_elapsed_boundaries(data, rows, phase, start, last):
+    meta = data[1]
+    allocation = assignments(ALLOCATION_SEED)
+    base = next(r for r in rows if r["status"] == "submitted" and r["period"] == r["attempt"] == 1
+                and meta[r["task_id"]]["phase"] == phase)
+    first, final = [datetime.fromisoformat("2026-01-" + t + "+08:00") for t in (start, last)]
+    def valid(stamp, **changes):
+        row = {**base, "started_at": stamp.isoformat(), **changes}
+        return bool(event_index([row], meta, allocation)[0])
+    assert valid(first, elapsed_s=179) and valid(final, status="timeout", elapsed_s=180)
+    assert not valid(first - timedelta(seconds=1)) and not valid(final + timedelta(seconds=1))
+    assert not valid(final, elapsed_s=180) and not valid(final, status="timeout", elapsed_s=179)
+    assert not valid(first, status="absent", assistance="hint", elapsed_s=None, answer="", explanation="")
+
+
+def test_contact_distinguishes_absence_retry_timeout_and_quarantine(data, rows):
+    tasks, meta, keys, _, _ = data
+    base = next(r for r in rows if r["status"] == "submitted" and r["period"] == r["attempt"] == 1
+                and meta[r["task_id"]]["phase"] == "transfer")
+    absent = dict(base, status="absent", assistance="none", answer="", explanation="", elapsed_s=None)
+    for events, expected in (([], True), ([absent], True), ([dict(base, attempt=2)], False),
+                             ([dict(base, status="timeout", elapsed_s=180)], False),
+                             ([base, dict(base, event_id="conflicting")], None)):
+        packet, link, _, _ = packet_binding(events, BLIND_SEED, assignments(ALLOCATION_SEED), tasks, meta, keys)
+        result = report(events, ALLOCATION_SEED, BLIND_SEED, link, *two_reviews(packet, link), [], data)
+        contact = next(x for x in result["transfer_contact"] if x["participant"] == base["participant"] and x["period"] == 1)
+        assert contact["no_transfer_contact"] is expected
+        assert compact(result)["unknown_transfer_contact_periods"] == int(expected is None)
+        assert all(p["independent_correct"] == 0 and p["assigned"] == 9 for p in result["person_period_phase"])

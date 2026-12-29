@@ -3,7 +3,7 @@
 import random
 from datetime import datetime, time, timedelta
 
-from .study import LOCAL, LIMIT, PHASES, assignments, period_day, write_csv, write_json, write_jsonl, write_blind, report, read_csv
+from .study import LOCAL, LIMIT, PHASES, START, assignments, period_day, write_csv, write_json, write_jsonl, write_blind, report, read_csv
 
 
 def generate(data, seed, start_date=None):
@@ -67,7 +67,8 @@ def demo(data, seed, blind_seed, out, start_date=None):
     write_jsonl(out / "events.jsonl", rows)
     allocation = assignments(seed)
     write_json(out / "allocation-private.json", allocation)
-    write_blind(rows, blind_seed, allocation, data, out / "blind", start_date=start_date) if start_date else write_blind(rows, blind_seed, allocation, data, out / "blind")
+    write_blind(rows, blind_seed, allocation, data, out / "blind",
+                start_date=start_date or START, source="synthetic_fixture_only")
     link = __import__("json").loads((out / "blind/review-link.json").read_text(encoding="utf-8"))
     by_slot = {(r["participant"], r["period"], r["task_id"], r["attempt"]): r for r in rows}
     for reviewer in ("a", "b"):
@@ -91,6 +92,5 @@ def demo(data, seed, blind_seed, out, start_date=None):
                                 "reason": "synthetic fixture uses the generated label"})
     write_csv(out / "blind/adjudications.csv", resolutions, ("blind_id", "correct", "evidence", "reason"))
     result = report(rows, seed, blind_seed, link, a, b, resolutions, data)
-    result["source"] = "synthetic_fixture_only"
     write_json(out / "report.json", result)
     return result

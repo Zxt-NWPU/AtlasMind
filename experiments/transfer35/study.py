@@ -20,7 +20,7 @@ LIMIT = 180
 FROZEN_FILES = ("tasks.jsonl", "keys.json", "design.json", "protocol.json", "matching.json")
 EVENT_FIELDS = {"event_id", "participant", "period", "task_id", "attempt", "status", "assistance",
                 "started_at", "elapsed_s", "answer", "explanation"}
-REVIEW_FIELDS = ("blind_id", "prompt", "answer", "explanation", "correct", "evidence", "note")
+REVIEW_FIELDS = ("blind_id", "prompt", "answer", "explanation", "correct", "evidence", "note", "sheet_id")
 
 
 def canonical(value):
@@ -172,10 +172,11 @@ def event_index(rows, meta, allocation, start_date=START):
             if info["phase"] == "practice" and assigned_condition == "A" and attempt == 1 and status != "absent":
                 valid = valid and row["assistance"] == "hint"
             if status == "absent":
-                valid = valid and elapsed is None and not row["answer"] and not row["explanation"]
+                valid = (valid and elapsed is None and row["assistance"] == "none"
+                         and not row["answer"] and not row["explanation"])
             else:
                 valid = valid and type(elapsed) is int and 0 <= elapsed <= LIMIT
-                valid = valid and (status != "timeout" or elapsed == LIMIT)
+                valid = valid and ((status == "timeout") == (elapsed == LIMIT))
                 valid = valid and (status != "submitted" or bool(row["answer"].strip()))
         except (KeyError, TypeError, ValueError, OverflowError):
             valid = False
@@ -213,10 +214,14 @@ def make_packet(rows, seed, allocation, tasks, meta, keys, start_date=START):
     rng.shuffle(selected)
     links, guide, packet = {}, {}, []
     for slot, row in selected:
-        blind_id = f"R{rng.getrandbits(128):032x}"
+        # Bind adjudications to the response as well as its random position. A new
+        # answer under the same seed and packet size must not inherit a verdict.
+        task = slot[2]
+        nonce = f"{rng.getrandbits(128):032x}"
+        binding = digest(canonical([nonce, row, tasks[task], keys[task]]))
+        blind_id = f"R{nonce[:16]}{binding[:16]}"
         if blind_id in links:
             raise ValueError("blind id collision")
-        task = slot[2]
         links[blind_id] = list(slot)
         guide[blind_id] = {k: v for k, v in keys[task].items() if k not in ("id", "redo_id")}
         packet.append({"blind_id": blind_id, "prompt": tasks[task]["prompt"], "answer": row["answer"],
@@ -241,21 +246,29 @@ def read_csv(path, fields=REVIEW_FIELDS):
         return list(reader)
 
 
-def packet_binding(rows, seed, allocation, tasks, meta, keys, root=HERE, start_date=START):
+def packet_binding(rows, seed, allocation, tasks, meta, keys, root=HERE, start_date=START, source="offline_unverified"):
+    if source not in ("offline_unverified", "synthetic_fixture_only"):
+        raise ValueError("unexpected review packet source")
     packet, links, guide, issues = make_packet(rows, seed, allocation, tasks, meta, keys, start_date)
-    link = {"version": 1, "seed": seed, "events_sha256": digest(canonical(rows)),
+    link = {"version": 2, "source": source, "seed": seed, "events_sha256": digest(canonical(rows)),
             "allocation_sha256": digest(canonical(allocation)),
             "freeze_sha256": file_digest(Path(root) / "freeze.json"), "start_date": start_date.isoformat(), "links": links,
             "packet_sha256": digest(canonical(packet)), "guide_sha256": digest(canonical(guide))}
     return packet, link, guide, issues
 
 
-def write_blind(rows, seed, allocation, data, out, root=HERE, start_date=START):
+def sheet_id(link, reviewer):
+    """Bind a sheet to this packet and reviewer role, without a name or participant ID."""
+    return digest(canonical([link, reviewer]))[:24]
+
+
+def write_blind(rows, seed, allocation, data, out, root=HERE, start_date=START, source="offline_unverified"):
     tasks, meta, keys, _, _ = data
-    packet, link, guide, issues = packet_binding(rows, seed, allocation, tasks, meta, keys, root, start_date)
+    packet, link, guide, issues = packet_binding(rows, seed, allocation, tasks, meta, keys, root, start_date, source)
     out = Path(out)
     for reviewer in ("a", "b"):
-        ordered = list(packet)
+        token = sheet_id(link, reviewer)
+        ordered = [{**row, "sheet_id": token} for row in packet]
         random.Random(f"{seed}:{reviewer}").shuffle(ordered)
         write_csv(out / f"review-{reviewer}.csv", ordered)
     write_json(out / "review-link.json", link)
@@ -270,7 +283,10 @@ def decisions(packet, link, reviews_a, reviews_b, adjudications):
 
     def parse(rows, reviewer):
         grouped = defaultdict(list)
+        token = sheet_id(link, reviewer)
         for row in rows:
+            if row.get("sheet_id") != token:
+                raise ValueError(f"wrong review sheet for reviewer {reviewer} or packet")
             blind = row.get("blind_id")
             if blind not in expected:
                 issues[f"{reviewer}_unknown"] += 1
@@ -354,7 +370,8 @@ def report(rows, seed, packet_seed, link, reviews_a, reviews_b, adjudications, d
     tasks, meta, keys, _, cells = data
     allocation = assignments(seed)
     start_date = date.fromisoformat(link.get("start_date", START.isoformat()))
-    packet, expected_link, _, issues = packet_binding(rows, packet_seed, allocation, tasks, meta, keys, root, start_date)
+    packet, expected_link, _, _ = packet_binding(rows, packet_seed, allocation, tasks, meta, keys, root, start_date,
+                                                 link.get("source"))
     if link != expected_link:
         raise ValueError("review link does not match frozen material, events and seed")
     rated, conflicts, review_issues = decisions(packet, link, reviews_a, reviews_b, adjudications)
@@ -384,7 +401,7 @@ def report(rows, seed, packet_seed, link, reviews_a, reviews_b, adjudications, d
                     continue
                 slot = (participant, period, task, 1)
                 row = indexed.get(slot)
-                invalid = slot in blocked or (row is None and any(s == slot for s in blocked))
+                invalid = slot in blocked
                 state = "invalid" if invalid else outcome(row, rated.get(slot, {}))
                 records.append({"participant": participant, "period": period, "condition": assignment["sequence"][period - 1],
                                 "sequence": assignment["sequence"], "scene": meta[task]["scene"], "phase": phase,
@@ -416,9 +433,17 @@ def report(rows, seed, packet_seed, link, reviews_a, reviews_b, adjudications, d
                     if selected:
                         groups.append({"phase": phase, "period": period, "scene": scene, "condition": condition, **summarize(selected)})
     transfer_people = [p for p in persons if p["phase"] == "transfer"]
-    loss = [{"participant": p["participant"], "period": p["period"],
-             "no_transfer_contact": sum(p["outcomes"].get(k, 0) for k in ("missing", "absent")) == p["assigned"]}
-            for p in transfer_people]
+    # A retry proves contact, even though it cannot fill a missing first response.
+    contacts = {(p, period) for (p, period, task, _), row in indexed.items()
+                if meta[task]["phase"] == "transfer" and row["status"] != "absent"}
+    uncertain = {(p, period) for p, period, task, _ in blocked
+                 if task in meta and meta[task]["phase"] == "transfer"}
+    loss = []
+    for person in transfer_people:
+        pair = (person["participant"], person["period"])
+        no_contact = pair not in contacts
+        loss.append({"participant": pair[0], "period": pair[1],
+                     "no_transfer_contact": None if no_contact and pair in uncertain else no_contact})
     paired = []
     for p in allocation:
         per = [x for x in transfer_people if x["participant"] == p]
@@ -431,7 +456,8 @@ def report(rows, seed, packet_seed, link, reviews_a, reviews_b, adjudications, d
             order_summary.append({"sequence": sequence, "period": period, "people": len(people),
                                   "mean_person_independent_rate": mean(p["independent_rate"] for p in people),
                                   "mean_person_assisted_rate": mean(p["assisted_rate"] for p in people)})
-    return {"mode": "synthetic_or_offline_descriptive", "allocation_seed": seed, "blind_seed": packet_seed,
+    return {"mode": "synthetic_or_offline_descriptive", "source": link["source"],
+            "allocation_seed": seed, "blind_seed": packet_seed,
             "start_date": start_date.isoformat(),
             "freeze_sha256": expected_link["freeze_sha256"], "participants": len(allocation),
             "sequence_counts": dict(Counter(x["sequence"] for x in allocation.values())),
