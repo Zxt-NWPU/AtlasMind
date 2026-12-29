@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "blocks": {
+    "K03": {
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "forms": {
+        "X": {
+          "redo": "T005",
+          "transfer": "T015",
+          "practice": "T025",
+          "pre": "T068"
+        },
+        "Y": {
+          "practice": "T001",
+          "pre": "T010",
+          "redo": "T021",
+          "transfer": "T044"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K08": {
+      "scene": "节拍",
+      "skill": "速度差",
+      "forms": {
+        "X": {
+          "redo": "T002",
+          "transfer": "T009",
+          "practice": "T018",
+          "pre": "T055"
+        },
+        "Y": {
+          "transfer": "T019",
+          "redo": "T033",
+          "practice": "T047",
+          "pre": "T064"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K09": {
+      "scene": "节拍",
+      "skill": "动作分离",
+      "forms": {
+        "X": {
+          "practice": "T012",
+          "transfer": "T052",
+          "redo": "T057",
+          "pre": "T067"
+        },
+        "Y": {
+          "practice": "T003",
+          "pre": "T043",
+          "redo": "T049",
+          "transfer": "T065"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K02": {
+      "scene": "答辩",
+      "skill": "比较条件",
+      "forms": {
+        "X": {
+          "redo": "T004",
+          "pre": "T020",
+          "transfer": "T027",
+          "practice": "T063"
+        },
+        "Y": {
+          "transfer": "T022",
+          "redo": "T030",
+          "practice": "T036",
+          "pre": "T039"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K04": {
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "forms": {
+        "X": {
+          "transfer": "T011",
+          "practice": "T041",
+          "pre": "T046",
+          "redo": "T056"
+        },
+        "Y": {
+          "redo": "T006",
+          "transfer": "T023",
+          "pre": "T024",
+          "practice": "T059"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K05": {
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "forms": {
+        "X": {
+          "transfer": "T035",
+          "practice": "T062",
+          "pre": "T066",
+          "redo": "T070"
+        },
+        "Y": {
+          "redo": "T007",
+          "pre": "T031",
+          "transfer": "T048",
+          "practice": "T071"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K01": {
+      "scene": "答辩",
+      "skill": "变化口径",
+      "forms": {
+        "X": {
+          "practice": "T026",
+          "pre": "T042",
+          "transfer": "T058",
+          "redo": "T061"
+        },
+        "Y": {
+          "practice": "T008",
+          "redo": "T040",
+          "pre": "T051",
+          "transfer": "T054"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K07": {
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "forms": {
+        "X": {
+          "pre": "T013",
+          "redo": "T014",
+          "transfer": "T016",
+          "practice": "T038"
+        },
+        "Y": {
+          "transfer": "T017",
+          "practice": "T032",
+          "pre": "T045",
+          "redo": "T050"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    },
+    "K06": {
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "forms": {
+        "X": {
+          "practice": "T029",
+          "transfer": "T034",
+          "redo": "T053",
+          "pre": "T060"
+        },
+        "Y": {
+          "pre": "T028",
+          "redo": "T037",
+          "transfer": "T069",
+          "practice": "T072"
+        }
+      },
+      "difficulty_band": "same block and form pair",
+      "task_limit_seconds": 180,
+      "matching_basis": "Both forms use the same skill, response type, number of requested operations and time limit. Form values, wording and scenario differ. The difficulty band is a design judgment, not empirically calibrated."
+    }
+  }
+}

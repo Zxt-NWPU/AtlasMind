@@ -1,0 +1,10 @@
+{
+  "version": "transfer35-v1",
+  "sha256": {
+    "tasks.jsonl": "2b114737b72d50f2903cdb57099b98a76789b2f392fe44708754c8cb8c31dfdc",
+    "keys.json": "7397b29c1c6fcbb5db9c8c007ca42bab7a49e0480b8b47084928bf138c2e7456",
+    "design.json": "f59560532b89162d44cd185345ae0a44fcab8d05a293ec9e11d781f7d3950068",
+    "protocol.json": "098dcde4d46c19075c5398d6a3d70d15aa5d8d49df4dbd0918f6803f67e3dffd",
+    "matching.json": "d025501f792bf2e7031187b67a9be4568536440a1c0b42f91a6921ce64bf4c9b"
+  }
+}

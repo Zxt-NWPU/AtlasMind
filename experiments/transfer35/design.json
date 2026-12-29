@@ -1,0 +1,592 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "T001",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T002",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T003",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T004",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T005",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T006",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T007",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T008",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T009",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T010",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T011",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T012",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T013",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T014",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T015",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T016",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T017",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T018",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T019",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T020",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T021",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T022",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T023",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T024",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T025",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T026",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T027",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T028",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T029",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T030",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T031",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T032",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T033",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T034",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T035",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T036",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T037",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T038",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T039",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T040",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T041",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T042",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T043",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T044",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T045",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T046",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T047",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T048",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T049",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T050",
+      "scene": "节拍",
+      "skill": "逐拍定位",
+      "block": "K07",
+      "form": "Y",
+      "phase": "redo"
+    },
+    {
+      "id": "T051",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T052",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T053",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T054",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T055",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T056",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T057",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T058",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "X",
+      "phase": "transfer"
+    },
+    {
+      "id": "T059",
+      "scene": "论文读图",
+      "skill": "坐标与单位",
+      "block": "K04",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T060",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T061",
+      "scene": "答辩",
+      "skill": "变化口径",
+      "block": "K01",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T062",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T063",
+      "scene": "答辩",
+      "skill": "比较条件",
+      "block": "K02",
+      "form": "X",
+      "phase": "practice"
+    },
+    {
+      "id": "T064",
+      "scene": "节拍",
+      "skill": "速度差",
+      "block": "K08",
+      "form": "Y",
+      "phase": "pre"
+    },
+    {
+      "id": "T065",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T066",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T067",
+      "scene": "节拍",
+      "skill": "动作分离",
+      "block": "K09",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T068",
+      "scene": "答辩",
+      "skill": "反例与主张",
+      "block": "K03",
+      "form": "X",
+      "phase": "pre"
+    },
+    {
+      "id": "T069",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "Y",
+      "phase": "transfer"
+    },
+    {
+      "id": "T070",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "X",
+      "phase": "redo"
+    },
+    {
+      "id": "T071",
+      "scene": "论文读图",
+      "skill": "误差与结论",
+      "block": "K05",
+      "form": "Y",
+      "phase": "practice"
+    },
+    {
+      "id": "T072",
+      "scene": "论文读图",
+      "skill": "样本组成",
+      "block": "K06",
+      "form": "Y",
+      "phase": "practice"
+    }
+  ],
+  "practice_cues": {
+    "K01": "先写出比较的基准，再区分差值和相对变化。",
+    "K02": "先找比较对象之间除了方法以外的差异。",
+    "K03": "先检查主张适用的范围和反例是否一致。",
+    "K04": "先核对坐标轴单位，再计算刻度间的差。",
+    "K05": "先查图注定义了哪种误差线，再限定结论。",
+    "K06": "先核对每组样本量和分组方式，再判断能否推广。",
+    "K07": "先把文字记录对齐拍号，保留自述来源。",
+    "K08": "先确认目标速度与自述速度的单位和来源。",
+    "K09": "先区分数拍、右手运动和换弦三个观察项。"
+  }
+}
