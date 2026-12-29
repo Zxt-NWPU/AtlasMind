@@ -20,21 +20,33 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or
            Path.home() / "AppData/Local/Android/Sdk")
 ADB = Path(os.environ.get("DEVICE35_ADB") or SDK / "platform-tools/adb.exe")
-MUMU_MANAGER = Path(os.environ.get("DEVICE35_MUMU_MANAGER") or "D:/MuMuPlayer/nx_main/MuMuManager.exe")
+MUMU_MANAGER = Path(os.environ.get("DEVICE35_MUMU_MANAGER") or shutil.which("MuMuManager.exe") or "MuMuManager.exe")
 SERIAL = os.environ.get("DEVICE35_SERIAL")
-if SERIAL and not re.fullmatch(r"127\.0\.0\.1:\d+", SERIAL):
-    raise SystemExit("Only a local MuMu TCP endpoint is allowed")
-if not ADB.is_file():
-    raise SystemExit("Set DEVICE35_ADB or ANDROID_HOME to the local Android SDK")
-if SERIAL is None:
-    devices = subprocess.run([str(ADB), "devices"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=10)
-    local = [line.split()[0] for line in devices.stdout.splitlines()
-             if re.fullmatch(r"127\.0\.0\.1:\d+\s+device", line.strip())]
-    if len(local) != 1:
-        raise SystemExit("Set DEVICE35_SERIAL when adb has zero or multiple local TCP devices")
-    SERIAL = local[0]
-EVIDENCE = ROOT / "docs/device35"
+
+
+def select_device():
+    global SERIAL
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
+    if not MUMU_MANAGER.is_file():
+        raise SystemExit("Set DEVICE35_MUMU_MANAGER to MuMuManager.exe for instance 0 cleanup")
+    if not os.environ.get("JAVA_HOME") and not shutil.which("javac"):
+        raise SystemExit("Set JAVA_HOME to the JDK directory")
+    if SERIAL and not re.fullmatch(r"127\.0\.0\.1:\d+", SERIAL):
+        raise SystemExit("Only a local MuMu TCP endpoint is allowed")
+    if not ADB.is_file():
+        raise SystemExit("Set DEVICE35_ADB or ANDROID_HOME to the local Android SDK")
+    if SERIAL is None:
+        devices = subprocess.run([str(ADB), "devices"], capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", timeout=10)
+        local = [line.split()[0] for line in devices.stdout.splitlines()
+                 if re.fullmatch(r"127\.0\.0\.1:\d+\s+device", line.strip())]
+        if len(local) != 1:
+            raise SystemExit("Set DEVICE35_SERIAL when adb has zero or multiple local TCP devices")
+        SERIAL = local[0]
+
+
+EVIDENCE = ROOT / "docs/device35/runs" / uuid.uuid4().hex[:12]
 SAMPLE = '「先看分母」\n第二行引用“节拍”，再解释依据。'
 
 
@@ -319,7 +331,9 @@ def build(work, pkg, port):
 
 
 def main():
+    select_device()
     ensure_device()
+    print("Device evidence:", EVIDENCE.relative_to(ROOT))
     # The server and database are always created after the isolated environment is set.
     expected = (ROOT / "services/coach").resolve()
     os.environ["PYTHONPATH"] = str(expected)
@@ -380,7 +394,7 @@ def main():
                 installed.append(name)
             assert "tcp:" + str(port) not in adb("reverse", "--list")
             adb("reverse", "--no-rebind", "tcp:" + str(port), "tcp:" + str(port)); reverse = True
-            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=20) as client:
+            with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=20, trust_env=False) as client:
                 run_scenarios(pkg, rpkg, client, turns, results,
                               selection_only=os.environ.get("DEVICE35_SELECTION_ONLY") == "1")
         finally:
@@ -388,7 +402,7 @@ def main():
                 restore = []
                 if original_rotation in ("0", "1"):
                     restore.append("settings put system accelerometer_rotation " + original_rotation)
-                if original_user_rotation in ("0", "1"):
+                if original_user_rotation in ("0", "1", "2", "3"):
                     restore.append("settings put system user_rotation " + original_user_rotation)
                 if "Override size:" in original_size:
                     override = re.search(r"Override size: (\d+x\d+)", original_size)
@@ -405,10 +419,10 @@ def main():
                                     reason="could not restore all captured emulator settings", turns=0))
             if reader_pkg and reader_pkg in installed:
                 try:
-                    adb("shell", "am", "start", "-n", reader_pkg + "/dev.atlasmind.reader35", "--ez", "cleanup", "true")
+                    adb("shell", "am", "start", "-n", reader_pkg + "/dev.atlasmind.reader35.Reader", "--ez", "cleanup", "true")
                     wait(lambda: not foreground(reader_pkg), 3)
                 except Exception:
-                    try: manager_shell("am start -n " + reader_pkg + "/dev.atlasmind.reader35 --ez cleanup true")
+                    try: manager_shell("am start -n " + reader_pkg + "/dev.atlasmind.reader35.Reader --ez cleanup true")
                     except Exception: pass
             if reverse:
                 try:
@@ -438,6 +452,8 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
             return None
         try:
             detail = fn() or {}
+            if len(turns) != before:
+                raise RuntimeError("unexpected /turn during a non-submitting scenario")
             detail = dict(detail) if isinstance(detail, dict) else {"result": detail}
             status = detail.pop("_status", "passed")
             results.append(dict(case=name, status=status, turns=len(turns)-before, **detail))
@@ -522,7 +538,7 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         return {"range": selected, "method": method, "screen_bounds": [left, top, right, bottom]}
 
     def process_action():
-        labels = ("Atlas35 带到私教", "带到私教")
+        labels = ("Atlas35 带到私教",)
         if any(tap_label(label) for label in labels):
             return
         if any(tap_label(label) for label in ("更多", "More options", "More")) and any(tap_label(label) for label in labels):
@@ -600,14 +616,7 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         try:
             wait(lambda: top_package() not in (pkg, reader), 12)
         except RuntimeError as exc:
-            labels = []
-            try:
-                labels = [(n.get("text") or n.get("content-desc") or "")[:80] for n in ui().iter("node")
-                          if n.get("text") or n.get("content-desc")][:30]
-            except Exception:
-                pass
-            raise RuntimeError("file input click did not open an Android picker; resumed_role=" +
-                               foreground_role() + "; visible_labels=" + repr(labels)) from exc
+            raise RuntimeError("file picker not visible; resumed_role=" + foreground_role()) from exc
         before = top_package()
         if not tap_label("Downloads") and not tap_label("下载"):
             for label in ("Show roots", "显示根目录", "打开导航抽屉"):
@@ -848,13 +857,14 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         return
     if selection_only:
         detail = record("native-process-text-selection-diagnostic", process)
-        if foreground(reader):
+        if foreground(reader) and reader_selection():
             capture_foreground("native-process-text-selection-diagnostic")
         if detail is None:
             try:
                 tree = ui()
                 labels = [n.get("text") or n.get("content-desc") for n in tree.iter("node")
-                          if n.get("text") or n.get("content-desc")]
+                          if (n.get("text") or n.get("content-desc")) in
+                          {"复制", "分享", "全选", "Copy", "Share", "Select all", "Atlas35 带到私教"}]
                 results.append(dict(case="native-selection-toolbar-observation", status="observed",
                                     turns=0, foreground=foreground_role(), labels=labels[:40],
                                     text_receiver_registered=process_text_registered(),
@@ -868,7 +878,7 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
                 start_shell()
                 time.sleep(2)
                 if foreground(pkg):
-                    capture_foreground("shell-cold-start-diagnostic")
+                    shot(pkg, "shell-cold-start-diagnostic")
                     metrics = json.loads(state("[document.readyState==='complete'?1:0,!!document.querySelector('input[name=name]')?1:0,!!document.querySelector('.startup')?1:0,!!document.querySelector('h1[role=alert]')?1:0,(document.body?.innerText||'').length]"))
                     results.append(dict(case="shell-cold-start-diagnostic", status="observed", turns=0,
                                         foreground=foreground_role(), metrics=metrics))
@@ -914,7 +924,9 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         shot(pkg, "active-answer-selection-refused")
         cancel_import()
         kept = state("document.querySelector('#answer')?.value==='unfinished synthetic answer'") == "true"
-        return {"answer_retained": kept, "status": "blocked until current operation completes"}
+        if not kept or state("s?.exercise?.id===" + json.dumps(active_exercise_id)) != "true":
+            raise RuntimeError("refusing selection changed the active answer or exercise")
+        return {"answer_retained": True, "import_refused": True}
     if answer_import is None:
         results.append(dict(case="active-answer-refusal-and-cancel", status="not_run", turns=0,
                             reason="PROCESS_TEXT action did not appear in Android selection UI; app refusal dialog was not reached"))
@@ -945,14 +957,14 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         ready("typeof account!=='undefined' && account?.name===" + json.dumps(name_a), 25)
         open_coach(active_name, True)
         after = visible_metrics()
-        title_restored = state("s?.exercise?.id === " + json.dumps(active_exercise_id)) == "true"
+        id_restored = state("s?.exercise?.id === " + json.dumps(active_exercise_id)) == "true"
         answer_restored = state("document.querySelector('#answer')?.value==='unfinished synthetic answer'") == "true"
-        if not (title_restored and answer_restored):
+        if not (id_restored and answer_restored):
             if foreground(pkg): shot(pkg, "active-answer-after-process-recycle")
             raise RuntimeError("cold process restart did not restore the same active question and typed answer; " +
-                               f"pid_before={pid_before}; pid_after={pid_after}; exercise_id_restored={title_restored}; answer_restored={answer_restored}")
+                               f"pid_before={pid_before}; pid_after={pid_after}; exercise_id_restored={id_restored}; answer_restored={answer_restored}")
         return {"iteration": iteration, "pid_before": pid_before, "pid_after": pid_after,
-                "exercise_title_restored": title_restored,
+                "exercise_id_restored": id_restored,
                 "answer_restored": answer_restored,
                 "before": before, "after": after}
 
@@ -979,12 +991,13 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         if not tap_dom_text(pkg, "button, [role=button]", draft_name):
             raise RuntimeError("target coach is not exposed in import dialog")
         ready("!document.querySelector('dialog.readingImport') && document.querySelector('#text')?.value.includes('existing unsent draft') && basket().length===1")
-        contains = state("document.querySelector('#text')?.value.includes(" + json.dumps(SAMPLE) + ")") == "true"
+        expected = "existing unsent draft\n\n「" + SAMPLE + "」\n"
+        contains = state("document.querySelector('#text')?.value===" + json.dumps(expected)) == "true"
         if not contains:
             raise RuntimeError("quoted multi-line selected text was not appended to the existing draft")
         shot(pkg, "accepted-selection-with-draft-attachment")
         return {"draft_preserved": True, "attachment_preserved": True,
-                "quote_and_newline_imported": contains, "one_import": state("document.querySelector('#text').value.split('「').length===2") == "true"}
+                "quote_and_newline_imported": contains, "one_import": True}
     if hot_process is None:
         results.append(dict(case="accept-once-and-retain-draft-attachment", status="not_run", turns=0,
                             reason="PROCESS_TEXT action did not appear in Android selection UI"))
@@ -1022,10 +1035,12 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         login_again(name_a)
         open_coach(draft_name)
         preserved = state("document.querySelector('#text')?.value.includes('existing unsent draft') && basket().length===" + str(attachment_count)) == "true"
-        if not preserved: raise RuntimeError("account A did not recover its own draft and attachments after switching back")
+        cleared = state("document.querySelector('#text')?.value==='' && basket().length===0") == "true"
+        if not preserved and not cleared:
+            raise RuntimeError("unexpected partial draft after returning to account A")
         return {"switch": "A → real logout/login B → real logout/login A", "B_isolated": no_cross,
+                "_status": "passed" if preserved else "partial",
                 "A_draft_and_attachment_restored": preserved, "attachment_count": attachment_count}
-    record("real-account-switch-and-return", account_switch)
 
     def long_selection():
         detail = process("long", True, False)
@@ -1065,6 +1080,9 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
                 save_results(results)
             break
 
+    # Logout intentionally clears drafts. Run this after all draft-dependent checks.
+    record("real-account-switch-and-return", account_switch)
+
     def split_screen_attempt():
         ensure_draft_chat()
         adb("shell", "input", "keyevent", "187")
@@ -1074,7 +1092,7 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         if not action or not tap_label(action):
             adb("shell", "input", "keyevent", "4")
             raise RuntimeError("Android recents UI did not expose a real split-screen action")
-        return {"split_screen_control": "Android recents UI exposed and selected split screen"}
+        return {"_status": "partial", "split_screen_control": "action tapped, two windows not verified"}
     for i in range(1, 4):
         record(f"native-split-screen-control-{i}", split_screen_attempt)
 
@@ -1092,23 +1110,31 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
         if not tap_selector(pkg, 'header button[aria-label="返回"]'):
             raise RuntimeError("cannot return from answer page to its original conversation")
         ready("Boolean(document.querySelector('.conversation'))")
-        if not tap_selector(pkg, ".studyLink"):
+        identity = ("cid===" + json.dumps(active) + " && s?.current===" + json.dumps(active_state["current"]) +
+                    " && s?.exercise?.id===" + json.dumps(active_exercise_id))
+        anchor = ("document.querySelector('.studyLink')?.closest('article')?.dataset.messageId===" +
+                  json.dumps(active_state["history"][0]["id"]))
+        ready(identity + " && " + anchor)
+        scroll = "Math.round(document.querySelector('.conversation').scrollTop)"
+        before = state(scroll)
+        if before is None or not tap_selector(pkg, ".studyLink"):
             raise RuntimeError("synthetic video link is not a physical visible target")
         browser = wait(lambda: top_package() if top_package() and top_package() != pkg else None, 12)
         adb("shell", "input", "keyevent", "4")
         wait(lambda: foreground(pkg))
-        returned = state("Boolean(document.querySelector('.conversation')) && Boolean(s?.exercise)") == "true"
+        returned = state(identity + " && " + anchor) == "true" and state(scroll) == before
         if not tap_selector(pkg, ".continueLive"):
             raise RuntimeError("original in-progress question is not reachable after video return")
         ready("Boolean(document.querySelector('#answer'))")
-        answer = state("s?.exercise?.title==='合成未完成题' && document.querySelector('#answer')?.value==='unfinished synthetic answer'") == "true"
+        answer = state(identity + " && document.querySelector('#answer')?.value==='unfinished synthetic answer'") == "true"
         if not returned or not answer:
             raise RuntimeError("external-link return did not restore the original conversation and active answer")
         shot(pkg, "video-return-to-original-question")
-        return {"external_activity": browser, "returned_to_same_conversation": returned,
+        return {"_status": "partial", "external_activity": bool(browser), "returned_to_same_conversation": returned,
+                "link_kind": "synthetic read link only", "same_message_and_scroll": True,
                 "active_exercise_present": state("Boolean(s?.exercise)") == "true",
                 "original_question_and_answer_restored": answer}
-    record("video-link-return-to-active-question", video_return)
+    record("synthetic-link-return-to-active-question", video_return)
 
     def offline_video():
         was = adb("shell", "settings", "get", "global", "wifi_on").strip()
@@ -1121,12 +1147,12 @@ def run_scenarios(pkg, reader, client, turns, results, selection_only=False):
             if mode != "0":
                 raise RuntimeError("Android did not enter verified Wi-Fi-off mode")
             result = video_return()
-            return {**result, "offline": True, "network_change": "Wi-Fi disabled via Android svc; initial Wi-Fi state restored"}
+            return {**result, "offline_verified": False, "network_change": "Wi-Fi disabled via Android svc; initial Wi-Fi state restored"}
         finally:
             if was == "1":
                 try: adb("shell", "svc", "wifi", "enable")
                 except Exception: manager_shell("svc wifi enable")
-    record("offline-unavailable-video-return", offline_video)
+    record("wifi-off-synthetic-link-return", offline_video)
 
 if __name__ == "__main__":
     main()

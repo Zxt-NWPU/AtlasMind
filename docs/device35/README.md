@@ -1,6 +1,43 @@
 # Device 35 选文与续学核验
 
-## 结论
+## 最新复核 · c1ac62b
+
+本轮只运行桌面 Chrome 159.0.8154.113 和隔离服务。下方 MuMu 记录来自旧基线 94e9176，按原始证据保留，本轮没有操作 Android 设备。**P0 尚未全通过。**
+
+[Chrome 逐轮记录](chrome.json) 包含 21 条检查。使用新浏览器上下文、本工作树服务、临时 SQLite、两名合成学员与脚本模型。造数 3 次 `/turn`，验收阶段浏览器与服务端均为 0。脚本拦截全部非本机浏览器请求，视频链接只用服务单测同款合成编号，未访问视频站点。
+
+| 场景 | 本次桌面 Chrome 实测 | 边界 |
+| --- | --- | --- |
+| 未登录与重复导入 | 登录前暂存选文，登录后取消无残留。待处理时第二段被拒绝 | 直接调用 AtlasReading.receive，未走 Android Intent |
+| 已有草稿含 1 个附件 | 取消、接受、长度超限时均逐字核对原稿及文件名、文件全文。[23 字引号换行](chrome-attachment.png)只追加一次，光标落在第 34 位 | 浏览器文件选择事件，未调用 Android 文件选择器 |
+| 超长中文 | 7601 个 UTF-16 单元含纯中文及代理对两种输入均拒绝。7600 加原稿及分隔符恰好 8000 时通过，8005 时[报错](chrome-overflow.png)并保留原稿和文件 | 仅页面上限 |
+| 取消与缩放 | 选中草稿 [2,5)，打开选文，切换 640×336、320×380、360×616 各 3 次。每次取消与私教按钮可见，Esc 1 次后原文、附件、选区仍在，**9/9 焦点未回输入框** | CSS 视口和草稿选区，未测系统分屏、阅读器选区或软键盘 |
+| 账号 A→B→A | 两次实际表单登录切换、注销 API 成功。B 的独立私教没有 A 的输入或附件，回到 A 也不见 B 的文字。**A 原稿与附件已清空** | 账号隔离通过，退出后未恢复 A 草稿 |
+| 正在作答 | [拒绝提示](chrome-answer.png)出现，取消后同私教、节点、exercise ID 和未提交答案不变 | 未回收进程 |
+| 对话视频 | 点击真实视频卡片，新页分别模拟 200、410、网络中断、415。关闭新页后同私教、节点、题目、消息 ID，scrollTop 均 800→800，链接纵坐标 281→281，继续对练后答案一致 | 仅外页请求断网。415 表示不支持的媒体类型，系统无播放器仍未测 |
+
+**复现与定位**
+
+- 输入框选中第 2 至 5 位之间的文字，打开选文后改变视口，按 Esc。此时选区仍在，继续输入需重新聚焦。建议在 `reading-bridge.js` 的 `clear()` 移除弹窗时核对焦点恢复。
+- 带文字和文件退出 A，再登录 B 写草稿，退出后回 A。两边均显示空草稿。`app.js` 的 `clearSession()` 和 `conversation.js` 的 `conversationClear()` 主动清理会话草稿，需分开看账号隔离和退出后恢复。
+- 初次合成视频页遗漏 UTF-8 导致乱码。另一次入场动画期间读到 285→281 的偏移。补齐响应编码并等待有限动画完成后，连续两轮严格比对通过。Android 壳对 `ACTION_VIEW` 抛出 ActivityNotFoundException 或 SecurityException 时有提示分支，仅做源码检查。仍需在无处理应用的隔离设备上实际点击，核对提示、消息、题号和续答。
+- 旧 MuMu 外链指向 example.invalid，按服务规则归类为阅读链接，旧截图不能证明视频卡片或断网通过。设备脚本现用稳定 ID 与滚动位置断言，Wi-Fi 关闭和点击分屏入口最多记部分覆盖。修正了 Reader 清理组件名、带内嵌引号的正文断言和无需提交时的 /turn 断言。脚本仅静态检查，未复跑设备，也未核实旧合成下载文件清理情况。
+
+## 不接设备的复跑
+
+从仓库根目录使用装好项目依赖、Playwright 和 Chrome 的环境。浏览器脚本成功时重写上述 Chrome 记录和三张合成截图。
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\services\coach).Path
+$env:PYTHONUTF8 = '1'
+python -B tests/device35/browser.py
+python -B tests/browser_reading_bridge.py
+python -B -m pytest -q -p no:cacheprovider tests/test_learning_links.py
+```
+
+本次复跑结果为 21 条 Chrome 检查通过、原桥接回归通过、链接测试 9 passed，另有一条 Starlette/httpx 弃用提示。
+
+## 历史 MuMu 结论
 
 本组交付独立设备测试壳、合成阅读器、可复跑脚本、结果矩阵和应用内证据。生产壳、公共页面和服务端没有改动。
 
@@ -62,9 +99,9 @@ MuMu 上复现两项客户端集成问题：系统选中文字后，长按菜单
 
 独立流程先在“更多工具”点“文件”，但自动 UI 探针没有稳定触发可见文件控件并进入系统 `ACTION_OPEN_DOCUMENT`。没有选中或上传文件，不能据此断言生产选取器行为。主开发需在实际 Android 设备确认“更多工具 → 文件”打开系统选择器，再以本脚本生成的 `Atlas35-attachment.txt` 复测。无附件导入结果。
 
-## 复跑
+## 设备复跑（需另行准备隔离实例）
 
-从本工作树仓库根目录：
+只在无用户资料的专用 MuMu 实例 0 上运行，确认只有该实例的本机 TCP 设备在线。需 Android SDK 36 平台及 Build Tools、JDK 21、MuMuManager.exe。用 ANDROID_HOME、JAVA_HOME、DEVICE35_MUMU_MANAGER 指定 SDK、JDK 目录和管理器可执行文件路径。Python 依次取 DEVICE35_PYTHON 指定的可执行文件、已激活的虚拟环境、仓库 .venv、PATH。
 
 ```powershell
 $env:PYTHONPATH='services/coach'
@@ -72,7 +109,7 @@ $env:PYTHONUTF8='1'
 .\tests\device35\run.ps1
 ```
 
-完整脚本尝试冷/热选文、活动题、账号/草稿、附件、键盘、方向、窄视口、分屏、进程回收和视频回跳，并把每一步写入 `results.json` / `results.md`。分享路径可单独跑：
+完整脚本尝试冷/热选文、活动题、账号/草稿、附件、键盘、方向、窄视口、分屏、进程回收和视频回跳，并把每一步写入 `docs/device35/runs/<随机目录>/` 下的 JSON 和 Markdown。目录默认不入 Git，复跑不会覆盖旧设备证据。分享路径可单独跑：
 
 ```powershell
 $env:DEVICE35_PHASE='send'
@@ -82,19 +119,7 @@ Remove-Item Env:DEVICE35_PHASE
 
 脚本在操作前检查指定本地 MuMu ADB 为 `device`，不接远程设备。不要把逻辑窄屏写成分屏；真实 split-screen 要在系统 Recents 中进入并核对分屏窗口。
 
-## 验证命令
-
-从工作树根目录执行，`PYTHONPATH` 指向本工作树服务代码：
-
-```powershell
-$env:PYTHONPATH='services/coach'
-$env:PYTHONUTF8='1'
-& 'D:\Code\软创\AtlasMind\.venv\Scripts\python.exe' -m py_compile tests\device35\run.py
-& 'D:\Code\软创\AtlasMind\.venv\Scripts\python.exe' -m pytest -q tests\test_learning_links.py
-& 'D:\Code\软创\AtlasMind\.venv\Scripts\python.exe' tests\browser_reading_bridge.py
-```
-
-结果：脚本编译通过；链接服务测试 9 passed、1 个 Starlette/httpx 弃用警告；浏览器选文回归显示 `Cold selection, resize, same coach, cancellation and unsent drafts passed.` 浏览器测试不等于 Android 系统菜单测试。
+## 历史设备编译记录
 
 `tests/device35/Reader.java` 以 JDK 21、Android 36 SDK 编译通过；只有 `-source 8 -target 8` 选项过时警告。Android Studio/Gradle 安装包构建、OPPO 真机和 ColorOS 未测。
 
@@ -102,7 +127,7 @@ $env:PYTHONUTF8='1'
 
 每次正式运行的 `finally` 会恢复屏幕方向、显示覆盖、Wi‑Fi 与飞行模式，卸载精确随机包并删除本次 ADB reverse。最终人工核对状态为自动旋转 1、用户方向 0、1440×2560、飞行模式 0、Wi‑Fi 1；无 `dev.atlasmind.device35.*` 包和 reverse 映射。MuMu 实例最初未运行；本轮后续为检查重新启动过一次，结尾已通过 MuMu 正常 shutdown 恢复关闭状态。
 
-## 尚未验证
+## Android 尚未验证
 
 - OPPO/ColorOS 真机、厂商小窗、真实系统输入法差异。
 - PROCESS_TEXT 实际进入应用；活动作答时拒绝选文。

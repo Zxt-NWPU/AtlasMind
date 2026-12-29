@@ -2,23 +2,19 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $env:PYTHONPATH = Join-Path $repo 'services\coach'
 $env:PYTHONUTF8 = '1'
-if (-not $env:ANDROID_HOME -and -not $env:ANDROID_SDK_ROOT) {
-  $candidate = 'C:\Users\Lenovo\AppData\Local\Android\Sdk'
-  if (Test-Path $candidate) { $env:ANDROID_HOME = $candidate }
+if (-not $env:ANDROID_HOME -and -not $env:ANDROID_SDK_ROOT -and $env:LOCALAPPDATA) {
+  $candidate = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+  if (Test-Path -LiteralPath $candidate) { $env:ANDROID_HOME = $candidate }
 }
-if (-not $env:JAVA_HOME -and (Test-Path 'D:\JAVA\jdk21')) { $env:JAVA_HOME = 'D:\JAVA\jdk21' }
-$python = $null
-$candidates = @(
-  (Join-Path $repo '.venv\Scripts\python.exe'),
-  'D:\Code\软创\AtlasMind\.venv\Scripts\python.exe'
-)
-foreach ($candidate in $candidates) {
-  if (Test-Path $candidate) { $python = $candidate; break }
+$python = $env:DEVICE35_PYTHON
+if (-not $python -and $env:VIRTUAL_ENV) {
+  $python = Join-Path $env:VIRTUAL_ENV 'Scripts\python.exe'
 }
 if (-not $python) {
-  $command = Get-Command python.exe -ErrorAction SilentlyContinue
-  if ($command) { $python = $command.Source }
+  $candidate = Join-Path $repo '.venv\Scripts\python.exe'
+  if (Test-Path -LiteralPath $candidate) { $python = $candidate }
+  else { $python = (Get-Command python.exe -CommandType Application).Source }
 }
-if (-not $python) { throw 'Python 3 is required. Set PATH or use the project virtual environment.' }
-& $python (Join-Path $PSScriptRoot 'run.py')
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Set DEVICE35_PYTHON to a Python executable.' }
+& $python -B (Join-Path $PSScriptRoot 'run.py')
 exit $LASTEXITCODE

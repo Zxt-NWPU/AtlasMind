@@ -53,19 +53,7 @@
 
 ## 重跑
 
-前置：启动 MuMu 实例 0，确认只有一个本机 TCP 设备 127.0.0.1:<port> 在线；不要选用远程 ADB。PowerShell 从此工作树根目录：
-
-    $env:PYTHONPATH='services/coach'
-    $env:PYTHONUTF8='1'
-    .\tests\device35\run.ps1
-
-仅跑 SEND 路径：
-
-    $env:DEVICE35_PHASE='send'
-    .\tests\device35\run.ps1
-    Remove-Item Env:DEVICE35_PHASE
-
-脚本会创建随机包名、独立 SQLite 与脚本模型；finally 清理测试包、ADB reverse、合成 Reader 文档并恢复屏幕/网络设置。每次运行结果写入 results.json 或 results-send.json。成功 SEND 结果来自成功运行；results-send.md 是后续登录超时重试，二者分开保留。复跑前不要把当前 offline ADB 设备视为可用；先正常启动 MuMu 并确认 device 状态。
+本表保留历史 MuMu 结果。当前脚本运行环境、隔离输出目录和新增 Chrome 复核详见 [README](README.md)。
 
 ## 非 Android 回归
 
