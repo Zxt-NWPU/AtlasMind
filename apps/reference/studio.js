@@ -370,7 +370,7 @@ async function me() {
  <div class="numbers"><button onclick="home()"><b>${coaches}</b>私教</button><button onclick="growth()"><b>${done}</b>已通过</button><button onclick="archive('work','me')"><b>${works}</b>作品与资料</button></div>
  <div class="personal"><section>${menu("bell", "私教来信", account.coaches.filter((c) => c.routine).length || "", "agreements()")}${menu("book", "学习记忆", "", "memoryCoaches()")}${menu("calendar", "每周目标", (account.profile.weekly || 4) + " 天", "settings('me')")}<button class="prefNote prefRow" onclick="settings('me')">${icon("lamp", 21)}<span>学习偏好</span>${icon("next",16)}</button></section>
  <section>${menu("save", "我的收藏", account.bookmarks.length, "archive('saved','me')")}${menu("flag", "通过的挑战", passedChallenges().length, "achievements()")}</section>
- ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
+ ${milestones()}<section>${menu("heart", "喜欢的教练", account.likes?.length || 0, "discover('喜欢')")}${menu("compass", "我的训练室", "", "lab()")}${menu("trash", "最近删除", "", "showTrash()")}${menu("lock", "账号安全", "", "accountAccess()")}${menu("chat", "反馈问题", "", "pilotFeedback()")}${menu("lock", "隐私说明", "", "privacy()")}${menu("book", "开源许可", "", "componentLicenses()")}${menu("exit", "退出登录", "", "logout()")}</section></div></main>`,
     nav(3),
   );
 }

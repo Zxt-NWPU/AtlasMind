@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import Field, SecretStr, ValidationError
 
 from . import (
+    account_access,
     node_readings,
     node_library,
     review_kit,
@@ -91,6 +92,7 @@ def db():
             CREATE TABLE IF NOT EXISTS removed_coaches(id TEXT PRIMARY KEY,owner TEXT,state TEXT,updated REAL,removed REAL,evidence TEXT);
             CREATE INDEX IF NOT EXISTS owner_idx ON coaches(owner,updated);
             """)
+            con.executescript(account_access.SCHEMA)
             con.executescript(appointments.SCHEMA)
             con.executescript(receipts.SCHEMA)
             yield con
@@ -118,20 +120,21 @@ def owner(authorization: str = Header(default="")):
         return session[0]
 
 
+account_access.install(app, db, owner, digest)
+
+
 @app.post("/api/auth/{mode}")
-def auth(mode: str, form: Login):
+def auth(mode: Literal["login", "register"], form: Login):
     with db() as con:
+        key = digest(mode + ":" + form.name)
+        account_access.attempt(con, key)
+        con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT * FROM users WHERE name=?", (form.name,)).fetchone()
         salt = row["salt"] if row else secrets.token_bytes(16)
-        password = hashlib.scrypt(
-            form.password.get_secret_value().encode(),
-            salt=salt,
-            n=2**15,
-            r=8,
-            p=1,
-            maxmem=64 * 1024 * 1024,
-        )
+        password = account_access.derive(form.password, salt)
         if mode == "register":
+            if not form.password.get_secret_value().strip():
+                raise HTTPException(422, "密码不能全是空格")
             try:
                 con.execute(
                     "INSERT INTO users(name,salt,secret,profile) VALUES(?,?,?,'{}')",
@@ -145,6 +148,8 @@ def auth(mode: str, form: Login):
             or not hmac.compare_digest(row["secret"], password)
         ):
             raise HTTPException(401, "昵称或密码不正确")
+        account_access.success(con, key)
+        con.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))
         token = secrets.token_urlsafe(32)
         con.execute(
             "INSERT INTO sessions VALUES(?,?,?)",

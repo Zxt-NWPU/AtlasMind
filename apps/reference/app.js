@@ -184,7 +184,7 @@ function login(register = false) {
  <div class="field">${icon("lock", 20)}<input type="password" name="password" aria-label="密码" required minlength="8" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" placeholder="${register ? "密码（至少 8 位）" : "密码"}"><button type="button" class="ic reveal" aria-label="显示密码" aria-pressed="false" onclick="atlasMotion.password(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4L20 20"/></svg></button></div>
  <button class="primary">${register ? "注册并进入" : "登录"}</button>
  <button type="button" class="on" onclick="login(${!register})">${register ? "已有账号，去登录" : "第一次来，创建账号"}</button></form>
- <button class="quiet" onclick="privacy()">隐私说明</button></main>`);
+ <div class="loginHelp">${register ? "" : '<button onclick="credentialForm(&quot;reset&quot;)">找回账号</button>'}<button onclick="privacy()">隐私说明</button></div></main>`);
 }
 async function authenticate(e, reg) {
   e.preventDefault();
