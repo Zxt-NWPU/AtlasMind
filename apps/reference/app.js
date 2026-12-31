@@ -137,12 +137,13 @@ function clearSession(preserveRequests = false) {
   if (!preserveRequests) conversationClear();
   conversationOperation = null;
   for (const key of Object.keys(sessionStorage)) {
-    if (key.startsWith(PRACTICE_DRAFT_PREFIX)) continue;
-    if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("mapTopic:") || key.startsWith("lab:") ||
+    if (key.startsWith(PRACTICE_DRAFT_PREFIX) || key.startsWith("lab:")) continue;
+    if (key.startsWith("practice:") || key.startsWith("draft:") || key.startsWith("mapTopic:") ||
       (!preserveRequests && /^(launch:|launchDraft:|launchConflict:|studyRequest:|portfolio:|portfolioStart:)/.test(key)))
       sessionStorage.removeItem(key);
   }
   clearPracticeDraftsForOwner(account?.name);
+  notebookDraftClear(account?.name);
   online = deep = true;
   inboxSearch = { owner: null, open: false, query: "", top: 0, original: 0 };
   events = [];
@@ -984,6 +985,7 @@ async function act(
   const stopProgress = conversationLiveProgress(command, data.request_id, v, old);
   const recoveryContext = {
     command, input, typing: !!typing, exerciseId: submit ? data.exercise_id : null,
+    notebookEntry: typing ? $(".notebook")?.dataset.entry || null : null,
     anchor: readingPosition,
     exercise: submit ? { id: s.exercise?.id, title: s.exercise?.title,
       prompt: s.exercise?.prompt, items: s.exercise?.items } : null,
@@ -1022,8 +1024,7 @@ async function act(
         sessionStorage.removeItem("draft:" + cid);
         sessionStorage.removeItem("mapTopic:" + cid);
       }
-      const previousBook = $(".notebook");
-      if (previousBook) sessionStorage.removeItem(previousBook.dataset.entry);
+      notebookDraftRemove(recoveryContext.notebookEntry);
     }
     if (data.files && !submit) attachment = [];
 
