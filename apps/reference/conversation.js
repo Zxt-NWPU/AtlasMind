@@ -97,6 +97,71 @@ function conversationClear() {
     if (key.startsWith("compose:")) { sessionStorage.removeItem(key); recoveryDBOp("delete", key).catch(() => {}); }
   }
 }
+// Notebook answers belong to the message that issued the form. Keep them
+// separate from both the chat composer and the active exercise draft.
+const notebookDraftMemory = new Map();
+let notebookDraftClock = 0;
+function notebookDraftKey(owner, coach, turn) {
+  return owner && coach && turn ? "lab:v1:" + JSON.stringify([owner, coach, turn]) : null;
+}
+function notebookDraftRead(key, lab) {
+  if (!key) return [];
+  const matches = record => record &&
+    JSON.stringify(record.fields) === JSON.stringify(lab.fields) &&
+    record.kind === lab.kind && Array.isArray(record.values) &&
+    record.values.length === lab.fields.length && record.values.every(v => typeof v === "string");
+  if (matches(notebookDraftMemory.get(key))) return [...notebookDraftMemory.get(key).values];
+  let newest = null;
+  for (const store of [sessionStorage, localStorage]) {
+    try {
+      const record = JSON.parse(store.getItem(key) || "null");
+      if (matches(record) && (!newest || (record.savedAt || 0) > (newest.savedAt || 0))) newest = record;
+    } catch {}
+  }
+  return newest ? [...newest.values] : [];
+}
+function notebookDraftWrite(key, lab, values) {
+  if (!key) return;
+  const record = { kind: lab.kind, fields: [...lab.fields], values: [...values],
+    savedAt: notebookDraftClock = Math.max(Date.now(), notebookDraftClock + 1) };
+  const json = JSON.stringify(record);
+  try {
+    localStorage.setItem(key, json);
+    notebookDraftMemory.delete(key);
+    try { sessionStorage.removeItem(key); } catch {}
+    return;
+  } catch {}
+  // Avoid restoring an older persistent value after a failed edit or clear.
+  try { localStorage.removeItem(key); } catch {}
+  const warned = notebookDraftMemory.has(key);
+  notebookDraftMemory.set(key, record);
+  try {
+    sessionStorage.setItem(key, json);
+    if (!warned) toast("记录单仅保留在当前页面，退出应用可能丢失");
+  } catch { if (!warned) toast("本机无法暂存记录单，当前页面仍可编辑"); }
+}
+function notebookDraftRemove(key) {
+  if (typeof key !== "string" || !key.startsWith("lab:v1:")) return;
+  notebookDraftMemory.delete(key);
+  for (const store of [sessionStorage, localStorage]) {
+    try { store.removeItem(key); } catch {}
+  }
+}
+function notebookDraftClear(owner, coach = null) {
+  if (!owner) return;
+  const matches = key => {
+    const prefix = key.startsWith("lab:v1:") ? "lab:v1:" : key.startsWith("lab:") ? "lab:" : null;
+    if (!prefix) return false;
+    try {
+      const [user, tutor] = JSON.parse(key.slice(prefix.length));
+      return user === owner && (!coach || tutor === coach);
+    } catch { return false; }
+  };
+  for (const key of notebookDraftMemory.keys()) if (matches(key)) notebookDraftMemory.delete(key);
+  for (const store of [sessionStorage, localStorage]) {
+    try { for (const key of Object.keys(store)) if (matches(key)) store.removeItem(key); } catch {}
+  }
+}
 function conversationForget(coach) {
   const key = conversationKey(coach);
   if (!key) return;
@@ -104,6 +169,7 @@ function conversationForget(coach) {
   conversationDrafts.delete(key); sessionStorage.removeItem(key);
   for (const prefix of ["draft:", "mapTopic:", "practice:"]) sessionStorage.removeItem(prefix + coach);
   clearPracticeDraftsForOwner(account?.name, coach);
+  notebookDraftClear(account?.name, coach);
   recoveryDBOp("delete", key).catch(() => {});
 }
 function conversationBindViewport(position = null) {
@@ -279,7 +345,7 @@ function practiceNotebook(r) {
   const {kind, title, fields} = r.lab;
   const pictogram = {paper:"bars", pitch:"mic", uke:"music", general:"pen"}[kind];
   if (!pictogram || fields?.length !== 2) return "";
-  const entry = "lab:" + JSON.stringify([account.name, cid, r.id]);
+  const entry = notebookDraftKey(account.name, cid, r.id);
   return `<details class="notebook" open data-entry="${esc(entry)}" data-id="${esc(r.id)}">
     <summary>${icon(pictogram, 21)}${esc(title)}${icon("next", 19)}</summary>
     <form>${fields.map((caption, i)=>`<label><span>${esc(caption)}</span>
@@ -292,26 +358,42 @@ function bindNotebook() {
   const book = $(".notebook");
   if (!book) return;
   const key = book.dataset.entry;
+  const row = s.history.at(-1), owner = account?.name, coach = cid;
+  if (!row?.lab || row.id !== book.dataset.id || key !== notebookDraftKey(owner, coach, row.id)) return;
+  const lab = row.lab;
   const fields = [...book.querySelectorAll("textarea")];
   const fit = field => {
     field.style.height = "auto";
     field.style.height = Math.min(field.scrollHeight + 2, 125) + "px";
   };
-  let values = [];
-  try { values = JSON.parse(sessionStorage.getItem(key) || "[]"); } catch {}
+  let values = notebookDraftRead(key, lab);
+  // Import the old tab-only draft while its original message is still open.
+  const legacy = "lab:" + JSON.stringify([owner, coach, row.id]);
+  if (!values.length) {
+    try {
+      const old = JSON.parse(sessionStorage.getItem(legacy) || "null");
+      if (Array.isArray(old) && old.length === fields.length && old.every(v => typeof v === "string")) {
+        values = old;
+        notebookDraftWrite(key, lab, values);
+        sessionStorage.removeItem(legacy);
+      }
+    } catch {}
+  }
+  const current = () => book.isConnected && account?.name === owner && cid === coach &&
+    s?.history?.at(-1)?.id === row.id;
   fields.forEach((field,i) => {
     field.value = values?.[i] || "";
     fit(field);
     field.oninput = () => {
       fit(field);
-      sessionStorage.setItem(key,JSON.stringify(fields.map(f=>f.value)));
+      if (current()) notebookDraftWrite(key, lab, fields.map(f=>f.value));
     };
   });
   book.ontoggle = () => { if (book.open) fields.forEach(fit); };
   book.querySelector("form").onsubmit = event => {
     event.preventDefault();
     const row = s.history.at(-1);
-    if (busy || row?.id !== book.dataset.id || !row.lab) return;
+    if (busy || !current() || row?.id !== book.dataset.id || !row.lab) return;
     const empty = fields.find(f=>!f.value.trim());
     if (empty) return empty.focus();
     const message = row.lab.fields.map((label,i) => label + "：" + fields[i].value.trim()).join("\n");

@@ -538,6 +538,7 @@ function historyApplyRecovered(entry, fresh, restore = false) {
     if (entry.payload.files) attachment = [];
     quoteId = null;
   }
+  if (ctx.typing && ctx.notebookEntry) notebookDraftRemove(ctx.notebookEntry);
   const completed = ctx.exerciseId || ctx.closingExercise;
   if (completed && completed !== s.exercise?.id)
     clearAttemptDraft(completed, entry.coach, entry.owner);
